@@ -4,7 +4,7 @@ import UserSidebar from "./UserSidebar";
 
 function UserLayout() {
   return (
-    <div className="min-h-screen bg-[#f8fbf7]">
+    <div className="min-h-screen bg-[#f8fbff]">
       <UserSidebar />
 
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white px-4 py-4 lg:ml-72 lg:px-8">
@@ -22,7 +22,7 @@ function UserLayout() {
             </p>
           </div>
 
-          <div className="hidden rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700 sm:block">
+          <div className="hidden rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 sm:block">
             Normal User
           </div>
         </div>

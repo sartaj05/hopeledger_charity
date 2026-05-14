@@ -83,7 +83,7 @@ function CreateHelpRequestPage() {
     <div className="mx-auto max-w-4xl space-y-6">
       <Link
         to="/user/help-requests"
-        className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-600 ring-1 ring-slate-200 hover:text-emerald-700"
+        className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-600 ring-1 ring-slate-200 hover:text-blue-700"
       >
         <ArrowLeft size={16} />
         Back to requests
@@ -91,11 +91,11 @@ function CreateHelpRequestPage() {
 
       <div className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="mb-8">
-          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+          <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
             <ClipboardList size={28} />
           </div>
 
-          <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             Help Request
           </p>
 
@@ -165,7 +165,7 @@ function CreateHelpRequestPage() {
                 name="category"
                 value={formData.category}
                 onChange={handleChange}
-                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
               >
                 {categories.map((category) => (
                   <option key={category} value={category}>
@@ -205,7 +205,7 @@ function CreateHelpRequestPage() {
               required
               rows={6}
               placeholder="Explain why help is needed..."
-              className="w-full rounded-2xl border border-slate-300 bg-white p-4 text-sm font-medium text-slate-800 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+              className="w-full rounded-2xl border border-slate-300 bg-white p-4 text-sm font-medium text-slate-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
             />
           </div>
 
@@ -215,7 +215,7 @@ function CreateHelpRequestPage() {
               name="is_urgent"
               checked={formData.is_urgent}
               onChange={handleChange}
-              className="h-4 w-4 accent-emerald-700"
+              className="h-4 w-4 accent-blue-700"
             />
             <span className="text-sm font-bold text-slate-700">
               Mark this request as urgent
@@ -225,7 +225,7 @@ function CreateHelpRequestPage() {
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 py-4 text-sm font-bold text-white hover:bg-emerald-800 disabled:bg-emerald-300"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-6 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
           >
             {loading ? "Creating..." : "Create Request"}
             <Send size={17} />
@@ -247,7 +247,7 @@ function Input({ label, name, value, onChange, type = "text", ...props }) {
         name={name}
         value={value}
         onChange={onChange}
-        className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+        className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
         {...props}
       />
     </div>

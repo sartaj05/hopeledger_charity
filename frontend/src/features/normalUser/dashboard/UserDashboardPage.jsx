@@ -54,7 +54,7 @@ function UserDashboardPage() {
       <section className="rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm lg:p-8">
         <div className="grid gap-8 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
           <div>
-            <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
               Welcome
             </p>
             <h1 className="mt-3 text-3xl font-bold text-slate-950 sm:text-4xl">
@@ -69,7 +69,7 @@ function UserDashboardPage() {
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <Link
                 to="/user/help-requests/create"
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 py-3 text-sm font-bold text-white hover:bg-emerald-800"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-blue-700 px-6 py-3 text-sm font-bold text-white hover:bg-blue-800"
               >
                 <PlusCircle size={18} />
                 Create Help Request
@@ -85,8 +85,8 @@ function UserDashboardPage() {
             </div>
           </div>
 
-          <div className="rounded-3xl bg-[#f8fbf7] p-6">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+          <div className="rounded-3xl bg-[#f8fbff] p-6">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-700">
               <ShieldCheck size={28} />
             </div>
             <h2 className="mt-5 text-xl font-bold text-slate-950">
@@ -121,7 +121,7 @@ function UserDashboardPage() {
 function StatCard({ title, value, icon: Icon }) {
   return (
     <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
         <Icon size={24} />
       </div>
       <p className="text-sm font-bold text-slate-500">{title}</p>
