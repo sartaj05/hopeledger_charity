@@ -108,7 +108,7 @@ function PendingCharitiesPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             SuperAdmin
           </p>
           <h1 className="mt-2 text-3xl font-bold text-slate-950">
@@ -135,7 +135,7 @@ function PendingCharitiesPage() {
       )}
 
       {success && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700">
           {success}
         </div>
       )}
@@ -215,7 +215,7 @@ function PendingCharitiesPage() {
                   type="button"
                   onClick={() => handleApprove(charity.id)}
                   disabled={actionLoadingId === charity.id}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:bg-emerald-300"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
                 >
                   {actionLoadingId === charity.id ? (
                     <Loader2 size={17} className="animate-spin" />
@@ -290,7 +290,7 @@ function PendingCharitiesPage() {
                 onChange={(event) => setRejectReason(event.target.value)}
                 rows={4}
                 placeholder="Write reason before rejecting..."
-                className="w-full rounded-2xl border border-slate-300 p-4 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                className="w-full rounded-2xl border border-slate-300 p-4 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
               />
             </div>
 
@@ -309,7 +309,7 @@ function PendingCharitiesPage() {
                 type="button"
                 onClick={() => handleApprove(selectedCharity.id)}
                 disabled={actionLoadingId === selectedCharity.id}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:bg-emerald-300"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
               >
                 <BadgeCheck size={17} />
                 Approve Charity

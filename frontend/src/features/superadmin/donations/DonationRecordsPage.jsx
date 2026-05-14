@@ -82,7 +82,7 @@ function DonationRecordsPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             SuperAdmin
           </p>
           <h1 className="mt-2 text-3xl font-bold text-slate-950">
@@ -149,14 +149,14 @@ function DonationRecordsPage() {
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
               placeholder="Search transaction, donor, receiver..."
-              className="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+              className="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
             />
           </div>
 
           <select
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
-            className="rounded-2xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+            className="rounded-2xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
           >
             <option value="">All Status</option>
             <option value="SUCCESS">Success</option>
@@ -169,7 +169,7 @@ function DonationRecordsPage() {
           <select
             value={typeFilter}
             onChange={(event) => setTypeFilter(event.target.value)}
-            className="rounded-2xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+            className="rounded-2xl border border-slate-300 px-4 py-3 text-sm font-bold text-slate-700 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
           >
             <option value="">All Types</option>
             <option value="HELP_REQUEST">Help Request</option>
@@ -257,7 +257,7 @@ function DonationRecordsPage() {
 function SummaryCard({ title, value, icon: Icon }) {
   return (
     <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
         <Icon size={24} />
       </div>
       <p className="text-sm font-bold text-slate-500">{title}</p>
@@ -284,7 +284,7 @@ function TableCell({ children }) {
 
 function StatusBadge({ status }) {
   const styles = {
-    SUCCESS: "bg-emerald-50 text-emerald-700",
+    SUCCESS: "bg-blue-50 text-blue-700",
     PENDING: "bg-amber-50 text-amber-700",
     FAILED: "bg-red-50 text-red-700",
     CANCELLED: "bg-slate-100 text-slate-700",

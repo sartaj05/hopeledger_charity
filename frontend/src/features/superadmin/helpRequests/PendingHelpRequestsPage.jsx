@@ -125,7 +125,7 @@ function PendingHelpRequestsPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             SuperAdmin
           </p>
           <h1 className="mt-2 text-3xl font-bold text-slate-950">
@@ -152,7 +152,7 @@ function PendingHelpRequestsPage() {
       )}
 
       {success && (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
+        <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-700">
           {success}
         </div>
       )}
@@ -176,7 +176,7 @@ function PendingHelpRequestsPage() {
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
                     <ClipboardList size={24} />
                   </div>
 
@@ -229,7 +229,7 @@ function PendingHelpRequestsPage() {
                   type="button"
                   onClick={() => handleVerify(request.id)}
                   disabled={actionLoadingId === request.id}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:bg-emerald-300"
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
                 >
                   {actionLoadingId === request.id ? (
                     <Loader2 size={17} className="animate-spin" />
@@ -249,7 +249,7 @@ function PendingHelpRequestsPage() {
           <div className="max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5">
               <div>
-                <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+                <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
                   Help Request Review
                 </p>
                 <h2 className="mt-2 text-2xl font-bold text-slate-950">
@@ -324,7 +324,7 @@ function PendingHelpRequestsPage() {
                 onChange={(event) => setRejectReason(event.target.value)}
                 rows={4}
                 placeholder="Write reason before rejecting..."
-                className="w-full rounded-2xl border border-slate-300 p-4 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                className="w-full rounded-2xl border border-slate-300 p-4 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
               />
             </div>
 
@@ -343,7 +343,7 @@ function PendingHelpRequestsPage() {
                 type="button"
                 onClick={() => handleVerify(selectedRequest.id)}
                 disabled={actionLoadingId === selectedRequest.id}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-3 text-sm font-bold text-white hover:bg-emerald-800 disabled:bg-emerald-300"
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
               >
                 <ShieldCheck size={17} />
                 Verify Request
