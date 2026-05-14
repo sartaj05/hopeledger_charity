@@ -111,11 +111,11 @@ function RegisterPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fbf7]">
+    <div className="min-h-screen bg-[#f8fbff]">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-700 text-white">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white">
               <HeartHandshake size={23} />
             </div>
 
@@ -142,14 +142,14 @@ function RegisterPage() {
         <section className="hidden lg:flex lg:flex-col lg:justify-center">
           <Link
             to="/"
-            className="mb-8 inline-flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-600 ring-1 ring-slate-200 transition hover:text-emerald-700"
+            className="mb-8 inline-flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-600 ring-1 ring-slate-200 transition hover:text-blue-700"
           >
             <ArrowLeft size={16} />
             Back to home
           </Link>
 
           <div className="rounded-[2rem] border border-slate-200 bg-white p-8 shadow-sm">
-            <div className="mb-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+            <div className="mb-7 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-700">
               <ShieldCheck size={28} />
             </div>
 
@@ -164,9 +164,9 @@ function RegisterPage() {
             </p>
 
             <div className="mt-8 grid gap-4">
-              <div className="rounded-2xl bg-[#f8fbf7] p-5">
+              <div className="rounded-2xl bg-[#f8fbff] p-5">
                 <div className="flex items-start gap-3">
-                  <div className="rounded-full bg-emerald-100 p-2 text-emerald-700">
+                  <div className="rounded-full bg-blue-100 p-2 text-blue-700">
                     <User size={18} />
                   </div>
                   <div>
@@ -180,7 +180,7 @@ function RegisterPage() {
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#f8fbf7] p-5">
+              <div className="rounded-2xl bg-[#f8fbff] p-5">
                 <div className="flex items-start gap-3">
                   <div className="rounded-full bg-blue-100 p-2 text-blue-700">
                     <Building2 size={18} />
@@ -207,7 +207,7 @@ function RegisterPage() {
         <section className="flex items-center justify-center">
           <div className="w-full max-w-2xl rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <div className="mb-8">
-              <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+              <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
                 Create Account
               </p>
 
@@ -246,7 +246,7 @@ function RegisterPage() {
                       onChange={handleChange}
                       required
                       placeholder="Enter username"
-                      className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                      className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
                     />
                   </div>
                 </div>
@@ -267,7 +267,7 @@ function RegisterPage() {
                       value={formData.phone_number}
                       onChange={handleChange}
                       placeholder="9876543210"
-                      className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                      className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
                     />
                   </div>
                 </div>
@@ -290,7 +290,7 @@ function RegisterPage() {
                     onChange={handleChange}
                     required
                     placeholder="you@example.com"
-                    className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                    className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
                   />
                 </div>
               </div>
@@ -304,7 +304,7 @@ function RegisterPage() {
                   <label
                     className={`cursor-pointer rounded-2xl border p-4 transition ${
                       formData.role === "NORMAL_USER"
-                        ? "border-emerald-600 bg-emerald-50 ring-4 ring-emerald-100"
+                        ? "border-blue-600 bg-blue-50 ring-4 ring-blue-100"
                         : "border-slate-200 bg-white hover:bg-slate-50"
                     }`}
                   >
@@ -321,7 +321,7 @@ function RegisterPage() {
                       <div
                         className={`rounded-full p-2 ${
                           formData.role === "NORMAL_USER"
-                            ? "bg-emerald-100 text-emerald-700"
+                            ? "bg-blue-100 text-blue-700"
                             : "bg-slate-100 text-slate-500"
                         }`}
                       >
@@ -342,7 +342,7 @@ function RegisterPage() {
                   <label
                     className={`cursor-pointer rounded-2xl border p-4 transition ${
                       formData.role === "CHARITY"
-                        ? "border-emerald-600 bg-emerald-50 ring-4 ring-emerald-100"
+                        ? "border-blue-600 bg-blue-50 ring-4 ring-blue-100"
                         : "border-slate-200 bg-white hover:bg-slate-50"
                     }`}
                   >
@@ -359,7 +359,7 @@ function RegisterPage() {
                       <div
                         className={`rounded-full p-2 ${
                           formData.role === "CHARITY"
-                            ? "bg-emerald-100 text-emerald-700"
+                            ? "bg-blue-100 text-blue-700"
                             : "bg-slate-100 text-slate-500"
                         }`}
                       >
@@ -392,7 +392,7 @@ function RegisterPage() {
                     onChange={handleChange}
                     required
                     placeholder="Minimum 8 characters"
-                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
                   />
                 </div>
 
@@ -408,7 +408,7 @@ function RegisterPage() {
                     onChange={handleChange}
                     required
                     placeholder="Repeat password"
-                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"
+                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
                   />
                 </div>
               </div>
@@ -416,7 +416,7 @@ function RegisterPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-emerald-700 px-5 py-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:bg-emerald-300"
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-4 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-blue-300"
               >
                 {loading ? "Creating account..." : "Create Account"}
                 {!loading && <ArrowLeft size={17} className="rotate-180" />}
@@ -425,7 +425,7 @@ function RegisterPage() {
 
             <p className="mt-6 text-center text-sm text-slate-500">
               Already have an account?{" "}
-              <Link to="/login" className="font-bold text-emerald-700">
+              <Link to="/login" className="font-bold text-blue-700">
                 Login here
               </Link>
             </p>

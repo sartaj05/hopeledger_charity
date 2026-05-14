@@ -127,7 +127,7 @@ function Header() {
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
         <a href="#home" className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-sm">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white shadow-sm">
             <HeartHandshake size={23} />
           </div>
 
@@ -146,7 +146,7 @@ function Header() {
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-bold text-slate-600 transition hover:text-emerald-700"
+              className="text-sm font-bold text-slate-600 transition hover:text-blue-700"
             >
               {link.label}
             </a>
@@ -163,7 +163,7 @@ function Header() {
 
           <Link
             to="/register"
-            className="rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"
+            className="rounded-full bg-blue-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800"
           >
             Get Started
           </Link>
@@ -203,7 +203,7 @@ function Header() {
 
             <Link
               to="/register"
-              className="rounded-full bg-emerald-700 px-4 py-3 text-center text-sm font-bold text-white"
+              className="rounded-full bg-blue-700 px-4 py-3 text-center text-sm font-bold text-white"
             >
               Register
             </Link>
@@ -217,11 +217,11 @@ function Header() {
 function HeroSection({ totalRequests, totalCharities, totalLedger }) {
   return (
     <section id="home" className="relative overflow-hidden bg-white">
-      <div className="absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-emerald-50 via-[#f8fbf7] to-white" />
+      <div className="absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-blue-50 via-[#f8fbf7] to-white" />
 
       <div className="relative mx-auto grid min-h-[720px] max-w-7xl items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
         <div>
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-4 py-2 text-sm font-bold text-emerald-700 shadow-sm">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-bold text-blue-700 shadow-sm">
             <ShieldCheck size={17} />
             Verified donations. Public transparency. Real impact.
           </div>
@@ -238,7 +238,7 @@ function HeroSection({ totalRequests, totalCharities, totalLedger }) {
           <div className="mt-8 flex flex-col gap-4 sm:flex-row">
             <Link
               to="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-700 px-7 py-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-blue-700 px-7 py-4 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800"
             >
               Start Helping
               <ArrowRight size={18} />
@@ -261,11 +261,11 @@ function HeroSection({ totalRequests, totalCharities, totalLedger }) {
         </div>
 
         <div className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-xl shadow-slate-100">
-          <div className="rounded-[1.5rem] bg-[#f8fbf7] p-5">
+          <div className="rounded-[1.5rem] bg-[#f8fbff] p-5">
             <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-sm font-bold text-emerald-700">
+                  <p className="text-sm font-bold text-blue-700">
                     Platform Preview
                   </p>
                   <h3 className="mt-2 text-2xl font-bold text-slate-950">
@@ -273,7 +273,7 @@ function HeroSection({ totalRequests, totalCharities, totalLedger }) {
                   </h3>
                 </div>
 
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
                   Live
                 </span>
               </div>
@@ -287,7 +287,7 @@ function HeroSection({ totalRequests, totalCharities, totalLedger }) {
                       key={item.label}
                       className="rounded-2xl border border-slate-200 bg-white p-5"
                     >
-                      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
                         <Icon size={20} />
                       </div>
 
@@ -323,7 +323,7 @@ function HeroSection({ totalRequests, totalCharities, totalLedger }) {
 
                   <div className="flex justify-between">
                     <span className="text-slate-400">Ledger</span>
-                    <span className="font-bold text-emerald-300">Public</span>
+                    <span className="font-bold text-blue-300">Public</span>
                   </div>
                 </div>
               </div>
@@ -349,7 +349,7 @@ function HowItWorksSection() {
     <section id="how-it-works" className="bg-slate-50 py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             How it works
           </p>
 
@@ -373,7 +373,7 @@ function HowItWorksSection() {
                 className="rounded-3xl bg-white p-7 shadow-sm ring-1 ring-slate-200"
               >
                 <div className="mb-6 flex items-center justify-between">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-700 text-white">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-700 text-white">
                     <Icon size={26} />
                   </div>
 
@@ -429,7 +429,7 @@ function RequestsSection({ requests, loading }) {
                   className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
                       {request.category}
                     </span>
 
@@ -459,7 +459,7 @@ function RequestsSection({ requests, loading }) {
 
                     <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-200">
                       <div
-                        className="h-full rounded-full bg-emerald-700"
+                        className="h-full rounded-full bg-blue-700"
                         style={{ width: `${progress}%` }}
                       />
                     </div>
@@ -512,7 +512,7 @@ function CharitiesSection({ charities, loading }) {
                 key={charity.id}
                 className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200"
               >
-                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
                   <Building2 size={26} />
                 </div>
 
@@ -521,7 +521,7 @@ function CharitiesSection({ charities, loading }) {
                     {charity.organization_name}
                   </h3>
 
-                  <BadgeCheck size={18} className="text-emerald-700" />
+                  <BadgeCheck size={18} className="text-blue-700" />
                 </div>
 
                 <p className="mt-2 text-sm font-bold text-slate-500">
@@ -554,7 +554,7 @@ function LedgerSection({ ledger, loading }) {
     <section id="ledger" className="bg-white py-20">
       <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
         <div>
-          <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             Public ledger
           </p>
 
@@ -575,7 +575,7 @@ function LedgerSection({ ledger, loading }) {
               "Donation amount and receiver tracking",
             ].map((item) => (
               <div key={item} className="flex items-start gap-3">
-                <div className="mt-0.5 rounded-full bg-emerald-50 p-1 text-emerald-700">
+                <div className="mt-0.5 rounded-full bg-blue-50 p-1 text-blue-700">
                   <CheckCircle2 size={16} />
                 </div>
 
@@ -589,7 +589,7 @@ function LedgerSection({ ledger, loading }) {
           <div className="rounded-[1.5rem] bg-white p-6 shadow-sm ring-1 ring-slate-200">
             <div className="flex items-center justify-between border-b border-slate-200 pb-5">
               <div>
-                <p className="text-sm font-bold text-emerald-700">
+                <p className="text-sm font-bold text-blue-700">
                   Recent Ledger Entries
                 </p>
 
@@ -598,7 +598,7 @@ function LedgerSection({ ledger, loading }) {
                 </h3>
               </div>
 
-              <HandCoins size={28} className="text-emerald-700" />
+              <HandCoins size={28} className="text-blue-700" />
             </div>
 
             {loading ? (
@@ -636,7 +636,7 @@ function LedgerSection({ ledger, loading }) {
                         </p>
                       </div>
 
-                      <p className="text-lg font-bold text-emerald-700">
+                      <p className="text-lg font-bold text-blue-700">
                         {formatMoney(entry.amount)}
                       </p>
                     </div>
@@ -670,7 +670,7 @@ function SectionHeading({ eyebrow, title, description, actionText, actionTo }) {
   return (
     <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
       <div>
-        <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+        <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
           {eyebrow}
         </p>
 
@@ -685,7 +685,7 @@ function SectionHeading({ eyebrow, title, description, actionText, actionTo }) {
 
       <Link
         to={actionTo}
-        className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800"
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-blue-700 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-800"
       >
         {actionText}
         <ArrowRight size={18} />
@@ -723,13 +723,13 @@ function CtaSection() {
   return (
     <section className="bg-white py-20">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="rounded-[2rem] border border-slate-200 bg-[#f8fbf7] px-6 py-14 shadow-sm sm:px-10 lg:px-14">
+        <div className="rounded-[2rem] border border-slate-200 bg-[#f8fbff] px-6 py-14 shadow-sm sm:px-10 lg:px-14">
           <div className="mx-auto max-w-3xl text-center">
-            <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+            <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-100 text-blue-700">
               <HeartHandshake size={28} />
             </div>
 
-            <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
               Trusted Giving
             </p>
 
@@ -746,7 +746,7 @@ function CtaSection() {
             <div className="mt-8 flex flex-col justify-center gap-4 sm:flex-row">
               <Link
                 to="/register"
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-700 px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-blue-700 px-7 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800"
               >
                 Create Account
                 <ArrowRight size={17} />
@@ -780,7 +780,7 @@ function CtaSection() {
                 key={item.title}
                 className="rounded-2xl border border-slate-200 bg-white p-5"
               >
-                <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-full bg-blue-50 text-blue-700">
                   <CheckCircle2 size={18} />
                 </div>
 
@@ -806,7 +806,7 @@ function Footer() {
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
         <div className="md:col-span-2">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-700 text-white">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white">
               <HeartHandshake size={23} />
             </div>
 
@@ -831,16 +831,16 @@ function Footer() {
           <h4 className="text-sm font-bold text-slate-950">Platform</h4>
 
           <div className="mt-4 space-y-3 text-sm text-slate-500">
-            <a href="#how-it-works" className="block hover:text-emerald-700">
+            <a href="#how-it-works" className="block hover:text-blue-700">
               How it works
             </a>
-            <a href="#requests" className="block hover:text-emerald-700">
+            <a href="#requests" className="block hover:text-blue-700">
               Help requests
             </a>
-            <a href="#charities" className="block hover:text-emerald-700">
+            <a href="#charities" className="block hover:text-blue-700">
               Charities
             </a>
-            <a href="#ledger" className="block hover:text-emerald-700">
+            <a href="#ledger" className="block hover:text-blue-700">
               Public ledger
             </a>
           </div>
@@ -850,15 +850,15 @@ function Footer() {
           <h4 className="text-sm font-bold text-slate-950">Account</h4>
 
           <div className="mt-4 space-y-3 text-sm text-slate-500">
-            <Link to="/login" className="block hover:text-emerald-700">
+            <Link to="/login" className="block hover:text-blue-700">
               Login
             </Link>
-            <Link to="/register" className="block hover:text-emerald-700">
+            <Link to="/register" className="block hover:text-blue-700">
               Register
             </Link>
             <Link
               to="/superadmin/dashboard"
-              className="block hover:text-emerald-700"
+              className="block hover:text-blue-700"
             >
               SuperAdmin
             </Link>
