@@ -7,15 +7,19 @@ import {
   HandCoins,
   HeartHandshake,
   IndianRupee,
-  LockKeyhole,
   Menu,
   Search,
   ShieldCheck,
   Users,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  getPublicCharities,
+  getPublicHelpRequests,
+  getPublicLedger,
+} from "../../api/publicApi";
 
 const stats = [
   {
@@ -71,47 +75,42 @@ const howItWorks = [
   },
 ];
 
-const featuredRequests = [
-  {
-    title: "Emergency medical treatment support",
-    location: "Noida, Uttar Pradesh",
-    amount: "₹50,000",
-    category: "Medical",
-    progress: 38,
-  },
-  {
-    title: "School fee support for student",
-    location: "Delhi, India",
-    amount: "₹18,000",
-    category: "Education",
-    progress: 62,
-  },
-  {
-    title: "Food support for low-income family",
-    location: "Lucknow, Uttar Pradesh",
-    amount: "₹10,000",
-    category: "Food",
-    progress: 44,
-  },
-];
+function formatMoney(value) {
+  const amount = Number(value || 0);
 
-const featuredCharities = [
-  {
-    name: "Helping Hands Foundation",
-    location: "Noida, Uttar Pradesh",
-    mission: "Food, education, and emergency support for poor families.",
-  },
-  {
-    name: "Care For All Trust",
-    location: "Delhi, India",
-    mission: "Medical assistance and relief work for low-income families.",
-  },
-  {
-    name: "Hope Education Society",
-    location: "Jaipur, Rajasthan",
-    mission: "Education support for children and youth development.",
-  },
-];
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+function formatDate(value) {
+  if (!value) {
+    return "N/A";
+  }
+
+  return new Date(value).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function getFundingPercentage(item) {
+  if (item.funding_percentage !== undefined) {
+    return Math.round(Number(item.funding_percentage || 0));
+  }
+
+  const required = Number(item.required_amount || 0);
+  const received = Number(item.received_amount || 0);
+
+  if (!required) {
+    return 0;
+  }
+
+  return Math.min(Math.round((received / required) * 100), 100);
+}
 
 function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -121,22 +120,22 @@ function Header() {
     { label: "How It Works", href: "#how-it-works" },
     { label: "Requests", href: "#requests" },
     { label: "Charities", href: "#charities" },
-    { label: "Transparency", href: "#transparency" },
+    { label: "Ledger", href: "#ledger" },
   ];
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur-xl">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
         <a href="#home" className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-600 text-white shadow-sm">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-700 text-white shadow-sm">
             <HeartHandshake size={23} />
           </div>
 
           <div>
-            <h1 className="text-base font-black text-slate-950 sm:text-lg">
+            <h1 className="text-base font-bold text-slate-950 sm:text-lg">
               Charity Trust
             </h1>
-            <p className="text-xs font-semibold text-slate-500">
+            <p className="text-xs font-medium text-slate-500">
               Donation Transparency
             </p>
           </div>
@@ -147,7 +146,7 @@ function Header() {
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-bold text-slate-600 transition hover:text-blue-600"
+              className="text-sm font-bold text-slate-600 transition hover:text-emerald-700"
             >
               {link.label}
             </a>
@@ -157,14 +156,14 @@ function Header() {
         <div className="hidden items-center gap-3 lg:flex">
           <Link
             to="/login"
-            className="rounded-xl px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-100"
+            className="rounded-full px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-100"
           >
             Login
           </Link>
 
           <Link
             to="/register"
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-black text-white shadow-sm transition hover:bg-blue-700"
+            className="rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"
           >
             Get Started
           </Link>
@@ -197,14 +196,14 @@ function Header() {
           <div className="mt-4 grid grid-cols-2 gap-3">
             <Link
               to="/login"
-              className="rounded-xl border border-slate-300 px-4 py-3 text-center text-sm font-bold text-slate-700"
+              className="rounded-full border border-slate-300 px-4 py-3 text-center text-sm font-bold text-slate-700"
             >
               Login
             </Link>
 
             <Link
               to="/register"
-              className="rounded-xl bg-blue-600 px-4 py-3 text-center text-sm font-black text-white"
+              className="rounded-full bg-emerald-700 px-4 py-3 text-center text-sm font-bold text-white"
             >
               Register
             </Link>
@@ -215,154 +214,93 @@ function Header() {
   );
 }
 
-function HeroSection() {
+function HeroSection({ totalRequests, totalCharities, totalLedger }) {
   return (
     <section id="home" className="relative overflow-hidden bg-white">
-      <div className="absolute inset-x-0 top-0 h-[520px] bg-gradient-to-b from-blue-50 via-emerald-50/60 to-white" />
-      <div className="absolute left-0 top-32 h-72 w-72 rounded-full bg-blue-100 blur-3xl" />
-      <div className="absolute right-0 top-48 h-72 w-72 rounded-full bg-emerald-100 blur-3xl" />
+      <div className="absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-emerald-50 via-[#f8fbf7] to-white" />
 
-      <div className="relative mx-auto grid min-h-[760px] max-w-7xl items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[1.08fr_0.92fr] lg:px-8">
+      <div className="relative mx-auto grid min-h-[720px] max-w-7xl items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
         <div>
-          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-black text-blue-700 shadow-sm">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-4 py-2 text-sm font-bold text-emerald-700 shadow-sm">
             <ShieldCheck size={17} />
             Verified donations. Public transparency. Real impact.
           </div>
 
-          <h1 className="max-w-4xl text-4xl font-black tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">
-            A trusted donation platform where every rupee is traceable.
+          <h1 className="max-w-4xl text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">
+            A calm, trusted platform where every rupee is traceable.
           </h1>
 
           <p className="mt-6 max-w-2xl text-base leading-8 text-slate-600 sm:text-lg">
             Help verified people, support approved charities, and track donation
-            records through a transparent public ledger. Suspiciously sensible
-            for the internet, but here we are.
+            records through a transparent public ledger.
           </p>
 
           <div className="mt-8 flex flex-col gap-4 sm:flex-row">
             <Link
               to="/register"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-7 py-4 text-sm font-black text-white shadow-lg shadow-blue-100 transition hover:bg-blue-700"
+              className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-700 px-7 py-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"
             >
               Start Helping
               <ArrowRight size={18} />
             </Link>
 
             <a
-              href="#transparency"
-              className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-7 py-4 text-sm font-black text-slate-800 shadow-sm transition hover:bg-slate-50"
+              href="#ledger"
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-7 py-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
             >
-              View Transparency
+              View Ledger
               <Search size={18} />
             </a>
           </div>
 
           <div className="mt-10 grid max-w-2xl gap-4 sm:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-2xl font-black text-slate-950">Verified</p>
-              <p className="mt-1 text-xs font-semibold text-slate-500">
-                Requests only
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-2xl font-black text-slate-950">Secure</p>
-              <p className="mt-1 text-xs font-semibold text-slate-500">
-                JWT protected
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-              <p className="text-2xl font-black text-slate-950">Traceable</p>
-              <p className="mt-1 text-xs font-semibold text-slate-500">
-                Public ledger
-              </p>
-            </div>
+            <HeroMiniCard label="Verified Requests" value={totalRequests} />
+            <HeroMiniCard label="Approved Charities" value={totalCharities} />
+            <HeroMiniCard label="Ledger Entries" value={totalLedger} />
           </div>
         </div>
 
-        <div className="relative">
-          <div className="absolute -left-8 -top-8 hidden rounded-3xl bg-white p-5 shadow-xl ring-1 ring-slate-200 lg:block">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-700">
-                <CheckCircle2 size={22} />
-              </div>
-
-              <div>
-                <p className="text-sm font-black text-slate-950">
-                  Request Verified
-                </p>
-                <p className="text-xs font-semibold text-slate-500">
-                  Ready for public donations
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-2xl shadow-slate-200/70">
-            <div className="rounded-[1.5rem] border border-slate-100 bg-slate-50 p-5">
-              <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm font-black text-blue-600">
-                      Donation Preview
-                    </p>
-                    <h3 className="mt-2 text-2xl font-black text-slate-950">
-                      Emergency medical support
-                    </h3>
-                    <p className="mt-2 text-sm font-semibold text-slate-500">
-                      Noida, Uttar Pradesh
-                    </p>
-                  </div>
-
-                  <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700">
-                    Verified
-                  </span>
+        <div className="rounded-[2rem] border border-slate-200 bg-white p-5 shadow-xl shadow-slate-100">
+          <div className="rounded-[1.5rem] bg-[#f8fbf7] p-5">
+            <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-bold text-emerald-700">
+                    Platform Preview
+                  </p>
+                  <h3 className="mt-2 text-2xl font-bold text-slate-950">
+                    Public trust dashboard
+                  </h3>
                 </div>
 
-                <div className="mt-6 rounded-2xl bg-slate-50 p-5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-bold text-slate-500">
-                      Required Amount
-                    </p>
-                    <p className="text-xl font-black text-slate-950">₹50,000</p>
-                  </div>
-
-                  <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-200">
-                    <div className="h-full w-[56%] rounded-full bg-blue-600" />
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between text-xs font-bold text-slate-500">
-                    <span>₹28,000 raised</span>
-                    <span>56%</span>
-                  </div>
-                </div>
-
-                <button className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-blue-600 px-5 py-4 text-sm font-black text-white transition hover:bg-blue-700">
-                  Donate Now
-                  <HandCoins size={18} />
-                </button>
+                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                  Live
+                </span>
               </div>
 
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                {stats.slice(0, 2).map((item) => {
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                {stats.map((item) => {
                   const Icon = item.icon;
 
                   return (
                     <div
                       key={item.label}
-                      className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200"
+                      className="rounded-2xl border border-slate-200 bg-white p-5"
                     >
-                      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                      <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
                         <Icon size={20} />
                       </div>
 
-                      <p className="text-2xl font-black text-slate-950">
+                      <p className="text-2xl font-bold text-slate-950">
                         {item.value}
                       </p>
 
-                      <p className="mt-1 text-sm font-black text-slate-700">
+                      <p className="mt-1 text-sm font-bold text-slate-700">
                         {item.label}
+                      </p>
+
+                      <p className="mt-1 text-xs leading-5 text-slate-500">
+                        {item.description}
                       </p>
                     </div>
                   );
@@ -370,44 +308,24 @@ function HeroSection() {
               </div>
 
               <div className="mt-5 rounded-3xl bg-slate-950 p-5 text-white">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-black">Public Ledger Entry</p>
-                  <LockKeyhole size={18} className="text-blue-300" />
-                </div>
+                <p className="text-sm font-bold">Donation Trail</p>
 
                 <div className="mt-4 space-y-3 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Transaction ID</span>
-                    <span className="font-black">DON-8F42A91B20</span>
+                    <span className="text-slate-400">Request</span>
+                    <span className="font-bold">Verified</span>
                   </div>
 
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Amount</span>
-                    <span className="font-black">₹1,000.00</span>
+                    <span className="text-slate-400">Donation</span>
+                    <span className="font-bold">Recorded</span>
                   </div>
 
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Status</span>
-                    <span className="font-black text-emerald-300">Success</span>
+                    <span className="text-slate-400">Ledger</span>
+                    <span className="font-bold text-emerald-300">Public</span>
                   </div>
                 </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="absolute -bottom-8 -right-6 hidden rounded-3xl bg-white p-5 shadow-xl ring-1 ring-slate-200 lg:block">
-            <div className="flex items-center gap-3">
-              <div className="rounded-2xl bg-blue-50 p-3 text-blue-700">
-                <IndianRupee size={22} />
-              </div>
-
-              <div>
-                <p className="text-sm font-black text-slate-950">
-                  Every ₹ tracked
-                </p>
-                <p className="text-xs font-semibold text-slate-500">
-                  Transaction + ledger
-                </p>
               </div>
             </div>
           </div>
@@ -417,36 +335,12 @@ function HeroSection() {
   );
 }
 
-function StatsSection() {
+function HeroMiniCard({ label, value }) {
   return (
-    <section className="border-y border-slate-200 bg-white py-12">
-      <div className="mx-auto grid max-w-7xl gap-5 px-4 sm:px-6 md:grid-cols-2 lg:grid-cols-4 lg:px-8">
-        {stats.map((item) => {
-          const Icon = item.icon;
-
-          return (
-            <div
-              key={item.label}
-              className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
-            >
-              <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-                <Icon size={24} />
-              </div>
-
-              <p className="text-3xl font-black text-slate-950">{item.value}</p>
-
-              <h3 className="mt-2 text-base font-black text-slate-800">
-                {item.label}
-              </h3>
-
-              <p className="mt-2 text-sm leading-6 text-slate-500">
-                {item.description}
-              </p>
-            </div>
-          );
-        })}
-      </div>
-    </section>
+    <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <p className="text-3xl font-bold text-slate-950">{value}</p>
+      <p className="mt-1 text-xs font-semibold text-slate-500">{label}</p>
+    </div>
   );
 }
 
@@ -455,11 +349,11 @@ function HowItWorksSection() {
     <section id="how-it-works" className="bg-slate-50 py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="text-sm font-black uppercase tracking-wider text-blue-600">
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
             How it works
           </p>
 
-          <h2 className="mt-3 text-3xl font-black text-slate-950 sm:text-4xl">
+          <h2 className="mt-3 text-3xl font-bold text-slate-950 sm:text-4xl">
             Built around verification and transparency
           </h2>
 
@@ -476,19 +370,19 @@ function HowItWorksSection() {
             return (
               <div
                 key={item.title}
-                className="rounded-3xl bg-white p-7 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-1 hover:shadow-lg"
+                className="rounded-3xl bg-white p-7 shadow-sm ring-1 ring-slate-200"
               >
                 <div className="mb-6 flex items-center justify-between">
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-700 text-white">
                     <Icon size={26} />
                   </div>
 
-                  <span className="text-4xl font-black text-slate-100">
+                  <span className="text-4xl font-bold text-slate-100">
                     {index + 1}
                   </span>
                 </div>
 
-                <h3 className="text-lg font-black text-slate-950">
+                <h3 className="text-lg font-bold text-slate-950">
                   {item.title}
                 </h3>
 
@@ -504,189 +398,185 @@ function HowItWorksSection() {
   );
 }
 
-function RequestsSection() {
+function RequestsSection({ requests, loading }) {
   return (
     <section id="requests" className="bg-white py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <p className="text-sm font-black uppercase tracking-wider text-blue-600">
-              Verified requests
-            </p>
+        <SectionHeading
+          eyebrow="Verified requests"
+          title="Public help requests"
+          description="These help requests are verified by SuperAdmin before appearing publicly."
+          actionText="Request Help"
+          actionTo="/register"
+        />
 
-            <h2 className="mt-3 text-3xl font-black text-slate-950 sm:text-4xl">
-              Public help requests
-            </h2>
+        {loading ? (
+          <LoadingGrid />
+        ) : requests.length === 0 ? (
+          <EmptyState
+            icon={ClipboardCheck}
+            title="No verified help requests yet"
+            text="Create and verify help requests from the backend to show them here."
+          />
+        ) : (
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {requests.slice(0, 6).map((request) => {
+              const progress = getFundingPercentage(request);
 
-            <p className="mt-4 max-w-2xl text-base leading-7 text-slate-500">
-              These cards are preview data for now. Next we connect them with
-              your verified help request API.
-            </p>
+              return (
+                <div
+                  key={request.id}
+                  className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                      {request.category}
+                    </span>
+
+                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                      Verified
+                    </span>
+                  </div>
+
+                  <h3 className="mt-5 line-clamp-2 text-xl font-bold text-slate-950">
+                    {request.title}
+                  </h3>
+
+                  <p className="mt-3 text-sm font-medium text-slate-500">
+                    {request.city}, {request.state}
+                  </p>
+
+                  <div className="mt-6 rounded-2xl bg-slate-50 p-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-bold text-slate-500">
+                        Required
+                      </p>
+
+                      <p className="text-lg font-bold text-slate-950">
+                        {formatMoney(request.required_amount)}
+                      </p>
+                    </div>
+
+                    <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        className="h-full rounded-full bg-emerald-700"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+
+                    <p className="mt-2 text-xs font-bold text-slate-500">
+                      {progress}% funded
+                    </p>
+                  </div>
+
+                  <Link
+                    to="/register"
+                    className="mt-6 flex w-full items-center justify-center rounded-full bg-slate-950 px-5 py-3 text-sm font-bold text-white hover:bg-slate-800"
+                  >
+                    Donate Now
+                  </Link>
+                </div>
+              );
+            })}
           </div>
-
-          <Link
-            to="/register"
-            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 px-6 py-3 text-sm font-black text-white shadow-sm hover:bg-blue-700"
-          >
-            Request Help
-            <ArrowRight size={18} />
-          </Link>
-        </div>
-
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {featuredRequests.map((request) => (
-            <div
-              key={request.title}
-              className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
-            >
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-black text-blue-700">
-                  {request.category}
-                </span>
-
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-black text-emerald-700">
-                  Verified
-                </span>
-              </div>
-
-              <h3 className="mt-5 text-xl font-black text-slate-950">
-                {request.title}
-              </h3>
-
-              <p className="mt-3 text-sm font-semibold text-slate-500">
-                {request.location}
-              </p>
-
-              <div className="mt-6 rounded-2xl bg-slate-50 p-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-slate-500">
-                    Required Amount
-                  </p>
-
-                  <p className="text-lg font-black text-slate-950">
-                    {request.amount}
-                  </p>
-                </div>
-
-                <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-200">
-                  <div
-                    className="h-full rounded-full bg-blue-600"
-                    style={{ width: `${request.progress}%` }}
-                  />
-                </div>
-
-                <p className="mt-2 text-xs font-bold text-slate-500">
-                  {request.progress}% funded
-                </p>
-              </div>
-
-              <button className="mt-6 w-full rounded-2xl bg-slate-950 px-5 py-3 text-sm font-black text-white hover:bg-slate-800">
-                Donate Now
-              </button>
-            </div>
-          ))}
-        </div>
+        )}
       </div>
     </section>
   );
 }
 
-function CharitiesSection() {
+function CharitiesSection({ charities, loading }) {
   return (
     <section id="charities" className="bg-slate-50 py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div>
-            <p className="text-sm font-black uppercase tracking-wider text-blue-600">
-              Verified charities
-            </p>
+        <SectionHeading
+          eyebrow="Approved charities"
+          title="Verified charity organizations"
+          description="Only approved charity organizations are shown publicly."
+          actionText="Register Charity"
+          actionTo="/register"
+        />
 
-            <h2 className="mt-3 text-3xl font-black text-slate-950 sm:text-4xl">
-              Approved charity organizations
-            </h2>
+        {loading ? (
+          <LoadingGrid />
+        ) : charities.length === 0 ? (
+          <EmptyState
+            icon={Building2}
+            title="No approved charities yet"
+            text="Approve charity organizations from SuperAdmin dashboard to show them here."
+          />
+        ) : (
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {charities.slice(0, 6).map((charity) => (
+              <div
+                key={charity.id}
+                className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200"
+              >
+                <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
+                  <Building2 size={26} />
+                </div>
 
-            <p className="mt-4 max-w-2xl text-base leading-7 text-slate-500">
-              Charity organizations need approval before they can collect
-              donations on the platform.
-            </p>
+                <div className="flex items-center gap-2">
+                  <h3 className="line-clamp-1 text-xl font-bold text-slate-950">
+                    {charity.organization_name}
+                  </h3>
+
+                  <BadgeCheck size={18} className="text-emerald-700" />
+                </div>
+
+                <p className="mt-2 text-sm font-bold text-slate-500">
+                  {charity.city}, {charity.state}
+                </p>
+
+                <p className="mt-4 line-clamp-3 text-sm leading-7 text-slate-600">
+                  {charity.mission || "Approved charity organization."}
+                </p>
+
+                <div className="mt-6 rounded-2xl bg-slate-50 p-4">
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                    Total Received
+                  </p>
+                  <p className="mt-1 text-lg font-bold text-slate-950">
+                    {formatMoney(charity.total_received_amount)}
+                  </p>
+                </div>
+              </div>
+            ))}
           </div>
-
-          <Link
-            to="/register"
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-6 py-3 text-sm font-black text-slate-800 shadow-sm hover:bg-slate-50"
-          >
-            Register Charity
-            <Building2 size={18} />
-          </Link>
-        </div>
-
-        <div className="mt-10 grid gap-6 md:grid-cols-3">
-          {featuredCharities.map((charity) => (
-            <div
-              key={charity.name}
-              className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200 transition hover:-translate-y-1 hover:shadow-lg"
-            >
-              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
-                <Building2 size={26} />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <h3 className="text-xl font-black text-slate-950">
-                  {charity.name}
-                </h3>
-
-                <BadgeCheck size={18} className="text-blue-600" />
-              </div>
-
-              <p className="mt-2 text-sm font-bold text-slate-500">
-                {charity.location}
-              </p>
-
-              <p className="mt-4 text-sm leading-7 text-slate-600">
-                {charity.mission}
-              </p>
-
-              <button className="mt-6 w-full rounded-2xl border border-slate-300 px-5 py-3 text-sm font-black text-slate-700 hover:bg-slate-50">
-                View Charity
-              </button>
-            </div>
-          ))}
-        </div>
+        )}
       </div>
     </section>
   );
 }
 
-function TransparencySection() {
+function LedgerSection({ ledger, loading }) {
   return (
-    <section id="transparency" className="bg-white py-20">
-      <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
+    <section id="ledger" className="bg-white py-20">
+      <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
         <div>
-          <p className="text-sm font-black uppercase tracking-wider text-blue-600">
-            Trust & transparency
+          <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+            Public ledger
           </p>
 
-          <h2 className="mt-3 text-3xl font-black text-slate-950 sm:text-4xl">
-            Every successful donation creates a public ledger record
+          <h2 className="mt-3 text-3xl font-bold text-slate-950 sm:text-4xl">
+            Every successful donation creates a traceable record
           </h2>
 
           <p className="mt-5 text-base leading-8 text-slate-500">
-            The platform is designed so donations are not invisible. Each
-            successful donation creates a transaction ID, timestamp, receiver
-            details, amount, and public ledger entry.
+            Public ledger records show donation transaction ID, donor display
+            name, receiver name, donation type, amount, and date.
           </p>
 
           <div className="mt-8 space-y-4">
             {[
-              "Verified charities and help requests only",
-              "SuperAdmin approval before public display",
-              "Unique transaction ID for every donation",
-              "Public read-only transparency ledger",
-              "Fraud monitoring and audit logs planned",
+              "Read-only public ledger",
+              "Unique transaction IDs",
+              "Anonymous donor support",
+              "Donation amount and receiver tracking",
             ].map((item) => (
               <div key={item} className="flex items-start gap-3">
                 <div className="mt-0.5 rounded-full bg-emerald-50 p-1 text-emerald-700">
-                  <ShieldCheck size={16} />
+                  <CheckCircle2 size={16} />
                 </div>
 
                 <p className="text-sm font-bold text-slate-700">{item}</p>
@@ -699,50 +589,133 @@ function TransparencySection() {
           <div className="rounded-[1.5rem] bg-white p-6 shadow-sm ring-1 ring-slate-200">
             <div className="flex items-center justify-between border-b border-slate-200 pb-5">
               <div>
-                <p className="text-sm font-black text-blue-600">
-                  Example Ledger
+                <p className="text-sm font-bold text-emerald-700">
+                  Recent Ledger Entries
                 </p>
 
-                <h3 className="mt-1 text-2xl font-black text-slate-950">
+                <h3 className="mt-1 text-2xl font-bold text-slate-950">
                   Donation Trail
                 </h3>
               </div>
 
-              <HandCoins size={28} className="text-blue-600" />
+              <HandCoins size={28} className="text-emerald-700" />
             </div>
 
-            <div className="mt-6 space-y-4">
-              {[
-                ["Transaction ID", "DON-8F42A91B20"],
-                ["Donor", "Anonymous Donor"],
-                ["Receiver", "Helping Hands Foundation"],
-                ["Donation Type", "Charity"],
-                ["Amount", "₹1,000.00"],
-                ["Status", "Success"],
-              ].map(([label, value]) => (
-                <div
-                  key={label}
-                  className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-4"
-                >
-                  <span className="text-sm font-bold text-slate-500">
-                    {label}
-                  </span>
+            {loading ? (
+              <div className="mt-6 space-y-4">
+                {[1, 2, 3].map((item) => (
+                  <div
+                    key={item}
+                    className="h-20 animate-pulse rounded-2xl bg-slate-100"
+                  />
+                ))}
+              </div>
+            ) : ledger.length === 0 ? (
+              <div className="mt-6 rounded-2xl bg-slate-50 p-6 text-center">
+                <p className="text-sm font-bold text-slate-700">
+                  No public ledger entries yet
+                </p>
+                <p className="mt-2 text-sm text-slate-500">
+                  Create mock donations to show entries here.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-6 space-y-4">
+                {ledger.slice(0, 5).map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-100"
+                  >
+                    <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                      <div>
+                        <p className="text-sm font-bold text-slate-950">
+                          {entry.transaction_id}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {formatDate(entry.donated_at)}
+                        </p>
+                      </div>
 
-                  <span className="text-sm font-black text-slate-950">
-                    {value}
-                  </span>
-                </div>
-              ))}
-            </div>
+                      <p className="text-lg font-bold text-emerald-700">
+                        {formatMoney(entry.amount)}
+                      </p>
+                    </div>
 
-            <p className="mt-6 rounded-2xl bg-blue-50 p-4 text-sm font-medium leading-6 text-slate-600">
-              Public ledger API is already planned in the backend. Next
-              frontend steps will connect this section to live donation data.
-            </p>
+                    <div className="mt-3 grid gap-2 text-xs text-slate-500 sm:grid-cols-2">
+                      <p>
+                        Donor:{" "}
+                        <span className="font-bold text-slate-700">
+                          {entry.donor_display_name}
+                        </span>
+                      </p>
+                      <p>
+                        Receiver:{" "}
+                        <span className="font-bold text-slate-700">
+                          {entry.receiver_display_name}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
     </section>
+  );
+}
+
+function SectionHeading({ eyebrow, title, description, actionText, actionTo }) {
+  return (
+    <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+      <div>
+        <p className="text-sm font-bold uppercase tracking-[0.18em] text-emerald-700">
+          {eyebrow}
+        </p>
+
+        <h2 className="mt-3 text-3xl font-bold text-slate-950 sm:text-4xl">
+          {title}
+        </h2>
+
+        <p className="mt-4 max-w-2xl text-base leading-7 text-slate-500">
+          {description}
+        </p>
+      </div>
+
+      <Link
+        to={actionTo}
+        className="inline-flex items-center justify-center gap-2 rounded-full bg-emerald-700 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-emerald-800"
+      >
+        {actionText}
+        <ArrowRight size={18} />
+      </Link>
+    </div>
+  );
+}
+
+function LoadingGrid() {
+  return (
+    <div className="mt-10 grid gap-6 md:grid-cols-3">
+      {[1, 2, 3].map((item) => (
+        <div
+          key={item}
+          className="h-72 animate-pulse rounded-3xl bg-slate-100"
+        />
+      ))}
+    </div>
+  );
+}
+
+function EmptyState({ icon: Icon, title, text }) {
+  return (
+    <div className="mt-10 rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-sm">
+      <Icon className="mx-auto text-slate-300" size={48} />
+      <h3 className="mt-4 text-xl font-bold text-slate-950">{title}</h3>
+      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
+        {text}
+      </p>
+    </div>
   );
 }
 
@@ -867,8 +840,8 @@ function Footer() {
             <a href="#charities" className="block hover:text-emerald-700">
               Charities
             </a>
-            <a href="#transparency" className="block hover:text-emerald-700">
-              Transparency
+            <a href="#ledger" className="block hover:text-emerald-700">
+              Public ledger
             </a>
           </div>
         </div>
@@ -883,7 +856,10 @@ function Footer() {
             <Link to="/register" className="block hover:text-emerald-700">
               Register
             </Link>
-            <Link to="/superadmin/dashboard" className="block hover:text-emerald-700">
+            <Link
+              to="/superadmin/dashboard"
+              className="block hover:text-emerald-700"
+            >
               SuperAdmin
             </Link>
           </div>
@@ -897,9 +873,7 @@ function Footer() {
             transparency and social impact.
           </p>
 
-          <p className="text-slate-400">
-            Django + DRF + React + PostgreSQL
-          </p>
+          <p className="text-slate-400">Django + DRF + React + PostgreSQL</p>
         </div>
       </div>
     </footer>
@@ -907,16 +881,70 @@ function Footer() {
 }
 
 function LandingPage() {
+  const [helpRequests, setHelpRequests] = useState([]);
+  const [charities, setCharities] = useState([]);
+  const [ledger, setLedger] = useState([]);
+
+  const [loadingRequests, setLoadingRequests] = useState(true);
+  const [loadingCharities, setLoadingCharities] = useState(true);
+  const [loadingLedger, setLoadingLedger] = useState(true);
+
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    async function loadPublicData() {
+      try {
+        setError("");
+
+        const [requestsData, charitiesData, ledgerData] = await Promise.all([
+          getPublicHelpRequests(),
+          getPublicCharities(),
+          getPublicLedger(),
+        ]);
+
+        setHelpRequests(Array.isArray(requestsData) ? requestsData : []);
+        setCharities(Array.isArray(charitiesData) ? charitiesData : []);
+        setLedger(Array.isArray(ledgerData) ? ledgerData : []);
+      } catch (err) {
+        setError(
+          "Public data could not be loaded. Check backend server and public APIs."
+        );
+      } finally {
+        setLoadingRequests(false);
+        setLoadingCharities(false);
+        setLoadingLedger(false);
+      }
+    }
+
+    loadPublicData();
+  }, []);
+
   return (
     <div className="min-h-screen bg-white">
       <Header />
-      <HeroSection />
-      <StatsSection />
+
+      {error && (
+        <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-800">
+          {error}
+        </div>
+      )}
+
+      <HeroSection
+        totalRequests={helpRequests.length}
+        totalCharities={charities.length}
+        totalLedger={ledger.length}
+      />
+
       <HowItWorksSection />
-      <RequestsSection />
-      <CharitiesSection />
-      <TransparencySection />
+
+      <RequestsSection requests={helpRequests} loading={loadingRequests} />
+
+      <CharitiesSection charities={charities} loading={loadingCharities} />
+
+      <LedgerSection ledger={ledger} loading={loadingLedger} />
+
       <CtaSection />
+
       <Footer />
     </div>
   );
