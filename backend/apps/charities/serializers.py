@@ -78,13 +78,15 @@ class CharityOrganizationListSerializer(serializers.ModelSerializer):
             "contact_phone",
             "city",
             "state",
+            "mission",
+            "website",
+            "logo",
             "verification_status",
             "is_verified",
             "is_blocked",
             "total_received_amount",
             "created_at",
         )
-
 
 class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
     user_email = serializers.EmailField(source="user.email", read_only=True)
