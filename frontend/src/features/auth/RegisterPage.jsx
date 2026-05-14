@@ -101,7 +101,7 @@ function RegisterPage() {
       if (user.role === "CHARITY") {
         navigate("/charity/dashboard");
       } else {
-        navigate("/");
+        navigate("/user/dashboard");
       }
     } catch (err) {
       setError(getApiError(err));
