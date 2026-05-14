@@ -1,0 +1,28 @@
+from django.urls import path
+
+from .views import (
+    DashboardOverviewAPIView,
+    DonationStatsAPIView,
+    PendingApprovalsAPIView,
+    RecentActivityAPIView,
+    UserStatsAPIView,
+)
+
+
+app_name = "dashboard"
+
+urlpatterns = [
+    path("overview/", DashboardOverviewAPIView.as_view(), name="dashboard_overview"),
+    path(
+        "pending-approvals/",
+        PendingApprovalsAPIView.as_view(),
+        name="pending_approvals",
+    ),
+    path(
+        "recent-activity/",
+        RecentActivityAPIView.as_view(),
+        name="recent_activity",
+    ),
+    path("users/stats/", UserStatsAPIView.as_view(), name="user_stats"),
+    path("donations/stats/", DonationStatsAPIView.as_view(), name="donation_stats"),
+]
