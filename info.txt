@@ -1,0 +1,12 @@
+git init
+
+git add backend .gitignore README.md .env.example
+git commit -m "chore: setup Django backend project structure"
+
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/charity-donation-platform.git
+git push -u origin main
+
+git add frontend
+git commit -m "chore: setup React frontend project structure"
+git push

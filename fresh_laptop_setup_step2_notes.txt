@@ -1,0 +1,817 @@
+CHARITY & DONATION TRANSPARENCY PLATFORM
+FRESH LAPTOP SETUP GUIDE + CURRENT STEP 2 NOTES
+================================================
+
+Project Root Structure
+----------------------
+
+APPS/
+├── backend/
+├── frontend/
+├── .env.example
+├── .gitignore
+└── README.md
+
+
+Backend Current Structure
+-------------------------
+
+backend/
+├── apps/
+├── config/
+├── manage.py
+└── requirements.txt
+
+
+Frontend Current Structure
+--------------------------
+
+frontend/
+├── src/
+├── public/
+├── package.json
+└── vite.config.js
+
+
+Purpose of This Document
+------------------------
+
+This file explains how to setup the Charity & Donation Transparency Platform on any fresh laptop.
+
+It includes:
+
+1. Project clone process
+2. Backend setup
+3. PostgreSQL setup
+4. Environment variable setup
+5. Migration process
+6. SuperAdmin creation
+7. Custom platform SuperAdmin role fix
+8. Backend server run
+9. Frontend setup
+10. API testing
+11. Common errors and fixes
+12. Git commit notes
+
+
+================================================
+1. CLONE PROJECT ON FRESH LAPTOP
+================================================
+
+Run:
+
+git clone https://github.com/YOUR_USERNAME/charity-donation-platform.git
+cd charity-donation-platform
+
+
+Replace YOUR_USERNAME with your GitHub username.
+
+
+================================================
+2. BACKEND SETUP
+================================================
+
+Go to backend folder:
+
+cd backend
+
+
+Create virtual environment:
+
+python -m venv venv
+
+
+Activate virtual environment on Windows:
+
+venv\Scripts\activate
+
+
+Install backend dependencies:
+
+pip install -r requirements.txt
+
+
+If requirements.txt does not exist yet, install manually:
+
+pip install django djangorestframework djangorestframework-simplejwt django-cors-headers psycopg2-binary python-decouple drf-spectacular pillow
+
+
+Then create requirements.txt:
+
+pip freeze > requirements.txt
+
+
+================================================
+3. CREATE BACKEND .env FILE
+================================================
+
+Create this file:
+
+backend/.env
+
+
+Copy values from root .env.example and update local values.
+
+Example backend/.env:
+
+SECRET_KEY=django-insecure-change-this-secret-key
+DEBUG=True
+ALLOWED_HOSTS=127.0.0.1,localhost
+
+DB_NAME=charity_platform_db
+DB_USER=postgres
+DB_PASSWORD=your_postgres_password
+DB_HOST=localhost
+DB_PORT=5432
+
+CORS_ALLOWED_ORIGINS=http://localhost:5173
+CSRF_TRUSTED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+
+
+Important:
+Never push backend/.env to GitHub.
+
+
+================================================
+4. POSTGRESQL SETUP
+================================================
+
+Install PostgreSQL if it is not already installed.
+
+Create database using pgAdmin:
+
+Databases -> Create -> Database
+
+Database name:
+
+charity_platform_db
+
+Owner:
+
+postgres
+
+
+Or create database using SQL:
+
+CREATE DATABASE charity_platform_db;
+
+
+Make sure these values match backend/.env:
+
+DB_NAME=charity_platform_db
+DB_USER=postgres
+DB_PASSWORD=your_postgres_password
+DB_HOST=localhost
+DB_PORT=5432
+
+
+================================================
+5. BACKEND SETTINGS SUMMARY
+================================================
+
+Your backend/config/settings.py should include:
+
+- python-decouple for environment variables
+- PostgreSQL database connection
+- Django REST Framework
+- Simple JWT authentication
+- CORS headers
+- drf-spectacular API docs
+- Custom user model
+
+
+Important settings:
+
+AUTH_USER_MODEL = "accounts.User"
+
+
+Installed apps should include:
+
+INSTALLED_APPS = [
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
+    "django.contrib.staticfiles",
+
+    "rest_framework",
+    "rest_framework_simplejwt",
+    "corsheaders",
+    "drf_spectacular",
+
+    "apps.common",
+    "apps.accounts",
+    "apps.documents",
+    "apps.charities",
+    "apps.help_requests",
+    "apps.donations",
+    "apps.payments",
+    "apps.transparency",
+    "apps.audit",
+    "apps.fraud",
+    "apps.notifications",
+    "apps.business_support",
+    "apps.dashboard",
+]
+
+
+REST framework settings:
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ),
+    "DEFAULT_PERMISSION_CLASSES": (
+        "rest_framework.permissions.IsAuthenticatedOrReadOnly",
+    ),
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+
+JWT auth header format:
+
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+
+================================================
+6. CUSTOM USER MODEL
+================================================
+
+File:
+
+backend/apps/accounts/models.py
+
+
+The custom user model contains:
+
+- email as unique login field
+- role
+- phone_number
+- is_verified
+- is_blocked
+- profile_image
+- address
+- created_at
+- updated_at
+
+
+Roles:
+
+NORMAL_USER
+CHARITY
+SUPERADMIN
+
+
+Important code:
+
+USERNAME_FIELD = "email"
+REQUIRED_FIELDS = ["username"]
+
+
+Important:
+When you create a superuser using createsuperuser, Django sets:
+
+is_staff=True
+is_superuser=True
+
+But your custom platform role may still remain:
+
+role=NORMAL_USER
+
+So we must convert it to:
+
+role=SUPERADMIN
+
+
+================================================
+7. RUN BACKEND MIGRATIONS
+================================================
+
+From backend folder:
+
+python manage.py makemigrations
+python manage.py migrate
+
+
+Expected result includes:
+
+Applying accounts.0001_initial... OK
+Applying admin...
+Applying auth...
+Applying sessions...
+
+
+If migration fails due to database password:
+Check DB_PASSWORD in backend/.env.
+
+If database does not exist:
+Create charity_platform_db in PostgreSQL.
+
+
+================================================
+8. CREATE SUPERADMIN USER
+================================================
+
+Run:
+
+python manage.py createsuperuser
+
+
+Example input:
+
+Email: admin@example.com
+Username: admin
+Password: ********
+
+
+Important:
+This creates Django superuser permission, but our platform also needs role=SUPERADMIN.
+
+
+================================================
+9. CONVERT USER TO PLATFORM SUPERADMIN USING SHELL
+================================================
+
+Run:
+
+python manage.py shell
+
+
+Then run:
+
+from apps.accounts.models import User
+
+admin = User.objects.get(email="admin@example.com")
+
+admin.role = User.UserRole.SUPERADMIN
+admin.is_verified = True
+admin.is_staff = True
+admin.is_superuser = True
+admin.is_active = True
+admin.save()
+
+admin.email, admin.role, admin.is_staff, admin.is_superuser, admin.is_verified
+
+
+Expected output:
+
+('admin@example.com', User.UserRole.SUPERADMIN, True, True, True)
+
+
+Exit shell:
+
+exit()
+
+
+Your current fixed user was:
+
+email: sartaj@gmai.com
+role: SUPERADMIN
+is_staff: True
+is_superuser: True
+is_verified: True
+
+
+================================================
+10. BETTER PERMANENT SOLUTION: MANAGEMENT COMMAND
+================================================
+
+Manual shell method works, but it is annoying.
+
+Create folders:
+
+backend/apps/accounts/management/
+backend/apps/accounts/management/commands/
+
+
+Create empty files:
+
+backend/apps/accounts/management/__init__.py
+backend/apps/accounts/management/commands/__init__.py
+
+
+Create file:
+
+backend/apps/accounts/management/commands/make_superadmin.py
+
+
+Paste this code:
+
+from django.core.management.base import BaseCommand, CommandError
+
+from apps.accounts.models import User
+
+
+class Command(BaseCommand):
+    help = "Convert an existing user into a platform SuperAdmin."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "email",
+            type=str,
+            help="Email address of the user to convert into SuperAdmin.",
+        )
+
+    def handle(self, *args, **options):
+        email = options["email"]
+
+        try:
+            user = User.objects.get(email=email)
+        except User.DoesNotExist as exc:
+            raise CommandError(f'User with email "{email}" does not exist.') from exc
+
+        user.role = User.UserRole.SUPERADMIN
+        user.is_verified = True
+        user.is_staff = True
+        user.is_superuser = True
+        user.is_active = True
+        user.save()
+
+        self.stdout.write(
+            self.style.SUCCESS(
+                f'Successfully converted "{email}" into platform SuperAdmin.'
+            )
+        )
+
+
+Now on any fresh laptop:
+
+python manage.py createsuperuser
+python manage.py make_superadmin admin@example.com
+
+
+For your current user:
+
+python manage.py make_superadmin sartaj@gmai.com
+
+
+================================================
+11. RUN BACKEND SERVER
+================================================
+
+From backend folder:
+
+python manage.py runserver
+
+
+Backend URL:
+
+http://127.0.0.1:8000/
+
+
+Health check URL:
+
+http://127.0.0.1:8000/api/health/
+
+
+Expected response:
+
+{
+  "status": "ok",
+  "message": "Charity Donation Platform API is running."
+}
+
+
+API docs:
+
+http://127.0.0.1:8000/api/docs/
+
+
+================================================
+12. FRONTEND SETUP
+================================================
+
+Open a new terminal.
+
+Go to frontend folder:
+
+cd frontend
+
+
+Install frontend dependencies:
+
+npm install
+
+
+Run frontend:
+
+npm run dev
+
+
+Frontend URL:
+
+http://localhost:5173/
+
+
+================================================
+13. TEST AUTHENTICATION API
+================================================
+
+Register normal user:
+
+POST http://127.0.0.1:8000/api/accounts/register/
+
+
+Request body:
+
+{
+  "username": "rahul",
+  "email": "rahul@example.com",
+  "phone_number": "9876543210",
+  "role": "NORMAL_USER",
+  "password": "StrongPass123",
+  "confirm_password": "StrongPass123"
+}
+
+
+Login:
+
+POST http://127.0.0.1:8000/api/accounts/login/
+
+
+Request body:
+
+{
+  "email": "rahul@example.com",
+  "password": "StrongPass123"
+}
+
+
+Profile:
+
+GET http://127.0.0.1:8000/api/accounts/profile/
+
+
+Header:
+
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+
+Token refresh:
+
+POST http://127.0.0.1:8000/api/accounts/token/refresh/
+
+
+Request body:
+
+{
+  "refresh": "YOUR_REFRESH_TOKEN"
+}
+
+
+================================================
+14. IMPORTANT FILES NOT TO COMMIT
+================================================
+
+Do not commit:
+
+backend/.env
+backend/venv/
+backend/db.sqlite3
+frontend/node_modules/
+frontend/.env
+*.log
+
+
+These are ignored by root .gitignore.
+
+
+================================================
+15. ROOT .GITIGNORE PURPOSE
+================================================
+
+One root .gitignore handles both backend and frontend.
+
+It ignores:
+
+- Python cache
+- Django db.sqlite3
+- Virtual environments
+- .env files
+- Node modules
+- React build folders
+- Logs
+- Temporary files
+- Generated reports
+- IDE files
+
+
+Root files:
+
+APPS/
+├── backend/
+├── frontend/
+├── .env.example
+├── .gitignore
+└── README.md
+
+
+================================================
+16. COMMON ERRORS AND FIXES
+================================================
+
+Problem:
+User matching query does not exist.
+
+Reason:
+You searched the wrong email.
+
+Example mistake:
+
+User.objects.get(email="admin@example.com")
+
+But actual user is:
+
+sartaj@gmai.com
+
+
+Fix:
+
+from apps.accounts.models import User
+User.objects.all()
+
+
+Then use correct email:
+
+admin = User.objects.get(email="sartaj@gmai.com")
+
+
+Problem:
+SuperAdmin showing as NORMAL_USER.
+
+Reason:
+createsuperuser does not update your custom role field.
+
+Fix:
+
+admin.role = User.UserRole.SUPERADMIN
+admin.is_verified = True
+admin.is_staff = True
+admin.is_superuser = True
+admin.save()
+
+
+Problem:
+PostgreSQL password error.
+
+Fix:
+Update DB_PASSWORD in backend/.env.
+
+
+Problem:
+Database does not exist.
+
+Fix:
+
+CREATE DATABASE charity_platform_db;
+
+
+Problem:
+Frontend cannot connect backend.
+
+Fix:
+Make sure backend is running:
+
+http://127.0.0.1:8000/api/health/
+
+
+Check CORS in backend/.env:
+
+CORS_ALLOWED_ORIGINS=http://localhost:5173
+
+
+================================================
+17. GIT COMMANDS AFTER THIS STEP
+================================================
+
+From root APPS folder:
+
+git status
+
+
+Add backend changes:
+
+git add backend .gitignore README.md .env.example
+
+
+Commit:
+
+git commit -m "feat: configure backend auth and platform superadmin setup"
+
+
+Push:
+
+git push
+
+
+If you added frontend later:
+
+git add frontend
+git commit -m "chore: setup React frontend project structure"
+git push
+
+
+================================================
+18. DAILY OUTPUT FORMAT FOR THIS STEP
+================================================
+
+What we built today:
+
+1. Backend settings with .env support
+2. PostgreSQL database setup
+3. DRF + JWT authentication setup
+4. Custom User model with roles
+5. Platform SuperAdmin setup process
+
+
+Backend changes:
+
+- Updated settings.py
+- Added PostgreSQL config
+- Added REST framework config
+- Added JWT settings
+- Added custom User model
+- Added register/login/profile APIs
+- Added make_superadmin management command
+
+
+Frontend changes:
+
+- No major frontend UI in this step
+- Frontend connection URL planned as http://localhost:5173
+
+
+Database updates:
+
+- Created PostgreSQL database charity_platform_db
+- Created custom accounts_user table
+- Created Django default auth/session/admin tables
+
+
+Security improvements:
+
+- Secrets moved to .env
+- JWT authentication enabled
+- SuperAdmin public registration blocked
+- Blocked user login prevented
+- Email login enabled
+- CORS limited to frontend origin
+- is_verified and is_blocked flags added
+
+
+Git commit messages:
+
+git commit -m "chore: configure backend settings and PostgreSQL"
+git commit -m "feat: add custom user model and JWT authentication"
+git commit -m "feat: add command to create platform superadmin"
+
+
+Reel idea:
+
+Title:
+Day 2: Building Secure Login for a Donation Transparency Platform
+
+Script:
+Today I added the backend foundation for my Charity and Donation Transparency Platform.
+I configured Django REST Framework, PostgreSQL, JWT authentication, and a custom user model with roles like Normal User, Charity Organization, and SuperAdmin.
+This is important because a donation platform needs strong authentication and role-based control before handling real money.
+Next, I will build charity registration and approval flow.
+
+
+Next step:
+
+Step 3: Role-based permissions, charity registration model, charity approval API, and charity dashboard base.
+
+
+================================================
+19. FINAL FRESH LAPTOP SHORT COMMAND FLOW
+================================================
+
+git clone https://github.com/YOUR_USERNAME/charity-donation-platform.git
+cd charity-donation-platform
+
+cd backend
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+
+Create backend/.env
+Create PostgreSQL database charity_platform_db
+
+python manage.py makemigrations
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py make_superadmin admin@example.com
+python manage.py runserver
+
+Open new terminal:
+
+cd frontend
+npm install
+npm run dev
+
+
+================================================
+END OF FILE
+================================================
