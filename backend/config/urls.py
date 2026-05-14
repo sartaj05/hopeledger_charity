@@ -17,14 +17,14 @@ def health_check(request):
             "message": "Charity Donation Platform API is running.",
         }
     )
-
-
 urlpatterns = [
     path("admin/", admin.site.urls),
 
     path("api/health/", health_check, name="health_check"),
 
     path("api/accounts/", include("apps.accounts.urls")),
+    path("api/charities/", include("apps.charities.urls")),
+    path("api/help-requests/", include("apps.help_requests.urls")),
 
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
