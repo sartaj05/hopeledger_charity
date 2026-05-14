@@ -1,3 +1,172 @@
-from django.db import models
+import uuid
 
-# Create your models here.
+from django.conf import settings
+from django.db import models
+from django.utils import timezone
+
+from apps.charities.models import CharityOrganization
+from apps.common.models import TimeStampedModel
+from apps.help_requests.models import HelpRequest
+
+
+class Donation(TimeStampedModel):
+    class DonationType(models.TextChoices):
+        HELP_REQUEST = "HELP_REQUEST", "Help Request"
+        CHARITY = "CHARITY", "Charity"
+
+    class DonationStatus(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        SUCCESS = "SUCCESS", "Success"
+        FAILED = "FAILED", "Failed"
+        CANCELLED = "CANCELLED", "Cancelled"
+        REFUNDED = "REFUNDED", "Refunded"
+
+    donor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="donations_made",
+    )
+
+    donation_type = models.CharField(
+        max_length=30,
+        choices=DonationType.choices,
+    )
+
+    help_request = models.ForeignKey(
+        HelpRequest,
+        on_delete=models.SET_NULL,
+        related_name="donations",
+        blank=True,
+        null=True,
+    )
+
+    charity = models.ForeignKey(
+        CharityOrganization,
+        on_delete=models.SET_NULL,
+        related_name="donations",
+        blank=True,
+        null=True,
+    )
+
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+
+    message = models.TextField(blank=True, null=True)
+
+    transaction_id = models.CharField(
+        max_length=100,
+        unique=True,
+        editable=False,
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=DonationStatus.choices,
+        default=DonationStatus.PENDING,
+    )
+
+    donated_at = models.DateTimeField(blank=True, null=True)
+
+    is_anonymous = models.BooleanField(default=False)
+    is_public = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Donation"
+        verbose_name_plural = "Donations"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.transaction_id} - {self.amount}"
+
+    def save(self, *args, **kwargs):
+        if not self.transaction_id:
+            self.transaction_id = f"DON-{uuid.uuid4().hex[:12].upper()}"
+
+        if self.status == self.DonationStatus.SUCCESS and not self.donated_at:
+            self.donated_at = timezone.now()
+
+        super().save(*args, **kwargs)
+
+    @property
+    def receiver_name(self):
+        if self.donation_type == self.DonationType.HELP_REQUEST and self.help_request:
+            return self.help_request.full_name
+
+        if self.donation_type == self.DonationType.CHARITY and self.charity:
+            return self.charity.organization_name
+
+        return "Unknown Receiver"
+
+    @property
+    def receiver_type(self):
+        if self.donation_type == self.DonationType.HELP_REQUEST:
+            return "Individual Help Request"
+
+        if self.donation_type == self.DonationType.CHARITY:
+            return "Charity Organization"
+
+        return "Unknown"
+
+
+class DonationTransaction(TimeStampedModel):
+    class GatewayProvider(models.TextChoices):
+        MOCK = "MOCK", "Mock"
+        RAZORPAY = "RAZORPAY", "Razorpay"
+        STRIPE = "STRIPE", "Stripe"
+
+    donation = models.OneToOneField(
+        Donation,
+        on_delete=models.CASCADE,
+        related_name="transaction",
+    )
+
+    gateway_provider = models.CharField(
+        max_length=30,
+        choices=GatewayProvider.choices,
+        default=GatewayProvider.MOCK,
+    )
+
+    gateway_order_id = models.CharField(max_length=255, blank=True, null=True)
+    gateway_payment_id = models.CharField(max_length=255, blank=True, null=True)
+    gateway_signature = models.TextField(blank=True, null=True)
+
+    raw_response = models.JSONField(default=dict, blank=True)
+
+    is_verified = models.BooleanField(default=False)
+    verified_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        verbose_name = "Donation Transaction"
+        verbose_name_plural = "Donation Transactions"
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"{self.gateway_provider} - {self.donation.transaction_id}"
+
+
+class PublicLedgerEntry(TimeStampedModel):
+    donation = models.OneToOneField(
+        Donation,
+        on_delete=models.CASCADE,
+        related_name="ledger_entry",
+    )
+
+    transaction_id = models.CharField(max_length=100, unique=True)
+    donor_display_name = models.CharField(max_length=150)
+    receiver_display_name = models.CharField(max_length=255)
+
+    donation_type = models.CharField(max_length=30)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    donated_at = models.DateTimeField()
+
+    is_public = models.BooleanField(default=True)
+
+    class Meta:
+        verbose_name = "Public Ledger Entry"
+        verbose_name_plural = "Public Ledger Entries"
+        ordering = ["-donated_at"]
+
+    def __str__(self):
+        return f"{self.transaction_id} - {self.amount}"
