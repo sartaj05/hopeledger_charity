@@ -18,13 +18,12 @@ def health_check(request):
         }
     )
 urlpatterns = [
-    path("admin/", admin.site.urls),
-
     path("api/health/", health_check, name="health_check"),
 
     path("api/accounts/", include("apps.accounts.urls")),
     path("api/charities/", include("apps.charities.urls")),
     path("api/help-requests/", include("apps.help_requests.urls")),
+    path("api/donations/", include("apps.donations.urls")),
 
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
@@ -33,7 +32,5 @@ urlpatterns = [
         name="swagger-ui",
     ),
 ]
-
-
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
