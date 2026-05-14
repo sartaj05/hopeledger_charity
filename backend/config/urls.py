@@ -1,6 +1,5 @@
 from django.conf import settings
 from django.conf.urls.static import static
-from django.contrib import admin
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.decorators import api_view, permission_classes
@@ -17,6 +16,8 @@ def health_check(request):
             "message": "Charity Donation Platform API is running.",
         }
     )
+
+
 urlpatterns = [
     path("api/health/", health_check, name="health_check"),
 
@@ -24,6 +25,7 @@ urlpatterns = [
     path("api/charities/", include("apps.charities.urls")),
     path("api/help-requests/", include("apps.help_requests.urls")),
     path("api/donations/", include("apps.donations.urls")),
+    path("api/dashboard/", include("apps.dashboard.urls")),
 
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
@@ -32,5 +34,7 @@ urlpatterns = [
         name="swagger-ui",
     ),
 ]
+
+
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

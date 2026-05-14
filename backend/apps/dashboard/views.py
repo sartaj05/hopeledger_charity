@@ -18,11 +18,6 @@ def safe_decimal(value):
 
 
 class DashboardOverviewAPIView(APIView):
-    """
-    Main SuperAdmin dashboard overview.
-    This powers top dashboard cards.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
@@ -96,10 +91,6 @@ class DashboardOverviewAPIView(APIView):
 
 
 class PendingApprovalsAPIView(APIView):
-    """
-    SuperAdmin pending approval counters.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
@@ -127,10 +118,6 @@ class PendingApprovalsAPIView(APIView):
 
 
 class UserStatsAPIView(APIView):
-    """
-    User statistics for SuperAdmin dashboard.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
@@ -154,10 +141,6 @@ class UserStatsAPIView(APIView):
 
 
 class DonationStatsAPIView(APIView):
-    """
-    Donation statistics for SuperAdmin dashboard.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
@@ -205,15 +188,13 @@ class DonationStatsAPIView(APIView):
 
 
 class RecentActivityAPIView(APIView):
-    """
-    Basic recent activity feed.
-    Later this will be replaced/expanded with AuditLog.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
-        limit = int(request.query_params.get("limit", 10))
+        try:
+            limit = int(request.query_params.get("limit", 10))
+        except ValueError:
+            limit = 10
 
         recent_users = User.objects.order_by("-date_joined")[:limit]
         recent_charities = CharityOrganization.objects.order_by("-created_at")[:limit]
