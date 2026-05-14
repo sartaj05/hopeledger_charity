@@ -4,6 +4,9 @@ import LoginPage from "../features/auth/LoginPage";
 import RegisterPage from "../features/auth/RegisterPage";
 import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
 import LandingPage from "../features/public/LandingPage";
+import PendingCharitiesPage from "../features/superadmin/charities/PendingCharitiesPage";
+import DonationRecordsPage from "../features/superadmin/donations/DonationRecordsPage";
+import PendingHelpRequestsPage from "../features/superadmin/helpRequests/PendingHelpRequestsPage";
 import ProtectedRoute from "./ProtectedRoute";
 
 function UnauthorizedPage() {
@@ -43,21 +46,14 @@ function AppRoutes() {
         <Route path="/superadmin" element={<SuperAdminLayout />}>
           <Route index element={<Navigate to="/superadmin/dashboard" replace />} />
           <Route path="dashboard" element={<SuperAdminDashboardPage />} />
+
+          <Route path="charities" element={<PendingCharitiesPage />} />
+          <Route path="help-requests" element={<PendingHelpRequestsPage />} />
+          <Route path="donations" element={<DonationRecordsPage />} />
+
           <Route
             path="users"
             element={<PlaceholderPage title="User Management" />}
-          />
-          <Route
-            path="charities"
-            element={<PlaceholderPage title="Charity Approvals" />}
-          />
-          <Route
-            path="help-requests"
-            element={<PlaceholderPage title="Help Request Verification" />}
-          />
-          <Route
-            path="donations"
-            element={<PlaceholderPage title="Donation Records" />}
           />
           <Route
             path="fraud"
