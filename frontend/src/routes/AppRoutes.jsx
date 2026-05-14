@@ -3,22 +3,8 @@ import SuperAdminLayout from "../components/layout/SuperAdminLayout";
 import LoginPage from "../features/auth/LoginPage";
 import RegisterPage from "../features/auth/RegisterPage";
 import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
+import LandingPage from "../features/public/LandingPage";
 import ProtectedRoute from "./ProtectedRoute";
-
-function HomePage() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
-      <div className="max-w-2xl rounded-2xl bg-white p-8 text-center shadow-xl">
-        <h1 className="text-3xl font-bold text-slate-900">
-          Charity & Donation Transparency Platform
-        </h1>
-        <p className="mt-3 text-slate-500">
-          Public homepage will come in next frontend steps.
-        </p>
-      </div>
-    </div>
-  );
-}
 
 function UnauthorizedPage() {
   return (
@@ -47,7 +33,7 @@ function PlaceholderPage({ title }) {
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/" element={<LandingPage />} />
 
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
