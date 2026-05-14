@@ -1,8 +1,14 @@
 import { Navigate, Route, Routes } from "react-router-dom";
 import SuperAdminLayout from "../components/layout/SuperAdminLayout";
+import UserLayout from "../components/layout/UserLayout";
 import LoginPage from "../features/auth/LoginPage";
 import RegisterPage from "../features/auth/RegisterPage";
 import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
+import UserDashboardPage from "../features/normalUser/dashboard/UserDashboardPage";
+import MyDonationHistoryPage from "../features/normalUser/donations/MyDonationHistoryPage";
+import CreateHelpRequestPage from "../features/normalUser/helpRequests/CreateHelpRequestPage";
+import MyHelpRequestsPage from "../features/normalUser/helpRequests/MyHelpRequestsPage";
+import UploadHelpRequestDocumentsPage from "../features/normalUser/helpRequests/UploadHelpRequestDocumentsPage";
 import LandingPage from "../features/public/LandingPage";
 import PendingCharitiesPage from "../features/superadmin/charities/PendingCharitiesPage";
 import DonationRecordsPage from "../features/superadmin/donations/DonationRecordsPage";
@@ -41,6 +47,23 @@ function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
+
+      <Route element={<ProtectedRoute allowedRoles={["NORMAL_USER"]} />}>
+        <Route path="/user" element={<UserLayout />}>
+          <Route index element={<Navigate to="/user/dashboard" replace />} />
+          <Route path="dashboard" element={<UserDashboardPage />} />
+          <Route path="help-requests" element={<MyHelpRequestsPage />} />
+          <Route
+            path="help-requests/create"
+            element={<CreateHelpRequestPage />}
+          />
+          <Route
+            path="help-requests/:requestId/documents"
+            element={<UploadHelpRequestDocumentsPage />}
+          />
+          <Route path="donations" element={<MyDonationHistoryPage />} />
+        </Route>
+      </Route>
 
       <Route element={<ProtectedRoute allowedRoles={["SUPERADMIN"]} />}>
         <Route path="/superadmin" element={<SuperAdminLayout />}>

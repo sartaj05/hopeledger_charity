@@ -1,0 +1,107 @@
+import {
+  ClipboardList,
+  HandCoins,
+  HeartHandshake,
+  Home,
+  LogOut,
+  PlusCircle,
+} from "lucide-react";
+import { NavLink, useNavigate } from "react-router-dom";
+import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
+
+const menuItems = [
+  {
+    label: "Dashboard",
+    path: "/user/dashboard",
+    icon: Home,
+  },
+  {
+    label: "Create Help Request",
+    path: "/user/help-requests/create",
+    icon: PlusCircle,
+  },
+  {
+    label: "My Help Requests",
+    path: "/user/help-requests",
+    icon: ClipboardList,
+  },
+  {
+    label: "Donation History",
+    path: "/user/donations",
+    icon: HandCoins,
+  },
+];
+
+function UserSidebar() {
+  const navigate = useNavigate();
+  const user = getCurrentUser();
+
+  function handleLogout() {
+    clearAuthData();
+    navigate("/login");
+  }
+
+  return (
+    <aside className="fixed left-0 top-0 z-30 hidden h-screen w-72 border-r border-slate-200 bg-white lg:block">
+      <div className="flex h-full flex-col">
+        <div className="border-b border-slate-200 px-6 py-5">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-700 text-white">
+              <HeartHandshake size={23} />
+            </div>
+
+            <div>
+              <h1 className="text-lg font-bold text-slate-950">User Panel</h1>
+              <p className="text-xs text-slate-500">Help & Donations</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="px-4 py-4">
+          <div className="rounded-2xl bg-emerald-50 px-4 py-3">
+            <p className="text-xs font-bold text-emerald-700">Logged in as</p>
+            <p className="mt-1 truncate text-sm font-bold text-slate-900">
+              {user?.email || "Normal User"}
+            </p>
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-1 px-4">
+          {menuItems.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition ${
+                    isActive
+                      ? "bg-emerald-700 text-white"
+                      : "text-slate-600 hover:bg-slate-100 hover:text-slate-950"
+                  }`
+                }
+              >
+                <Icon size={18} />
+                {item.label}
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-slate-200 p-4">
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50"
+          >
+            <LogOut size={18} />
+            Logout
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+export default UserSidebar;
