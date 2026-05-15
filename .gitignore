@@ -46,13 +46,20 @@ backend/media/
 backend/staticfiles/
 backend/static_root/
 
-# Migrations cache only, do NOT ignore migration files
+# Python cache
+__pycache__/
 **/__pycache__/
+*.py[cod]
+*$py.class
+
+# Pytest/cache
+.pytest_cache/
 **/.pytest_cache/
 
-# Keep migration files tracked
-!backend/apps/**/migrations/
+# Ignore Django migration files during early development
+backend/apps/**/migrations/*.py
 !backend/apps/**/migrations/__init__.py
+backend/apps/**/migrations/*.pyc
 
 
 # ============================================================
