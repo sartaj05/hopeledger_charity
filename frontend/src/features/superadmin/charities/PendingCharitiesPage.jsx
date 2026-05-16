@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Loader2,
   Mail,
+  MapPin,
   Phone,
   RefreshCw,
   Search,
@@ -25,7 +26,7 @@ function PendingCharitiesPage() {
   const [searchTerm, setSearchTerm] = useState("");
 
   const [loading, setLoading] = useState(true);
-  const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [actionLoadingKey, setActionLoadingKey] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
@@ -33,6 +34,7 @@ function PendingCharitiesPage() {
     try {
       setLoading(true);
       setError("");
+      setSuccess("");
 
       const response = await axiosInstance.get(
         "/accounts/admin/charity-accounts/"
@@ -46,7 +48,7 @@ function PendingCharitiesPage() {
       setError(
         err.response?.data?.detail ||
           err.response?.data?.message ||
-          "Unable to load charity registrations."
+          "Unable to load charity registration records."
       );
     } finally {
       setLoading(false);
@@ -59,7 +61,7 @@ function PendingCharitiesPage() {
 
   async function handleApprove(userId) {
     try {
-      setActionLoadingId(userId);
+      setActionLoadingKey(`approve-${userId}`);
       setError("");
       setSuccess("");
 
@@ -67,49 +69,56 @@ function PendingCharitiesPage() {
         `/accounts/admin/pending-charities/${userId}/approve/`
       );
 
-      setSuccess("Charity account approved successfully. Charity can login now.");
+      setSuccess(
+        "Charity account and organization profile approved successfully."
+      );
+
       await fetchCharityAccounts();
       setActiveTab("APPROVED");
     } catch (err) {
       setError(
         err.response?.data?.detail ||
           err.response?.data?.message ||
-          "Unable to approve charity account."
+          "Unable to approve charity registration."
       );
     } finally {
-      setActionLoadingId(null);
+      setActionLoadingKey("");
     }
   }
 
   async function handleReject(userId) {
-    const confirmReject = window.confirm(
-      "Are you sure you want to reject and block this charity account?"
+    const rejectionReason = window.prompt(
+      "Enter rejection reason for this charity registration:"
     );
 
-    if (!confirmReject) {
+    if (!rejectionReason || !rejectionReason.trim()) {
       return;
     }
 
     try {
-      setActionLoadingId(userId);
+      setActionLoadingKey(`reject-${userId}`);
       setError("");
       setSuccess("");
 
       await axiosInstance.post(
-        `/accounts/admin/pending-charities/${userId}/reject/`
+        `/accounts/admin/pending-charities/${userId}/reject/`,
+        {
+          rejection_reason: rejectionReason.trim(),
+        }
       );
 
-      setSuccess("Charity account rejected successfully.");
+      setSuccess("Charity registration rejected successfully.");
+
       await fetchCharityAccounts();
       setActiveTab("REJECTED");
     } catch (err) {
       setError(
         err.response?.data?.detail ||
           err.response?.data?.message ||
-          "Unable to reject charity account."
+          "Unable to reject charity registration."
       );
     } finally {
-      setActionLoadingId(null);
+      setActionLoadingKey("");
     }
   }
 
@@ -125,7 +134,7 @@ function PendingCharitiesPage() {
     return pendingCharities;
   }
 
-  const filteredCharities = getCurrentList().filter((charity) => {
+  const filteredCharities = getCurrentList().filter((item) => {
     if (!searchTerm.trim()) {
       return true;
     }
@@ -133,10 +142,17 @@ function PendingCharitiesPage() {
     const value = searchTerm.toLowerCase();
 
     return (
-      charity.username?.toLowerCase().includes(value) ||
-      charity.email?.toLowerCase().includes(value) ||
-      charity.phone_number?.toLowerCase().includes(value) ||
-      charity.charity_registration_number?.toLowerCase().includes(value)
+      item.username?.toLowerCase().includes(value) ||
+      item.email?.toLowerCase().includes(value) ||
+      item.phone_number?.toLowerCase().includes(value) ||
+      item.charity_registration_number?.toLowerCase().includes(value) ||
+      item.organization_name?.toLowerCase().includes(value) ||
+      item.organization_registration_number?.toLowerCase().includes(value) ||
+      item.contact_person_name?.toLowerCase().includes(value) ||
+      item.contact_email?.toLowerCase().includes(value) ||
+      item.contact_phone?.toLowerCase().includes(value) ||
+      item.city?.toLowerCase().includes(value) ||
+      item.state?.toLowerCase().includes(value)
     );
   });
 
@@ -157,7 +173,8 @@ function PendingCharitiesPage() {
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Review pending charity accounts and track approved registrations.
+            Approve charity account and organization profile together from one
+            list.
           </p>
         </div>
 
@@ -183,40 +200,44 @@ function PendingCharitiesPage() {
         </div>
       )}
 
-      <div className="grid gap-5 md:grid-cols-3">
+      <section className="grid gap-5 md:grid-cols-3">
         <SummaryCard
-          title="Pending"
+          title="Pending Registrations"
           value={summary?.pending_count ?? pendingCharities.length}
           icon={ShieldCheck}
           tone="amber"
         />
+
         <SummaryCard
-          title="Approved"
+          title="Approved Registrations"
           value={summary?.approved_count ?? approvedCharities.length}
           icon={BadgeCheck}
           tone="blue"
         />
+
         <SummaryCard
-          title="Rejected"
+          title="Rejected Registrations"
           value={summary?.rejected_count ?? rejectedCharities.length}
           icon={XCircle}
           tone="red"
         />
-      </div>
+      </section>
 
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div className="flex flex-wrap gap-3">
             <TabButton
               active={activeTab === "PENDING"}
               onClick={() => setActiveTab("PENDING")}
               label={`Pending (${pendingCharities.length})`}
             />
+
             <TabButton
               active={activeTab === "APPROVED"}
               onClick={() => setActiveTab("APPROVED")}
               label={`Approved (${approvedCharities.length})`}
             />
+
             <TabButton
               active={activeTab === "REJECTED"}
               onClick={() => setActiveTab("REJECTED")}
@@ -224,29 +245,31 @@ function PendingCharitiesPage() {
             />
           </div>
 
-          <div className="relative w-full lg:max-w-sm">
+          <div className="relative w-full xl:max-w-md">
             <Search
               size={18}
               className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
             />
+
             <input
               type="text"
               value={searchTerm}
               onChange={(event) => setSearchTerm(event.target.value)}
-              placeholder="Search username, email, registration no..."
+              placeholder="Search name, email, reg no, city..."
               className="w-full rounded-full border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
             />
           </div>
         </div>
-      </div>
+      </section>
 
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 bg-slate-50 px-6 py-4">
           <h2 className="text-lg font-bold text-slate-950">
             {activeTab === "PENDING" && "Pending Charity Registration List"}
             {activeTab === "APPROVED" && "Approved Charity Registration List"}
             {activeTab === "REJECTED" && "Rejected Charity Registration List"}
           </h2>
+
           <p className="mt-1 text-sm text-slate-500">
             Showing {filteredCharities.length} record(s)
           </p>
@@ -256,9 +279,11 @@ function PendingCharitiesPage() {
           <table className="min-w-full divide-y divide-slate-200">
             <thead className="bg-white">
               <tr>
-                <TableHead>Reg. No</TableHead>
-                <TableHead>User</TableHead>
+                <TableHead>Charity Reg. No</TableHead>
+                <TableHead>Organization</TableHead>
+                <TableHead>Account User</TableHead>
                 <TableHead>Contact</TableHead>
+                <TableHead>Location</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead>Action</TableHead>
@@ -269,69 +294,111 @@ function PendingCharitiesPage() {
               {filteredCharities.length === 0 ? (
                 <tr>
                   <td
-                    colSpan="6"
+                    colSpan="8"
                     className="px-6 py-12 text-center text-sm font-medium text-slate-500"
                   >
-                    No charity records found in this list.
+                    No charity registration records found.
                   </td>
                 </tr>
               ) : (
-                filteredCharities.map((charity) => (
-                  <tr key={charity.id} className="hover:bg-slate-50">
+                filteredCharities.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50">
                     <TableCell>
-                      <div className="rounded-2xl bg-blue-50 px-3 py-2">
-                        <p className="text-sm font-bold text-blue-700">
-                          {charity.charity_registration_number || "N/A"}
+                      <div className="space-y-2">
+                        <span className="inline-flex rounded-2xl bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700">
+                          {item.charity_registration_number || "N/A"}
+                        </span>
+
+                        {item.organization_registration_number && (
+                          <p className="text-xs font-semibold text-slate-500">
+                            NGO: {item.organization_registration_number}
+                          </p>
+                        )}
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="min-w-[260px]">
+                        <div className="flex items-start gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+                            <Building2 size={19} />
+                          </div>
+
+                          <div>
+                            <p className="font-bold text-slate-950">
+                              {item.organization_name || "Profile not created"}
+                            </p>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                              Contact: {item.contact_person_name || "N/A"}
+                            </p>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                              Profile Status:{" "}
+                              <span className="font-bold">
+                                {item.profile_status || "N/A"}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <div className="min-w-[180px]">
+                        <p className="font-bold text-slate-950">
+                          {item.username || "N/A"}
+                        </p>
+
+                        <p className="mt-1 text-xs text-slate-500">
+                          Charity account
                         </p>
                       </div>
                     </TableCell>
 
                     <TableCell>
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
-                          <Building2 size={19} />
-                        </div>
-
-                        <div>
-                          <p className="font-bold text-slate-950">
-                            {charity.username}
-                          </p>
-                          <p className="text-xs text-slate-500">
-                            Charity account
-                          </p>
-                        </div>
-                      </div>
-                    </TableCell>
-
-                    <TableCell>
-                      <div className="space-y-1">
+                      <div className="min-w-[230px] space-y-1">
                         <p className="flex items-center gap-2 text-sm text-slate-600">
                           <Mail size={14} className="text-slate-400" />
-                          {charity.email}
+                          {item.contact_email || item.email || "N/A"}
                         </p>
+
                         <p className="flex items-center gap-2 text-sm text-slate-600">
                           <Phone size={14} className="text-slate-400" />
-                          {charity.phone_number || "N/A"}
+                          {item.contact_phone || item.phone_number || "N/A"}
                         </p>
                       </div>
                     </TableCell>
 
                     <TableCell>
-                      <StatusBadge status={charity.status} />
+                      <div className="min-w-[160px]">
+                        <p className="flex items-center gap-2 text-sm font-bold text-slate-900">
+                          <MapPin size={14} className="text-slate-400" />
+                          {item.city || "N/A"}
+                        </p>
+
+                        <p className="mt-1 text-sm text-slate-500">
+                          {item.state || "N/A"}
+                        </p>
+                      </div>
                     </TableCell>
 
-                    <TableCell>{formatDate(charity.created_at)}</TableCell>
+                    <TableCell>
+                      <StatusBadge status={item.status} />
+                    </TableCell>
+
+                    <TableCell>{formatDate(item.created_at)}</TableCell>
 
                     <TableCell>
                       {activeTab === "PENDING" ? (
-                        <div className="flex min-w-[240px] gap-2">
+                        <div className="flex min-w-[260px] gap-2">
                           <button
                             type="button"
-                            onClick={() => handleReject(charity.id)}
-                            disabled={actionLoadingId === charity.id}
+                            onClick={() => handleReject(item.id)}
+                            disabled={Boolean(actionLoadingKey)}
                             className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-60"
                           >
-                            {actionLoadingId === charity.id ? (
+                            {actionLoadingKey === `reject-${item.id}` ? (
                               <Loader2 size={16} className="animate-spin" />
                             ) : (
                               <XCircle size={16} />
@@ -341,16 +408,16 @@ function PendingCharitiesPage() {
 
                           <button
                             type="button"
-                            onClick={() => handleApprove(charity.id)}
-                            disabled={actionLoadingId === charity.id}
+                            onClick={() => handleApprove(item.id)}
+                            disabled={Boolean(actionLoadingKey)}
                             className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-blue-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
                           >
-                            {actionLoadingId === charity.id ? (
+                            {actionLoadingKey === `approve-${item.id}` ? (
                               <Loader2 size={16} className="animate-spin" />
                             ) : (
                               <CheckCircle2 size={16} />
                             )}
-                            Approve
+                            Approve All
                           </button>
                         </div>
                       ) : (
@@ -365,7 +432,7 @@ function PendingCharitiesPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -438,7 +505,7 @@ function StatusBadge({ status }) {
         styles[status] || "bg-slate-100 text-slate-700"
       }`}
     >
-      {status}
+      {status || "N/A"}
     </span>
   );
 }
