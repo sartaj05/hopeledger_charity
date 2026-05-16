@@ -5,7 +5,7 @@ import UserLayout from "../components/layout/UserLayout";
 
 import LoginPage from "../features/auth/LoginPage";
 import RegisterPage from "../features/auth/RegisterPage";
-
+import PublicLedgerPage from "../features/public/PublicLedgerPage";
 import CreateCharityCampaignPage from "../features/charity/campaigns/CreateCharityCampaignPage";
 import CharityCampaignsPage from "../features/charity/campaigns/CharityCampaignsPage";
 import CharityDashboardPage from "../features/charity/dashboard/CharityDashboardPage";
@@ -58,7 +58,7 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
-
+      <Route path="/ledger" element={<PublicLedgerPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
