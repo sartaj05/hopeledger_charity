@@ -24,6 +24,7 @@ function RegisterPage() {
     confirm_password: "",
   });
 
+  const [charitySuccess, setCharitySuccess] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -34,6 +35,14 @@ function RegisterPage() {
       ...prev,
       [name]: value,
     }));
+  }
+
+  function getFirstErrorValue(value) {
+    if (Array.isArray(value)) {
+      return value[0];
+    }
+
+    return value;
   }
 
   function getApiError(err) {
@@ -48,35 +57,39 @@ function RegisterPage() {
     }
 
     if (responseData.detail) {
-      return responseData.detail;
+      return getFirstErrorValue(responseData.detail);
+    }
+
+    if (responseData.message) {
+      return getFirstErrorValue(responseData.message);
     }
 
     if (responseData.email) {
-      return responseData.email[0];
+      return getFirstErrorValue(responseData.email);
     }
 
     if (responseData.username) {
-      return responseData.username[0];
+      return getFirstErrorValue(responseData.username);
     }
 
     if (responseData.phone_number) {
-      return responseData.phone_number[0];
+      return getFirstErrorValue(responseData.phone_number);
     }
 
     if (responseData.password) {
-      return responseData.password[0];
+      return getFirstErrorValue(responseData.password);
     }
 
     if (responseData.confirm_password) {
-      return responseData.confirm_password[0];
+      return getFirstErrorValue(responseData.confirm_password);
     }
 
     if (responseData.role) {
-      return responseData.role[0];
+      return getFirstErrorValue(responseData.role);
     }
 
     if (responseData.non_field_errors) {
-      return responseData.non_field_errors[0];
+      return getFirstErrorValue(responseData.non_field_errors);
     }
 
     return "Registration failed. Please check your details.";
@@ -84,13 +97,44 @@ function RegisterPage() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+
     setError("");
+    setCharitySuccess(null);
     setLoading(true);
 
     try {
       const response = await axiosInstance.post("/accounts/register/", formData);
+      const responseData = response.data;
 
-      const { user, tokens } = response.data;
+      if (responseData.requires_approval) {
+        setCharitySuccess({
+          message:
+            responseData.message ||
+            "Charity registration submitted successfully.",
+          registrationNumber: responseData.charity_registration_number,
+          status: responseData.status || "PENDING",
+          email: responseData.user?.email,
+          username: responseData.user?.username,
+        });
+
+        setFormData({
+          username: "",
+          email: "",
+          phone_number: "",
+          role: "NORMAL_USER",
+          password: "",
+          confirm_password: "",
+        });
+
+        return;
+      }
+
+      const { user, tokens } = responseData;
+
+      if (!tokens?.access || !tokens?.refresh) {
+        setError("Registration completed, but login token was not received.");
+        return;
+      }
 
       saveAuthData({
         access: tokens.access,
@@ -108,6 +152,107 @@ function RegisterPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (charitySuccess) {
+    return (
+      <div className="min-h-screen bg-[#f8fbff]">
+        <header className="border-b border-slate-200 bg-white">
+          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+            <Link to="/" className="flex items-center gap-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white">
+                <HeartHandshake size={23} />
+              </div>
+
+              <div>
+                <h1 className="text-base font-bold text-slate-950 sm:text-lg">
+                  Charity Trust
+                </h1>
+                <p className="text-xs font-medium text-slate-500">
+                  Donation Transparency
+                </p>
+              </div>
+            </Link>
+
+            <Link
+              to="/login"
+              className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
+            >
+              Login
+            </Link>
+          </div>
+        </header>
+
+        <main className="flex min-h-[calc(100vh-78px)] items-center justify-center px-4 py-10">
+          <div className="w-full max-w-xl rounded-[2rem] border border-slate-200 bg-white p-8 text-center shadow-sm">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+              <ShieldCheck size={32} />
+            </div>
+
+            <p className="mt-6 text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
+              Registration Submitted
+            </p>
+
+            <h1 className="mt-3 text-3xl font-bold text-slate-950">
+              Charity approval is pending
+            </h1>
+
+            <p className="mt-4 text-sm leading-7 text-slate-600">
+              Your charity account has been created successfully. You can login
+              only after SuperAdmin approves your charity registration.
+            </p>
+
+            <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50 p-5">
+              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                Charity Registration Number
+              </p>
+
+              <p className="mt-2 break-words text-2xl font-bold text-blue-700">
+                {charitySuccess.registrationNumber || "Not generated"}
+              </p>
+
+              <p className="mt-2 text-sm font-bold text-slate-600">
+                Status: {charitySuccess.status}
+              </p>
+
+              {charitySuccess.email && (
+                <p className="mt-1 text-sm text-slate-500">
+                  Email: {charitySuccess.email}
+                </p>
+              )}
+
+              {charitySuccess.username && (
+                <p className="mt-1 text-sm text-slate-500">
+                  Username: {charitySuccess.username}
+                </p>
+              )}
+            </div>
+
+            <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-left text-sm leading-6 text-amber-800">
+              Save this registration number. You can use it on the login page
+              to track whether SuperAdmin approved your charity account. Because
+              naturally, a number now carries your fate. 🧾
+            </div>
+
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <Link
+                to="/"
+                className="flex-1 rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Go Home
+              </Link>
+
+              <Link
+                to="/login"
+                className="flex-1 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800"
+              >
+                Go to Login
+              </Link>
+            </div>
+          </div>
+        </main>
+      </div>
+    );
   }
 
   return (
@@ -159,8 +304,7 @@ function RegisterPage() {
 
             <p className="mt-5 max-w-lg text-base leading-8 text-slate-600">
               Create an account as a donor, requester, or charity organization.
-              Verified data and traceable donations keep the platform safer.
-              Strange concept, accountability. Humans should try it more often.
+              Charity accounts require SuperAdmin approval before login.
             </p>
 
             <div className="mt-8 grid gap-4">
@@ -169,12 +313,13 @@ function RegisterPage() {
                   <div className="rounded-full bg-blue-100 p-2 text-blue-700">
                     <User size={18} />
                   </div>
+
                   <div>
                     <h3 className="text-sm font-bold text-slate-950">
                       Normal User
                     </h3>
                     <p className="mt-1 text-sm leading-6 text-slate-500">
-                      Request help or donate to verified people and charities.
+                      Register and login directly to request help or donate.
                     </p>
                   </div>
                 </div>
@@ -185,21 +330,24 @@ function RegisterPage() {
                   <div className="rounded-full bg-blue-100 p-2 text-blue-700">
                     <Building2 size={18} />
                   </div>
+
                   <div>
                     <h3 className="text-sm font-bold text-slate-950">
                       Charity Organization
                     </h3>
                     <p className="mt-1 text-sm leading-6 text-slate-500">
-                      Register your charity and wait for SuperAdmin approval.
+                      Get a charity registration number and wait for SuperAdmin
+                      approval before login.
                     </p>
                   </div>
                 </div>
               </div>
             </div>
 
-            <p className="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-800">
-              SuperAdmin accounts cannot be created from public registration.
-              That would be beautifully stupid, so we wisely do not do it.
+            <p className="mt-8 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-800">
+              Charity users do not get direct dashboard access after
+              registration. Approval first, dashboard later. Wildly responsible,
+              I know.
             </p>
           </div>
         </section>
@@ -229,71 +377,38 @@ function RegisterPage() {
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid gap-5 md:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Username
-                  </label>
+                <InputWithIcon
+                  label="Username"
+                  icon={User}
+                  type="text"
+                  name="username"
+                  value={formData.username}
+                  onChange={handleChange}
+                  required
+                  placeholder="Enter username"
+                />
 
-                  <div className="relative">
-                    <User
-                      size={18}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                    />
-                    <input
-                      type="text"
-                      name="username"
-                      value={formData.username}
-                      onChange={handleChange}
-                      required
-                      placeholder="Enter username"
-                      className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Phone Number
-                  </label>
-
-                  <div className="relative">
-                    <Phone
-                      size={18}
-                      className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                    />
-                    <input
-                      type="text"
-                      name="phone_number"
-                      value={formData.phone_number}
-                      onChange={handleChange}
-                      placeholder="9876543210"
-                      className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-                    />
-                  </div>
-                </div>
+                <InputWithIcon
+                  label="Phone Number"
+                  icon={Phone}
+                  type="text"
+                  name="phone_number"
+                  value={formData.phone_number}
+                  onChange={handleChange}
+                  placeholder="9876543210"
+                />
               </div>
 
-              <div>
-                <label className="mb-2 block text-sm font-bold text-slate-700">
-                  Email Address
-                </label>
-
-                <div className="relative">
-                  <Mail
-                    size={18}
-                    className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-                  />
-                  <input
-                    type="email"
-                    name="email"
-                    value={formData.email}
-                    onChange={handleChange}
-                    required
-                    placeholder="you@example.com"
-                    className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-                  />
-                </div>
-              </div>
+              <InputWithIcon
+                label="Email Address"
+                icon={Mail}
+                type="email"
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
+                required
+                placeholder="you@example.com"
+              />
 
               <div>
                 <label className="mb-2 block text-sm font-bold text-slate-700">
@@ -301,116 +416,42 @@ function RegisterPage() {
                 </label>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label
-                    className={`cursor-pointer rounded-2xl border p-4 transition ${
-                      formData.role === "NORMAL_USER"
-                        ? "border-blue-600 bg-blue-50 ring-4 ring-blue-100"
-                        : "border-slate-200 bg-white hover:bg-slate-50"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="role"
-                      value="NORMAL_USER"
-                      checked={formData.role === "NORMAL_USER"}
-                      onChange={handleChange}
-                      className="sr-only"
-                    />
+                  <RoleCard
+                    role="NORMAL_USER"
+                    activeRole={formData.role}
+                    title="Normal User"
+                    text="Donate or create verified help requests."
+                    icon={User}
+                    onChange={handleChange}
+                  />
 
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`rounded-full p-2 ${
-                          formData.role === "NORMAL_USER"
-                            ? "bg-blue-100 text-blue-700"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        <User size={18} />
-                      </div>
-
-                      <div>
-                        <p className="text-sm font-bold text-slate-950">
-                          Normal User
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-slate-500">
-                          Donate or create verified help requests.
-                        </p>
-                      </div>
-                    </div>
-                  </label>
-
-                  <label
-                    className={`cursor-pointer rounded-2xl border p-4 transition ${
-                      formData.role === "CHARITY"
-                        ? "border-blue-600 bg-blue-50 ring-4 ring-blue-100"
-                        : "border-slate-200 bg-white hover:bg-slate-50"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="role"
-                      value="CHARITY"
-                      checked={formData.role === "CHARITY"}
-                      onChange={handleChange}
-                      className="sr-only"
-                    />
-
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`rounded-full p-2 ${
-                          formData.role === "CHARITY"
-                            ? "bg-blue-100 text-blue-700"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        <Building2 size={18} />
-                      </div>
-
-                      <div>
-                        <p className="text-sm font-bold text-slate-950">
-                          Charity
-                        </p>
-                        <p className="mt-1 text-xs leading-5 text-slate-500">
-                          Register charity after account creation.
-                        </p>
-                      </div>
-                    </div>
-                  </label>
+                  <RoleCard
+                    role="CHARITY"
+                    activeRole={formData.role}
+                    title="Charity"
+                    text="Needs SuperAdmin approval before login."
+                    icon={Building2}
+                    onChange={handleChange}
+                  />
                 </div>
               </div>
 
               <div className="grid gap-5 md:grid-cols-2">
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Password
-                  </label>
+                <PasswordInput
+                  label="Password"
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="Minimum 8 characters"
+                />
 
-                  <input
-                    type="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleChange}
-                    required
-                    placeholder="Minimum 8 characters"
-                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-2 block text-sm font-bold text-slate-700">
-                    Confirm Password
-                  </label>
-
-                  <input
-                    type="password"
-                    name="confirm_password"
-                    value={formData.confirm_password}
-                    onChange={handleChange}
-                    required
-                    placeholder="Repeat password"
-                    className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-                  />
-                </div>
+                <PasswordInput
+                  label="Confirm Password"
+                  name="confirm_password"
+                  value={formData.confirm_password}
+                  onChange={handleChange}
+                  placeholder="Repeat password"
+                />
               </div>
 
               <button
@@ -433,6 +474,83 @@ function RegisterPage() {
         </section>
       </main>
     </div>
+  );
+}
+
+function InputWithIcon({ label, icon: Icon, ...props }) {
+  return (
+    <div>
+      <label className="mb-2 block text-sm font-bold text-slate-700">
+        {label}
+      </label>
+
+      <div className="relative">
+        <Icon
+          size={18}
+          className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+        />
+
+        <input
+          className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+          {...props}
+        />
+      </div>
+    </div>
+  );
+}
+
+function PasswordInput({ label, ...props }) {
+  return (
+    <div>
+      <label className="mb-2 block text-sm font-bold text-slate-700">
+        {label}
+      </label>
+
+      <input
+        type="password"
+        required
+        className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+        {...props}
+      />
+    </div>
+  );
+}
+
+function RoleCard({ role, activeRole, title, text, icon: Icon, onChange }) {
+  const isActive = activeRole === role;
+
+  return (
+    <label
+      className={`cursor-pointer rounded-2xl border p-4 transition ${
+        isActive
+          ? "border-blue-600 bg-blue-50 ring-4 ring-blue-100"
+          : "border-slate-200 bg-white hover:bg-slate-50"
+      }`}
+    >
+      <input
+        type="radio"
+        name="role"
+        value={role}
+        checked={isActive}
+        onChange={onChange}
+        className="sr-only"
+      />
+
+      <div className="flex items-start gap-3">
+        <div
+          className={`rounded-full p-2 ${
+            isActive ? "bg-blue-100 text-blue-700" : "bg-slate-100 text-slate-500"
+          }`}
+        >
+          <Icon size={18} />
+        </div>
+
+        <div>
+          <p className="text-sm font-bold text-slate-950">{title}</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">{text}</p>
+        </div>
+      </div>
+    </label>
   );
 }
 
