@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
-
+import { FileClock } from "lucide-react";
 const menuItems = [
   {
     label: "Dashboard",
@@ -53,6 +53,11 @@ const menuItems = [
     path: "/superadmin/analytics",
     icon: BarChart3,
   },
+  {
+    label: "Audit Logs",
+    path: "/superadmin/audit-logs",
+    icon: FileClock,
+  }
 ];
 
 function SuperAdminSidebar() {

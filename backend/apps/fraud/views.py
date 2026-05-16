@@ -1,8 +1,11 @@
 from django.db.models import Q
+
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
 from apps.common.permissions import IsSuperAdmin
 from apps.fraud.models import FraudAlert
 from apps.fraud.serializers import (
@@ -83,6 +86,19 @@ class FraudScanAPIView(APIView):
     def post(self, request):
         created_count = scan_recent_successful_donations()
 
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            target_model="FraudAlert",
+            target_display="Fraud Scan",
+            message="SuperAdmin manually ran fraud scan.",
+            metadata={
+                "created_alerts": created_count,
+                "summary": get_fraud_summary(),
+            },
+        )
+
         return Response(
             {
                 "message": "Fraud scan completed successfully.",
@@ -110,6 +126,20 @@ class FraudMarkReviewedAPIView(APIView):
 
         alert.mark_reviewed(request.user)
 
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.FRAUD_ALERT_REVIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            target=alert,
+            message=f"Fraud alert #{alert.id} was marked as reviewed.",
+            metadata={
+                "alert_id": alert.id,
+                "alert_type": alert.alert_type,
+                "risk_score": alert.risk_score,
+                "status": alert.status,
+            },
+        )
+
         return Response(
             {
                 "message": "Fraud alert marked as reviewed.",
@@ -128,10 +158,36 @@ class FraudResolveAPIView(APIView):
         serializer = FraudResolveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        false_positive = serializer.validated_data.get("false_positive", False)
+
         alert.resolve(
             resolved_by=request.user,
             note=serializer.validated_data.get("resolution_note", ""),
-            false_positive=serializer.validated_data.get("false_positive", False),
+            false_positive=false_positive,
+        )
+
+        create_audit_log(
+            request=request,
+            action_type=(
+                AuditLog.ActionType.FRAUD_ALERT_FALSE_POSITIVE
+                if false_positive
+                else AuditLog.ActionType.FRAUD_ALERT_RESOLVED
+            ),
+            severity=AuditLog.Severity.MEDIUM,
+            target=alert,
+            message=(
+                f"Fraud alert #{alert.id} was marked as false positive."
+                if false_positive
+                else f"Fraud alert #{alert.id} was resolved."
+            ),
+            metadata={
+                "alert_id": alert.id,
+                "alert_type": alert.alert_type,
+                "risk_score": alert.risk_score,
+                "status": alert.status,
+                "false_positive": false_positive,
+                "resolution_note": serializer.validated_data.get("resolution_note", ""),
+            },
         )
 
         return Response(

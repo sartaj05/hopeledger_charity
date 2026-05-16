@@ -1,11 +1,13 @@
 from django.db.models import Count, Q
 from django.utils import timezone
+
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import User
+from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
 from apps.common.permissions import IsCharityUser, IsSuperAdmin
 
 from .models import CharityCampaign, CharityOrganization
@@ -28,20 +30,11 @@ def get_user_charity_profile(user):
 
 
 class CharityOrganizationCreateAPIView(generics.CreateAPIView):
-    """
-    Charity user registers organization.
-    Status remains PENDING until SuperAdmin approves it.
-    """
-
     serializer_class = CharityOrganizationCreateSerializer
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]
 
 
 class CharityOrganizationListAPIView(generics.ListAPIView):
-    """
-    Public list of approved charities only.
-    """
-
     serializer_class = CharityOrganizationListSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -54,10 +47,6 @@ class CharityOrganizationListAPIView(generics.ListAPIView):
 
 
 class CharityOrganizationDetailAPIView(generics.RetrieveAPIView):
-    """
-    Public detail of approved charity.
-    """
-
     serializer_class = CharityOrganizationDetailSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -70,11 +59,6 @@ class CharityOrganizationDetailAPIView(generics.RetrieveAPIView):
 
 
 class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):
-    """
-    Charity user can view/update own charity profile.
-    Approval fields cannot be edited here.
-    """
-
     serializer_class = CharityOrganizationDetailSerializer
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]
 
@@ -93,11 +77,6 @@ class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):
 
 
 class PendingCharityListAPIView(generics.ListAPIView):
-    """
-    SuperAdmin can see pending charity organization profile approvals.
-    Kept for old workflow compatibility.
-    """
-
     serializer_class = CharityOrganizationListSerializer
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -108,10 +87,6 @@ class PendingCharityListAPIView(generics.ListAPIView):
 
 
 class SuperAdminCharityDetailAPIView(generics.RetrieveAPIView):
-    """
-    SuperAdmin can see any charity detail.
-    """
-
     serializer_class = CharityOrganizationDetailSerializer
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -119,11 +94,6 @@ class SuperAdminCharityDetailAPIView(generics.RetrieveAPIView):
 
 
 class ApproveCharityAPIView(APIView):
-    """
-    SuperAdmin approves a charity organization profile.
-    Kept for old workflow compatibility.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
@@ -164,7 +134,21 @@ class ApproveCharityAPIView(APIView):
                 "is_verified",
                 "is_active",
                 "is_blocked",
+                "updated_at",
             ]
+        )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_APPROVED,
+            severity=AuditLog.Severity.MEDIUM,
+            target=charity,
+            message=f"Charity profile '{charity.organization_name}' was approved.",
+            metadata={
+                "charity_id": charity.id,
+                "user_id": charity.user_id,
+                "verification_status": charity.verification_status,
+            },
         )
 
         return Response(
@@ -177,11 +161,6 @@ class ApproveCharityAPIView(APIView):
 
 
 class RejectCharityAPIView(APIView):
-    """
-    SuperAdmin rejects a charity organization profile.
-    Kept for old workflow compatibility.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
@@ -198,6 +177,7 @@ class RejectCharityAPIView(APIView):
 
         charity.verification_status = CharityOrganization.VerificationStatus.REJECTED
         charity.is_verified = False
+        charity.is_blocked = True
         charity.approved_by = None
         charity.approved_at = None
         charity.rejection_reason = serializer.validated_data["rejection_reason"]
@@ -205,6 +185,7 @@ class RejectCharityAPIView(APIView):
             update_fields=[
                 "verification_status",
                 "is_verified",
+                "is_blocked",
                 "approved_by",
                 "approved_at",
                 "rejection_reason",
@@ -213,7 +194,30 @@ class RejectCharityAPIView(APIView):
         )
 
         charity.user.is_verified = False
-        charity.user.save(update_fields=["is_verified"])
+        charity.user.is_active = False
+        charity.user.is_blocked = True
+        charity.user.save(
+            update_fields=[
+                "is_verified",
+                "is_active",
+                "is_blocked",
+                "updated_at",
+            ]
+        )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_REJECTED,
+            severity=AuditLog.Severity.HIGH,
+            target=charity,
+            message=f"Charity profile '{charity.organization_name}' was rejected.",
+            metadata={
+                "charity_id": charity.id,
+                "user_id": charity.user_id,
+                "verification_status": charity.verification_status,
+                "rejection_reason": charity.rejection_reason,
+            },
+        )
 
         return Response(
             {
@@ -225,10 +229,6 @@ class RejectCharityAPIView(APIView):
 
 
 class CharityDashboardAPIView(APIView):
-    """
-    Base charity dashboard for approved/pending charity user.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]
 
     def get(self, request):
@@ -271,11 +271,6 @@ class CharityDashboardAPIView(APIView):
 
 
 class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
-    """
-    Charity user can create/list own campaigns.
-    Created campaigns stay pending until SuperAdmin approves them.
-    """
-
     serializer_class = CharityCampaignSerializer
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]
 
@@ -336,11 +331,6 @@ class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
 
 
 class PublicCampaignListAPIView(generics.ListAPIView):
-    """
-    Public list of approved and visible charity campaigns.
-    Landing page can use this.
-    """
-
     serializer_class = CharityCampaignSerializer
     permission_classes = [permissions.AllowAny]
 
@@ -355,10 +345,6 @@ class PublicCampaignListAPIView(generics.ListAPIView):
 
 
 class SuperAdminCampaignListAPIView(APIView):
-    """
-    SuperAdmin can see all campaigns grouped by status.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
@@ -391,10 +377,6 @@ class SuperAdminCampaignListAPIView(APIView):
 
 
 class PendingCampaignListAPIView(generics.ListAPIView):
-    """
-    SuperAdmin can see only pending campaigns.
-    """
-
     serializer_class = CharityCampaignSerializer
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -405,11 +387,6 @@ class PendingCampaignListAPIView(generics.ListAPIView):
 
 
 class ApproveCampaignAPIView(APIView):
-    """
-    SuperAdmin approves campaign.
-    Approved campaign becomes public and active.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
@@ -438,6 +415,20 @@ class ApproveCampaignAPIView(APIView):
         campaign.is_public = True
         campaign.save(update_fields=["status", "is_public", "updated_at"])
 
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CAMPAIGN_APPROVED,
+            severity=AuditLog.Severity.MEDIUM,
+            target=campaign,
+            message=f"Campaign '{campaign.title}' was approved and made public.",
+            metadata={
+                "campaign_id": campaign.id,
+                "charity_id": campaign.charity_id,
+                "status": campaign.status,
+                "is_public": campaign.is_public,
+            },
+        )
+
         return Response(
             {
                 "message": "Campaign approved successfully and is now public.",
@@ -448,14 +439,13 @@ class ApproveCampaignAPIView(APIView):
 
 
 class RejectCampaignAPIView(APIView):
-    """
-    SuperAdmin rejects campaign.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
-        campaign = generics.get_object_or_404(CharityCampaign, pk=pk)
+        campaign = generics.get_object_or_404(
+            CharityCampaign.objects.select_related("charity"),
+            pk=pk,
+        )
 
         if campaign.status == CharityCampaign.CampaignStatus.REJECTED:
             return Response(
@@ -466,6 +456,20 @@ class RejectCampaignAPIView(APIView):
         campaign.status = CharityCampaign.CampaignStatus.REJECTED
         campaign.is_public = False
         campaign.save(update_fields=["status", "is_public", "updated_at"])
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CAMPAIGN_REJECTED,
+            severity=AuditLog.Severity.MEDIUM,
+            target=campaign,
+            message=f"Campaign '{campaign.title}' was rejected.",
+            metadata={
+                "campaign_id": campaign.id,
+                "charity_id": campaign.charity_id,
+                "status": campaign.status,
+                "is_public": campaign.is_public,
+            },
+        )
 
         return Response(
             {

@@ -1,19 +1,24 @@
-from rest_framework import generics, permissions, status
-from rest_framework.response import Response
-from rest_framework_simplejwt.tokens import RefreshToken
-
-from .models import User
-from .serializers import LoginSerializer, RegisterSerializer, UserProfileSerializer
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
+
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
 from apps.common.permissions import IsSuperAdmin
+
+from .models import User
 from .serializers import (
+    LoginSerializer,
+    RegisterSerializer,
     SuperAdminUserDetailSerializer,
     SuperAdminUserListSerializer,
+    UserProfileSerializer,
 )
 
 
@@ -116,10 +121,14 @@ class CharityRegistrationTrackAPIView(generics.GenericAPIView):
                 status=status.HTTP_404_NOT_FOUND,
             )
 
-        if user.is_verified and user.is_active:
+        if user.is_verified and user.is_active and not user.is_blocked:
             approval_status = "APPROVED"
             message = "Your charity account is approved. You can login now."
             can_login = True
+        elif user.is_blocked:
+            approval_status = "REJECTED"
+            message = "Your charity account has been rejected or blocked by SuperAdmin."
+            can_login = False
         else:
             approval_status = "PENDING"
             message = "Your charity account is not approved by SuperAdmin yet."
@@ -135,16 +144,14 @@ class CharityRegistrationTrackAPIView(generics.GenericAPIView):
                 "approval_status": approval_status,
                 "is_verified": user.is_verified,
                 "is_active": user.is_active,
+                "is_blocked": user.is_blocked,
                 "can_login": can_login,
                 "created_at": user.created_at,
             },
             status=status.HTTP_200_OK,
         )
-from django.shortcuts import get_object_or_404
-from rest_framework.views import APIView
 
-from apps.common.permissions import IsSuperAdmin      
-        
+
 class PendingCharityAccountsAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -182,7 +189,8 @@ class PendingCharityAccountsAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-from django.utils import timezone
+
+
 class ApproveCharityAccountAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -243,6 +251,34 @@ class ApproveCharityAccountAPIView(APIView):
             ]
         )
 
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_ACCOUNT_APPROVED,
+            severity=AuditLog.Severity.MEDIUM,
+            target=user,
+            message=f"Charity account {user.email} was approved by SuperAdmin.",
+            metadata={
+                "user_id": user.id,
+                "email": user.email,
+                "charity_id": charity.id,
+                "organization_name": charity.organization_name,
+                "charity_registration_number": user.charity_registration_number,
+            },
+        )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_APPROVED,
+            severity=AuditLog.Severity.MEDIUM,
+            target=charity,
+            message=f"Charity profile '{charity.organization_name}' was approved.",
+            metadata={
+                "charity_id": charity.id,
+                "user_id": user.id,
+                "verification_status": charity.verification_status,
+            },
+        )
+
         return Response(
             {
                 "message": "Charity account and organization profile approved successfully.",
@@ -250,10 +286,8 @@ class ApproveCharityAccountAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-from django.shortcuts import get_object_or_404
-from rest_framework.views import APIView
 
-from apps.common.permissions import IsSuperAdmin
+
 class RejectCharityAccountAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -299,6 +333,35 @@ class RejectCharityAccountAPIView(APIView):
                     "rejection_reason",
                     "updated_at",
                 ]
+            )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_ACCOUNT_REJECTED,
+            severity=AuditLog.Severity.HIGH,
+            target=user,
+            message=f"Charity account {user.email} was rejected by SuperAdmin.",
+            metadata={
+                "user_id": user.id,
+                "email": user.email,
+                "rejection_reason": rejection_reason or "Rejected by SuperAdmin.",
+                "charity_id": charity.id if charity else None,
+            },
+        )
+
+        if charity:
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.CHARITY_PROFILE_REJECTED,
+                severity=AuditLog.Severity.HIGH,
+                target=charity,
+                message=f"Charity profile '{charity.organization_name}' was rejected.",
+                metadata={
+                    "charity_id": charity.id,
+                    "user_id": user.id,
+                    "verification_status": charity.verification_status,
+                    "rejection_reason": charity.rejection_reason,
+                },
             )
 
         return Response(
@@ -350,7 +413,6 @@ class CharityAccountsAdminListAPIView(APIView):
                 "created_at": user.created_at,
                 "updated_at": user.updated_at,
                 "status": status_label,
-
                 "has_charity_profile": charity is not None,
                 "charity_profile_id": charity.id if charity else None,
                 "organization_name": charity.organization_name if charity else None,
@@ -362,6 +424,7 @@ class CharityAccountsAdminListAPIView(APIView):
                 "state": charity.state if charity else None,
                 "profile_status": charity.verification_status if charity else "NOT_CREATED",
             }
+
         return Response(
             {
                 "message": "Charity account registrations loaded successfully.",
@@ -387,14 +450,9 @@ class CharityAccountsAdminListAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-        
-        
-class SuperAdminUserListAPIView(generics.ListAPIView):
-    """
-    Custom SuperAdmin user management list.
-    Supports search, role filter, and status filter.
-    """
 
+
+class SuperAdminUserListAPIView(generics.ListAPIView):
     serializer_class = SuperAdminUserListSerializer
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -479,21 +537,12 @@ class SuperAdminUserListAPIView(generics.ListAPIView):
 
 
 class SuperAdminUserDetailAPIView(generics.RetrieveAPIView):
-    """
-    Custom SuperAdmin user detail.
-    """
-
     serializer_class = SuperAdminUserDetailSerializer
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
     queryset = User.objects.all()
 
 
 class SuperAdminBlockUserAPIView(APIView):
-    """
-    SuperAdmin blocks a user.
-    Blocked users should not be allowed to use the system.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
@@ -527,6 +576,19 @@ class SuperAdminBlockUserAPIView(APIView):
             charity.is_blocked = True
             charity.save(update_fields=["is_blocked", "updated_at"])
 
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.USER_BLOCKED,
+            severity=AuditLog.Severity.HIGH,
+            target=user,
+            message=f"User {user.email} was blocked by SuperAdmin.",
+            metadata={
+                "user_id": user.id,
+                "email": user.email,
+                "role": user.role,
+            },
+        )
+
         return Response(
             {
                 "message": "User blocked successfully.",
@@ -537,10 +599,6 @@ class SuperAdminBlockUserAPIView(APIView):
 
 
 class SuperAdminUnblockUserAPIView(APIView):
-    """
-    SuperAdmin unblocks a user.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
@@ -570,6 +628,19 @@ class SuperAdminUnblockUserAPIView(APIView):
         if charity:
             charity.is_blocked = False
             charity.save(update_fields=["is_blocked", "updated_at"])
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.USER_UNBLOCKED,
+            severity=AuditLog.Severity.MEDIUM,
+            target=user,
+            message=f"User {user.email} was unblocked by SuperAdmin.",
+            metadata={
+                "user_id": user.id,
+                "email": user.email,
+                "role": user.role,
+            },
+        )
 
         return Response(
             {

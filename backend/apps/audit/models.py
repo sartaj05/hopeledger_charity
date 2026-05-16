@@ -1,3 +1,86 @@
+from django.conf import settings
 from django.db import models
 
-# Create your models here.
+from apps.common.models import TimeStampedModel
+
+
+class AuditLog(TimeStampedModel):
+    class ActionType(models.TextChoices):
+        USER_BLOCKED = "USER_BLOCKED", "User Blocked"
+        USER_UNBLOCKED = "USER_UNBLOCKED", "User Unblocked"
+
+        CHARITY_ACCOUNT_APPROVED = "CHARITY_ACCOUNT_APPROVED", "Charity Account Approved"
+        CHARITY_ACCOUNT_REJECTED = "CHARITY_ACCOUNT_REJECTED", "Charity Account Rejected"
+        CHARITY_PROFILE_APPROVED = "CHARITY_PROFILE_APPROVED", "Charity Profile Approved"
+        CHARITY_PROFILE_REJECTED = "CHARITY_PROFILE_REJECTED", "Charity Profile Rejected"
+
+        CAMPAIGN_APPROVED = "CAMPAIGN_APPROVED", "Campaign Approved"
+        CAMPAIGN_REJECTED = "CAMPAIGN_REJECTED", "Campaign Rejected"
+
+        HELP_REQUEST_APPROVED = "HELP_REQUEST_APPROVED", "Help Request Approved"
+        HELP_REQUEST_REJECTED = "HELP_REQUEST_REJECTED", "Help Request Rejected"
+
+        FRAUD_ALERT_REVIEWED = "FRAUD_ALERT_REVIEWED", "Fraud Alert Reviewed"
+        FRAUD_ALERT_RESOLVED = "FRAUD_ALERT_RESOLVED", "Fraud Alert Resolved"
+        FRAUD_ALERT_FALSE_POSITIVE = "FRAUD_ALERT_FALSE_POSITIVE", "Fraud Alert False Positive"
+
+        DONATION_VIEWED = "DONATION_VIEWED", "Donation Viewed"
+        LOGIN = "LOGIN", "Login"
+        LOGOUT = "LOGOUT", "Logout"
+
+        OTHER = "OTHER", "Other"
+
+    class Severity(models.TextChoices):
+        LOW = "LOW", "Low"
+        MEDIUM = "MEDIUM", "Medium"
+        HIGH = "HIGH", "High"
+        CRITICAL = "CRITICAL", "Critical"
+
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="audit_logs",
+        null=True,
+        blank=True,
+    )
+
+    action_type = models.CharField(
+        max_length=80,
+        choices=ActionType.choices,
+        db_index=True,
+    )
+
+    severity = models.CharField(
+        max_length=20,
+        choices=Severity.choices,
+        default=Severity.LOW,
+        db_index=True,
+    )
+
+    target_model = models.CharField(max_length=120, blank=True, default="")
+    target_id = models.CharField(max_length=120, blank=True, default="")
+    target_display = models.CharField(max_length=255, blank=True, default="")
+
+    message = models.TextField()
+
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.TextField(blank=True, default="")
+
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["action_type", "created_at"]),
+            models.Index(fields=["severity", "created_at"]),
+            models.Index(fields=["target_model", "target_id"]),
+        ]
+
+    def __str__(self):
+        return f"{self.action_type} by {self.actor_email}"
+
+    @property
+    def actor_email(self):
+        if self.actor:
+            return self.actor.email
+        return "System / Unknown"
