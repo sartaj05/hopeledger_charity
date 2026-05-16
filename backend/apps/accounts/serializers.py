@@ -4,6 +4,13 @@ from rest_framework import serializers
 from .models import User, generate_charity_registration_number
 
 
+from django.db import transaction
+from django.db.models import Q
+from rest_framework import serializers
+
+from .models import User, generate_charity_registration_number
+
+
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True,
@@ -16,6 +23,22 @@ class RegisterSerializer(serializers.ModelSerializer):
         style={"input_type": "password"},
     )
 
+    # Charity organization fields, required only when role = CHARITY
+    organization_name = serializers.CharField(required=False, allow_blank=True)
+    organization_registration_number = serializers.CharField(
+        required=False,
+        allow_blank=True,
+    )
+    contact_person_name = serializers.CharField(required=False, allow_blank=True)
+    contact_email = serializers.EmailField(required=False, allow_blank=True)
+    contact_phone = serializers.CharField(required=False, allow_blank=True)
+    address = serializers.CharField(required=False, allow_blank=True)
+    city = serializers.CharField(required=False, allow_blank=True)
+    state = serializers.CharField(required=False, allow_blank=True)
+    pincode = serializers.CharField(required=False, allow_blank=True)
+    mission = serializers.CharField(required=False, allow_blank=True)
+    website = serializers.URLField(required=False, allow_blank=True)
+
     class Meta:
         model = User
         fields = (
@@ -26,6 +49,17 @@ class RegisterSerializer(serializers.ModelSerializer):
             "role",
             "password",
             "confirm_password",
+            "organization_name",
+            "organization_registration_number",
+            "contact_person_name",
+            "contact_email",
+            "contact_phone",
+            "address",
+            "city",
+            "state",
+            "pincode",
+            "mission",
+            "website",
         )
         read_only_fields = ("id",)
 
@@ -45,11 +79,67 @@ class RegisterSerializer(serializers.ModelSerializer):
                 {"confirm_password": "Password and confirm password do not match."}
             )
 
+        role = attrs.get("role", User.UserRole.NORMAL_USER)
+
+        if role == User.UserRole.CHARITY:
+            required_fields = {
+                "organization_name": "Organization name is required.",
+                "organization_registration_number": "Government/NGO registration number is required.",
+                "contact_person_name": "Contact person name is required.",
+                "contact_email": "Contact email is required.",
+                "contact_phone": "Contact phone is required.",
+                "address": "Address is required.",
+                "city": "City is required.",
+                "state": "State is required.",
+                "pincode": "Pincode is required.",
+                "mission": "Mission/work description is required.",
+            }
+
+            errors = {}
+
+            for field, message in required_fields.items():
+                value = attrs.get(field)
+                if not value or not str(value).strip():
+                    errors[field] = message
+
+            if errors:
+                raise serializers.ValidationError(errors)
+
+            from apps.charities.models import CharityOrganization
+
+            registration_number = attrs.get("organization_registration_number", "").strip()
+
+            if CharityOrganization.objects.filter(
+                registration_number__iexact=registration_number
+            ).exists():
+                raise serializers.ValidationError(
+                    {
+                        "organization_registration_number": "A charity with this registration number already exists."
+                    }
+                )
+
         return attrs
 
+    @transaction.atomic
     def create(self, validated_data):
+        from apps.charities.models import CharityOrganization
+
         password = validated_data.pop("password")
         role = validated_data.get("role", User.UserRole.NORMAL_USER)
+
+        organization_name = validated_data.pop("organization_name", "")
+        organization_registration_number = validated_data.pop(
+            "organization_registration_number", ""
+        )
+        contact_person_name = validated_data.pop("contact_person_name", "")
+        contact_email = validated_data.pop("contact_email", "")
+        contact_phone = validated_data.pop("contact_phone", "")
+        address = validated_data.pop("address", "")
+        city = validated_data.pop("city", "")
+        state = validated_data.pop("state", "")
+        pincode = validated_data.pop("pincode", "")
+        mission = validated_data.pop("mission", "")
+        website = validated_data.pop("website", "")
 
         user = User(**validated_data)
         user.set_password(password)
@@ -64,8 +154,27 @@ class RegisterSerializer(serializers.ModelSerializer):
             user.is_active = True
 
         user.save()
-        return user
 
+        if role == User.UserRole.CHARITY:
+            CharityOrganization.objects.create(
+                user=user,
+                organization_name=organization_name.strip(),
+                registration_number=organization_registration_number.strip(),
+                contact_person_name=contact_person_name.strip(),
+                contact_email=contact_email.strip(),
+                contact_phone=contact_phone.strip(),
+                address=address.strip(),
+                city=city.strip(),
+                state=state.strip(),
+                pincode=pincode.strip(),
+                mission=mission.strip(),
+                website=website.strip() or None,
+                verification_status=CharityOrganization.VerificationStatus.PENDING,
+                is_verified=False,
+                is_blocked=False,
+            )
+
+        return user
 
 class LoginSerializer(serializers.Serializer):
     login = serializers.CharField()

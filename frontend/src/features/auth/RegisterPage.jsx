@@ -3,6 +3,7 @@ import {
   Building2,
   HeartHandshake,
   Mail,
+  MapPin,
   Phone,
   ShieldCheck,
   User,
@@ -22,19 +23,49 @@ function RegisterPage() {
     role: "NORMAL_USER",
     password: "",
     confirm_password: "",
+
+    organization_name: "",
+    organization_registration_number: "",
+    contact_person_name: "",
+    contact_email: "",
+    contact_phone: "",
+    address: "",
+    city: "",
+    state: "",
+    pincode: "",
+    mission: "",
+    website: "",
   });
 
   const [charitySuccess, setCharitySuccess] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  const isCharity = formData.role === "CHARITY";
+
   function handleChange(event) {
     const { name, value } = event.target;
 
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setFormData((prev) => {
+      const next = {
+        ...prev,
+        [name]: value,
+      };
+
+      if (name === "email" && prev.contact_email === "") {
+        next.contact_email = value;
+      }
+
+      if (name === "phone_number" && prev.contact_phone === "") {
+        next.contact_phone = value;
+      }
+
+      if (name === "username" && prev.contact_person_name === "") {
+        next.contact_person_name = value;
+      }
+
+      return next;
+    });
   }
 
   function getFirstErrorValue(value) {
@@ -64,32 +95,10 @@ function RegisterPage() {
       return getFirstErrorValue(responseData.message);
     }
 
-    if (responseData.email) {
-      return getFirstErrorValue(responseData.email);
-    }
+    const firstKey = Object.keys(responseData)[0];
 
-    if (responseData.username) {
-      return getFirstErrorValue(responseData.username);
-    }
-
-    if (responseData.phone_number) {
-      return getFirstErrorValue(responseData.phone_number);
-    }
-
-    if (responseData.password) {
-      return getFirstErrorValue(responseData.password);
-    }
-
-    if (responseData.confirm_password) {
-      return getFirstErrorValue(responseData.confirm_password);
-    }
-
-    if (responseData.role) {
-      return getFirstErrorValue(responseData.role);
-    }
-
-    if (responseData.non_field_errors) {
-      return getFirstErrorValue(responseData.non_field_errors);
+    if (firstKey) {
+      return getFirstErrorValue(responseData[firstKey]);
     }
 
     return "Registration failed. Please check your details.";
@@ -103,7 +112,23 @@ function RegisterPage() {
     setLoading(true);
 
     try {
-      const response = await axiosInstance.post("/accounts/register/", formData);
+      const payload = { ...formData };
+
+      if (!isCharity) {
+        delete payload.organization_name;
+        delete payload.organization_registration_number;
+        delete payload.contact_person_name;
+        delete payload.contact_email;
+        delete payload.contact_phone;
+        delete payload.address;
+        delete payload.city;
+        delete payload.state;
+        delete payload.pincode;
+        delete payload.mission;
+        delete payload.website;
+      }
+
+      const response = await axiosInstance.post("/accounts/register/", payload);
       const responseData = response.data;
 
       if (responseData.requires_approval) {
@@ -115,15 +140,6 @@ function RegisterPage() {
           status: responseData.status || "PENDING",
           email: responseData.user?.email,
           username: responseData.user?.username,
-        });
-
-        setFormData({
-          username: "",
-          email: "",
-          phone_number: "",
-          role: "NORMAL_USER",
-          password: "",
-          confirm_password: "",
         });
 
         return;
@@ -198,8 +214,8 @@ function RegisterPage() {
             </h1>
 
             <p className="mt-4 text-sm leading-7 text-slate-600">
-              Your charity account has been created successfully. You can login
-              only after SuperAdmin approves your charity registration.
+              Your charity account and organization profile have been submitted.
+              You can login only after SuperAdmin approval.
             </p>
 
             <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50 p-5">
@@ -220,18 +236,6 @@ function RegisterPage() {
                   Email: {charitySuccess.email}
                 </p>
               )}
-
-              {charitySuccess.username && (
-                <p className="mt-1 text-sm text-slate-500">
-                  Username: {charitySuccess.username}
-                </p>
-              )}
-            </div>
-
-            <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-left text-sm leading-6 text-amber-800">
-              Save this registration number. You can use it on the login page
-              to track whether SuperAdmin approved your charity account. Because
-              naturally, a number now carries your fate. 🧾
             </div>
 
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -283,7 +287,7 @@ function RegisterPage() {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8 lg:py-16">
+      <main className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8 lg:py-16">
         <section className="hidden lg:flex lg:flex-col lg:justify-center">
           <Link
             to="/"
@@ -299,61 +303,24 @@ function RegisterPage() {
             </div>
 
             <h2 className="max-w-md text-4xl font-bold tracking-tight text-slate-950">
-              Join a trusted donation transparency platform.
+              Register once. Get approved once.
             </h2>
 
             <p className="mt-5 max-w-lg text-base leading-8 text-slate-600">
-              Create an account as a donor, requester, or charity organization.
-              Charity accounts require SuperAdmin approval before login.
+              Charity users now submit account and organization details in one
+              registration form. SuperAdmin approval activates both login and
+              organization profile.
             </p>
 
-            <div className="mt-8 grid gap-4">
-              <div className="rounded-2xl bg-[#f8fbff] p-5">
-                <div className="flex items-start gap-3">
-                  <div className="rounded-full bg-blue-100 p-2 text-blue-700">
-                    <User size={18} />
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-950">
-                      Normal User
-                    </h3>
-                    <p className="mt-1 text-sm leading-6 text-slate-500">
-                      Register and login directly to request help or donate.
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-2xl bg-[#f8fbff] p-5">
-                <div className="flex items-start gap-3">
-                  <div className="rounded-full bg-blue-100 p-2 text-blue-700">
-                    <Building2 size={18} />
-                  </div>
-
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-950">
-                      Charity Organization
-                    </h3>
-                    <p className="mt-1 text-sm leading-6 text-slate-500">
-                      Get a charity registration number and wait for SuperAdmin
-                      approval before login.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             <p className="mt-8 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-800">
-              Charity users do not get direct dashboard access after
-              registration. Approval first, dashboard later. Wildly responsible,
-              I know.
+              No second profile approval circus. One clean charity approval,
+              because someone finally showed mercy.
             </p>
           </div>
         </section>
 
         <section className="flex items-center justify-center">
-          <div className="w-full max-w-2xl rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="w-full max-w-3xl rounded-[2rem] border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
             <div className="mb-8">
               <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
                 Create Account
@@ -375,7 +342,7 @@ function RegisterPage() {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="space-y-5">
+            <form onSubmit={handleSubmit} className="space-y-6">
               <div className="grid gap-5 md:grid-cols-2">
                 <InputWithIcon
                   label="Username"
@@ -429,12 +396,154 @@ function RegisterPage() {
                     role="CHARITY"
                     activeRole={formData.role}
                     title="Charity"
-                    text="Needs SuperAdmin approval before login."
+                    text="Submit account + organization for approval."
                     icon={Building2}
                     onChange={handleChange}
                   />
                 </div>
               </div>
+
+              {isCharity && (
+                <div className="rounded-3xl border border-blue-100 bg-blue-50/50 p-5">
+                  <div className="mb-5">
+                    <h2 className="text-xl font-bold text-slate-950">
+                      Charity Organization Details
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      These details will be reviewed by SuperAdmin before login
+                      is approved.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-5 md:grid-cols-2">
+                    <InputWithIcon
+                      label="Organization Name"
+                      icon={Building2}
+                      name="organization_name"
+                      value={formData.organization_name}
+                      onChange={handleChange}
+                      required={isCharity}
+                      placeholder="Helping Hands Foundation"
+                    />
+
+                    <InputWithIcon
+                      label="Govt/NGO Registration Number"
+                      icon={ShieldCheck}
+                      name="organization_registration_number"
+                      value={formData.organization_registration_number}
+                      onChange={handleChange}
+                      required={isCharity}
+                      placeholder="NGO/REG/2026/001"
+                    />
+                  </div>
+
+                  <div className="mt-5 grid gap-5 md:grid-cols-2">
+                    <InputWithIcon
+                      label="Contact Person"
+                      icon={User}
+                      name="contact_person_name"
+                      value={formData.contact_person_name}
+                      onChange={handleChange}
+                      required={isCharity}
+                      placeholder="Contact person name"
+                    />
+
+                    <InputWithIcon
+                      label="Contact Email"
+                      icon={Mail}
+                      type="email"
+                      name="contact_email"
+                      value={formData.contact_email}
+                      onChange={handleChange}
+                      required={isCharity}
+                      placeholder="charity@example.com"
+                    />
+                  </div>
+
+                  <div className="mt-5 grid gap-5 md:grid-cols-2">
+                    <InputWithIcon
+                      label="Contact Phone"
+                      icon={Phone}
+                      name="contact_phone"
+                      value={formData.contact_phone}
+                      onChange={handleChange}
+                      required={isCharity}
+                      placeholder="9876543210"
+                    />
+
+                    <InputWithIcon
+                      label="Website"
+                      icon={Building2}
+                      name="website"
+                      value={formData.website}
+                      onChange={handleChange}
+                      placeholder="https://example.org"
+                    />
+                  </div>
+
+                  <div className="mt-5">
+                    <label className="mb-2 block text-sm font-bold text-slate-700">
+                      Address
+                    </label>
+                    <textarea
+                      name="address"
+                      value={formData.address}
+                      onChange={handleChange}
+                      required={isCharity}
+                      rows={3}
+                      placeholder="Full organization address"
+                      className="w-full rounded-2xl border border-slate-300 bg-white p-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                    />
+                  </div>
+
+                  <div className="mt-5 grid gap-5 md:grid-cols-3">
+                    <InputWithIcon
+                      label="City"
+                      icon={MapPin}
+                      name="city"
+                      value={formData.city}
+                      onChange={handleChange}
+                      required={isCharity}
+                      placeholder="Noida"
+                    />
+
+                    <InputWithIcon
+                      label="State"
+                      icon={MapPin}
+                      name="state"
+                      value={formData.state}
+                      onChange={handleChange}
+                      required={isCharity}
+                      placeholder="Uttar Pradesh"
+                    />
+
+                    <InputWithIcon
+                      label="Pincode"
+                      icon={MapPin}
+                      name="pincode"
+                      value={formData.pincode}
+                      onChange={handleChange}
+                      required={isCharity}
+                      placeholder="201301"
+                    />
+                  </div>
+
+                  <div className="mt-5">
+                    <label className="mb-2 block text-sm font-bold text-slate-700">
+                      Mission / Work Description
+                    </label>
+                    <textarea
+                      name="mission"
+                      value={formData.mission}
+                      onChange={handleChange}
+                      required={isCharity}
+                      rows={4}
+                      placeholder="Explain your charity mission, work area, and who you help..."
+                      className="w-full rounded-2xl border border-slate-300 bg-white p-4 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="grid gap-5 md:grid-cols-2">
                 <PasswordInput

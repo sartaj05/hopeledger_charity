@@ -171,11 +171,13 @@ class PendingCharityAccountsAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
-
+from django.utils import timezone
 class ApproveCharityAccountAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, user_id):
+        from apps.charities.models import CharityOrganization
+
         user = get_object_or_404(
             User,
             id=user_id,
@@ -190,18 +192,53 @@ class ApproveCharityAccountAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        charity = CharityOrganization.objects.filter(user=user).first()
+
+        if not charity:
+            return Response(
+                {
+                    "message": "Charity organization profile not found for this account.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         user.is_verified = True
         user.is_active = True
-        user.save(update_fields=["is_verified", "is_active", "updated_at"])
+        user.is_blocked = False
+        user.save(
+            update_fields=[
+                "is_verified",
+                "is_active",
+                "is_blocked",
+                "updated_at",
+            ]
+        )
+
+        charity.verification_status = CharityOrganization.VerificationStatus.APPROVED
+        charity.is_verified = True
+        charity.is_blocked = False
+        charity.approved_by = request.user
+        charity.approved_at = timezone.now()
+        charity.rejection_reason = ""
+        charity.save(
+            update_fields=[
+                "verification_status",
+                "is_verified",
+                "is_blocked",
+                "approved_by",
+                "approved_at",
+                "rejection_reason",
+                "updated_at",
+            ]
+        )
 
         return Response(
             {
-                "message": "Charity account approved successfully.",
+                "message": "Charity account and organization profile approved successfully.",
                 "user": UserProfileSerializer(user).data,
             },
             status=status.HTTP_200_OK,
         )
-
 from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 
@@ -210,11 +247,15 @@ class RejectCharityAccountAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, user_id):
+        from apps.charities.models import CharityOrganization
+
         user = get_object_or_404(
             User,
             id=user_id,
             role=User.UserRole.CHARITY,
         )
+
+        rejection_reason = request.data.get("rejection_reason", "").strip()
 
         user.is_verified = False
         user.is_active = False
@@ -228,12 +269,35 @@ class RejectCharityAccountAPIView(APIView):
             ]
         )
 
+        charity = CharityOrganization.objects.filter(user=user).first()
+
+        if charity:
+            charity.verification_status = CharityOrganization.VerificationStatus.REJECTED
+            charity.is_verified = False
+            charity.is_blocked = True
+            charity.approved_by = None
+            charity.approved_at = None
+            charity.rejection_reason = rejection_reason or "Rejected by SuperAdmin."
+            charity.save(
+                update_fields=[
+                    "verification_status",
+                    "is_verified",
+                    "is_blocked",
+                    "approved_by",
+                    "approved_at",
+                    "rejection_reason",
+                    "updated_at",
+                ]
+            )
+
         return Response(
             {
-                "message": "Charity account rejected and blocked successfully.",
+                "message": "Charity account and organization profile rejected successfully.",
             },
             status=status.HTTP_200_OK,
-        )        
+        )
+
+
 class CharityAccountsAdminListAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -258,6 +322,10 @@ class CharityAccountsAdminListAPIView(APIView):
         ).order_by("-updated_at")
 
         def serialize_user(user, status_label):
+            from apps.charities.models import CharityOrganization
+
+            charity = CharityOrganization.objects.filter(user=user).first()
+
             return {
                 "id": user.id,
                 "username": user.username,
@@ -271,8 +339,18 @@ class CharityAccountsAdminListAPIView(APIView):
                 "created_at": user.created_at,
                 "updated_at": user.updated_at,
                 "status": status_label,
-            }
 
+                "has_charity_profile": charity is not None,
+                "charity_profile_id": charity.id if charity else None,
+                "organization_name": charity.organization_name if charity else None,
+                "organization_registration_number": charity.registration_number if charity else None,
+                "contact_person_name": charity.contact_person_name if charity else None,
+                "contact_email": charity.contact_email if charity else None,
+                "contact_phone": charity.contact_phone if charity else None,
+                "city": charity.city if charity else None,
+                "state": charity.state if charity else None,
+                "profile_status": charity.verification_status if charity else "NOT_CREATED",
+            }
         return Response(
             {
                 "message": "Charity account registrations loaded successfully.",
