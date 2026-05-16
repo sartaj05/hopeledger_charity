@@ -172,7 +172,6 @@ class PendingCharityAccountsAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
-
 class ApproveCharityAccountAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -232,6 +231,70 @@ class RejectCharityAccountAPIView(APIView):
         return Response(
             {
                 "message": "Charity account rejected and blocked successfully.",
+            },
+            status=status.HTTP_200_OK,
+        )        
+class CharityAccountsAdminListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        pending_users = User.objects.filter(
+            role=User.UserRole.CHARITY,
+            is_verified=False,
+            is_active=False,
+            is_blocked=False,
+        ).order_by("-created_at")
+
+        approved_users = User.objects.filter(
+            role=User.UserRole.CHARITY,
+            is_verified=True,
+            is_active=True,
+            is_blocked=False,
+        ).order_by("-updated_at")
+
+        rejected_users = User.objects.filter(
+            role=User.UserRole.CHARITY,
+            is_blocked=True,
+        ).order_by("-updated_at")
+
+        def serialize_user(user, status_label):
+            return {
+                "id": user.id,
+                "username": user.username,
+                "email": user.email,
+                "phone_number": user.phone_number,
+                "role": user.role,
+                "charity_registration_number": user.charity_registration_number,
+                "is_verified": user.is_verified,
+                "is_active": user.is_active,
+                "is_blocked": user.is_blocked,
+                "created_at": user.created_at,
+                "updated_at": user.updated_at,
+                "status": status_label,
+            }
+
+        return Response(
+            {
+                "message": "Charity account registrations loaded successfully.",
+                "summary": {
+                    "pending_count": pending_users.count(),
+                    "approved_count": approved_users.count(),
+                    "rejected_count": rejected_users.count(),
+                    "total_count": (
+                        pending_users.count()
+                        + approved_users.count()
+                        + rejected_users.count()
+                    ),
+                },
+                "pending": [
+                    serialize_user(user, "PENDING") for user in pending_users
+                ],
+                "approved": [
+                    serialize_user(user, "APPROVED") for user in approved_users
+                ],
+                "rejected": [
+                    serialize_user(user, "REJECTED") for user in rejected_users
+                ],
             },
             status=status.HTTP_200_OK,
         )

@@ -3,9 +3,9 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from .views import (
     ApproveCharityAccountAPIView,
+    CharityAccountsAdminListAPIView,
     CharityRegistrationTrackAPIView,
     LoginAPIView,
-    PendingCharityAccountsAPIView,
     ProfileAPIView,
     RegisterAPIView,
     RejectCharityAccountAPIView,
@@ -27,9 +27,9 @@ urlpatterns = [
     ),
 
     path(
-        "admin/pending-charities/",
-        PendingCharityAccountsAPIView.as_view(),
-        name="pending_charity_accounts",
+        "admin/charity-accounts/",
+        CharityAccountsAdminListAPIView.as_view(),
+        name="admin_charity_accounts",
     ),
     path(
         "admin/pending-charities/<int:user_id>/approve/",
