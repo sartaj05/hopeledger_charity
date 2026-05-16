@@ -17,6 +17,21 @@ def safe_decimal(value):
     return value if value is not None else Decimal("0.00")
 
 
+def get_pending_charity_account_count():
+    return User.objects.filter(
+        role=User.UserRole.CHARITY,
+        is_verified=False,
+        is_active=False,
+        is_blocked=False,
+    ).count()
+
+
+def get_pending_charity_profile_count():
+    return CharityOrganization.objects.filter(
+        verification_status=CharityOrganization.VerificationStatus.PENDING
+    ).count()
+
+
 class DashboardOverviewAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -41,6 +56,9 @@ class DashboardOverviewAPIView(APIView):
             ).aggregate(total=Sum("amount"))["total"]
         )
 
+        pending_charity_accounts = get_pending_charity_account_count()
+        pending_charity_profiles = get_pending_charity_profile_count()
+
         data = {
             "total_users": User.objects.count(),
             "total_normal_users": User.objects.filter(
@@ -57,9 +75,13 @@ class DashboardOverviewAPIView(APIView):
             "approved_charities": CharityOrganization.objects.filter(
                 verification_status=CharityOrganization.VerificationStatus.APPROVED
             ).count(),
-            "pending_charities": CharityOrganization.objects.filter(
-                verification_status=CharityOrganization.VerificationStatus.PENDING
-            ).count(),
+
+            # IMPORTANT:
+            # This now includes charity account registrations + charity profiles.
+            "pending_charities": pending_charity_accounts + pending_charity_profiles,
+            "pending_charity_accounts": pending_charity_accounts,
+            "pending_charity_profiles": pending_charity_profiles,
+
             "rejected_charities": CharityOrganization.objects.filter(
                 verification_status=CharityOrganization.VerificationStatus.REJECTED
             ).count(),
@@ -94,9 +116,10 @@ class PendingApprovalsAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
-        pending_charities = CharityOrganization.objects.filter(
-            verification_status=CharityOrganization.VerificationStatus.PENDING
-        ).count()
+        pending_charity_accounts = get_pending_charity_account_count()
+        pending_charity_profiles = get_pending_charity_profile_count()
+
+        pending_charities = pending_charity_accounts + pending_charity_profiles
 
         pending_help_requests = HelpRequest.objects.filter(
             verification_status=HelpRequest.VerificationStatus.PENDING
@@ -104,6 +127,8 @@ class PendingApprovalsAPIView(APIView):
 
         data = {
             "pending_charities": pending_charities,
+            "pending_charity_accounts": pending_charity_accounts,
+            "pending_charity_profiles": pending_charity_profiles,
             "pending_help_requests": pending_help_requests,
             "total_pending_approvals": pending_charities + pending_help_requests,
         }
@@ -129,6 +154,7 @@ class UserStatsAPIView(APIView):
             "normal_users": User.objects.filter(role=User.UserRole.NORMAL_USER).count(),
             "charity_users": User.objects.filter(role=User.UserRole.CHARITY).count(),
             "superadmins": User.objects.filter(role=User.UserRole.SUPERADMIN).count(),
+            "pending_charity_accounts": get_pending_charity_account_count(),
         }
 
         return Response(
@@ -216,9 +242,9 @@ class RecentActivityAPIView(APIView):
         for charity in recent_charities:
             activities.append(
                 {
-                    "activity_type": "CHARITY_REGISTERED",
-                    "title": "New charity registered",
-                    "description": f"{charity.organization_name} submitted charity registration.",
+                    "activity_type": "CHARITY_PROFILE_SUBMITTED",
+                    "title": "Charity profile submitted",
+                    "description": f"{charity.organization_name} submitted charity profile.",
                     "created_at": charity.created_at,
                 }
             )
