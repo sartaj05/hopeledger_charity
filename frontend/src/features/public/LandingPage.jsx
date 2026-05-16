@@ -4,17 +4,20 @@ import {
   Building2,
   CheckCircle2,
   ClipboardCheck,
+  ClipboardList,
   HandCoins,
   HeartHandshake,
   IndianRupee,
   Menu,
   Search,
   ShieldCheck,
+  Target,
   Users,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import axiosInstance from "../../api/axiosInstance";
 import {
   getPublicCharities,
   getPublicHelpRequests,
@@ -41,10 +44,10 @@ const stats = [
     icon: BadgeCheck,
   },
   {
-    label: "Public Ledger",
-    value: "Open",
-    description: "Donation history is visible through a read-only ledger.",
-    icon: ShieldCheck,
+    label: "Public Campaigns",
+    value: "Verified",
+    description: "Campaigns become public only after admin approval.",
+    icon: Target,
   },
 ];
 
@@ -58,13 +61,13 @@ const howItWorks = [
   {
     title: "Get Verified",
     description:
-      "SuperAdmin reviews charities and help requests before making them public.",
+      "SuperAdmin reviews charities, help requests, and campaigns before making them public.",
     icon: ClipboardCheck,
   },
   {
     title: "Receive Donations",
     description:
-      "Donors can support verified individuals or approved charity organizations.",
+      "Donors can support verified individuals, approved charities, or public campaigns.",
     icon: HeartHandshake,
   },
   {
@@ -74,6 +77,27 @@ const howItWorks = [
     icon: Search,
   },
 ];
+
+function normalizeListResponse(data, keyName) {
+  if (Array.isArray(data)) {
+    return data;
+  }
+
+  if (Array.isArray(data?.results)) {
+    return data.results;
+  }
+
+  if (Array.isArray(data?.[keyName])) {
+    return data[keyName];
+  }
+
+  return [];
+}
+
+async function getPublicCampaigns() {
+  const response = await axiosInstance.get("/charities/campaigns/public/");
+  return normalizeListResponse(response.data, "campaigns");
+}
 
 function formatMoney(value) {
   const amount = Number(value || 0);
@@ -102,8 +126,14 @@ function getFundingPercentage(item) {
     return Math.round(Number(item.funding_percentage || 0));
   }
 
-  const required = Number(item.required_amount || 0);
-  const received = Number(item.received_amount || 0);
+  if (item.progress_percentage !== undefined) {
+    return Math.round(Number(item.progress_percentage || 0));
+  }
+
+  const required = Number(item.required_amount || item.goal_amount || 0);
+  const received = Number(
+    item.received_amount || item.collected_amount || item.total_received_amount || 0
+  );
 
   if (!required) {
     return 0;
@@ -120,6 +150,7 @@ function Header() {
     { label: "How It Works", href: "#how-it-works" },
     { label: "Requests", href: "#requests" },
     { label: "Charities", href: "#charities" },
+    { label: "Campaigns", href: "#campaigns" },
     { label: "Ledger", href: "#ledger" },
   ];
 
@@ -214,16 +245,16 @@ function Header() {
   );
 }
 
-function HeroSection({ totalRequests, totalCharities, totalLedger }) {
+function HeroSection({ totalRequests, totalCharities, totalCampaigns, totalLedger }) {
   return (
     <section id="home" className="relative overflow-hidden bg-white">
-      <div className="absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-blue-50 via-[#f8fbf7] to-white" />
+      <div className="absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-blue-50 via-[#f8fbff] to-white" />
 
       <div className="relative mx-auto grid min-h-[720px] max-w-7xl items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
         <div>
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-bold text-blue-700 shadow-sm">
             <ShieldCheck size={17} />
-            Verified donations. Public transparency. Real impact.
+            Verified donations. Public campaigns. Real transparency.
           </div>
 
           <h1 className="max-w-4xl text-4xl font-bold tracking-tight text-slate-950 sm:text-5xl lg:text-6xl">
@@ -231,8 +262,9 @@ function HeroSection({ totalRequests, totalCharities, totalLedger }) {
           </h1>
 
           <p className="mt-6 max-w-2xl text-base leading-8 text-slate-600 sm:text-lg">
-            Help verified people, support approved charities, and track donation
-            records through a transparent public ledger.
+            Help verified people, support approved charities, donate to public
+            campaigns, and track donation records through a transparent public
+            ledger.
           </p>
 
           <div className="mt-8 flex flex-col gap-4 sm:flex-row">
@@ -245,17 +277,18 @@ function HeroSection({ totalRequests, totalCharities, totalLedger }) {
             </Link>
 
             <a
-              href="#ledger"
+              href="#campaigns"
               className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-7 py-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
             >
-              View Ledger
-              <Search size={18} />
+              View Campaigns
+              <Target size={18} />
             </a>
           </div>
 
-          <div className="mt-10 grid max-w-2xl gap-4 sm:grid-cols-3">
+          <div className="mt-10 grid max-w-3xl gap-4 sm:grid-cols-4">
             <HeroMiniCard label="Verified Requests" value={totalRequests} />
             <HeroMiniCard label="Approved Charities" value={totalCharities} />
+            <HeroMiniCard label="Public Campaigns" value={totalCampaigns} />
             <HeroMiniCard label="Ledger Entries" value={totalLedger} />
           </div>
         </div>
@@ -274,7 +307,7 @@ function HeroSection({ totalRequests, totalCharities, totalLedger }) {
                 </div>
 
                 <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
-                  Live
+                  Verified
                 </span>
               </div>
 
@@ -312,8 +345,8 @@ function HeroSection({ totalRequests, totalCharities, totalLedger }) {
 
                 <div className="mt-4 space-y-3 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-slate-400">Request</span>
-                    <span className="font-bold">Verified</span>
+                    <span className="text-slate-400">Campaign</span>
+                    <span className="font-bold">Approved</span>
                   </div>
 
                   <div className="flex justify-between">
@@ -358,8 +391,8 @@ function HowItWorksSection() {
           </h2>
 
           <p className="mt-4 text-base leading-7 text-slate-500">
-            The platform keeps requests, charities, donations, and ledger
-            records connected in one clean flow.
+            The platform keeps requests, charities, campaigns, donations, and
+            ledger records connected in one clean flow.
           </p>
         </div>
 
@@ -549,9 +582,116 @@ function CharitiesSection({ charities, loading }) {
   );
 }
 
+function CampaignsSection({ campaigns, loading }) {
+  return (
+    <section id="campaigns" className="bg-white py-20">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <SectionHeading
+          eyebrow="Public campaigns"
+          title="Approved charity campaigns"
+          description="Only campaigns approved by SuperAdmin are visible here for public donation."
+          actionText="Start Donating"
+          actionTo="/register"
+        />
+
+        {loading ? (
+          <LoadingGrid />
+        ) : campaigns.length === 0 ? (
+          <EmptyState
+            icon={Target}
+            title="No approved public campaigns yet"
+            text="Create a campaign from charity dashboard and approve it from SuperAdmin campaign approvals."
+          />
+        ) : (
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {campaigns.slice(0, 6).map((campaign) => {
+              const progress = getFundingPercentage(campaign);
+              const goalAmount = Number(campaign.goal_amount || 0);
+              const receivedAmount = Number(
+                campaign.received_amount || campaign.collected_amount || 0
+              );
+
+              return (
+                <div
+                  key={campaign.id}
+                  className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+                      <Target size={24} />
+                    </div>
+
+                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                      Public
+                    </span>
+                  </div>
+
+                  <h3 className="mt-5 line-clamp-2 text-xl font-bold text-slate-950">
+                    {campaign.title}
+                  </h3>
+
+                  <p className="mt-2 flex items-center gap-2 text-sm font-bold text-slate-500">
+                    <Building2 size={15} />
+                    {campaign.charity_name || "Approved Charity"}
+                  </p>
+
+                  <p className="mt-4 line-clamp-3 text-sm leading-7 text-slate-600">
+                    {campaign.description}
+                  </p>
+
+                  <div className="mt-6 rounded-2xl bg-slate-50 p-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                          Collected
+                        </p>
+                        <p className="mt-1 text-base font-bold text-slate-950">
+                          {formatMoney(receivedAmount)}
+                        </p>
+                      </div>
+
+                      <div className="text-right">
+                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                          Goal
+                        </p>
+                        <p className="mt-1 text-base font-bold text-slate-950">
+                          {formatMoney(goalAmount)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-slate-200">
+                      <div
+                        className="h-full rounded-full bg-blue-700"
+                        style={{ width: `${progress}%` }}
+                      />
+                    </div>
+
+                    <p className="mt-2 text-xs font-bold text-slate-500">
+                      {progress}% funded
+                    </p>
+                  </div>
+
+                  <Link
+                    to="/register"
+                    className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800"
+                  >
+                    Donate to Campaign
+                    <ArrowRight size={16} />
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function LedgerSection({ ledger, loading }) {
   return (
-    <section id="ledger" className="bg-white py-20">
+    <section id="ledger" className="bg-slate-50 py-20">
       <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
@@ -585,7 +725,7 @@ function LedgerSection({ ledger, loading }) {
           </div>
         </div>
 
-        <div className="rounded-[2rem] border border-slate-200 bg-slate-50 p-5">
+        <div className="rounded-[2rem] border border-slate-200 bg-white p-5">
           <div className="rounded-[1.5rem] bg-white p-6 shadow-sm ring-1 ring-slate-200">
             <div className="flex items-center justify-between border-b border-slate-200 pb-5">
               <div>
@@ -739,8 +879,8 @@ function CtaSection() {
 
             <p className="mx-auto mt-5 max-w-2xl text-base leading-8 text-slate-600">
               Join a platform where help requests are verified, charities are
-              approved, and every successful donation creates a traceable public
-              record.
+              approved, campaigns are reviewed, and every successful donation
+              creates a traceable public record.
             </p>
 
             <div className="mt-8 flex flex-col justify-center gap-4 sm:flex-row">
@@ -772,8 +912,8 @@ function CtaSection() {
                 text: "Charities are reviewed before receiving donations.",
               },
               {
-                title: "Traceable Donations",
-                text: "Each donation gets a public ledger record.",
+                title: "Approved Campaigns",
+                text: "Campaigns appear publicly only after SuperAdmin approval.",
               },
             ].map((item) => (
               <div
@@ -822,8 +962,8 @@ function Footer() {
 
           <p className="mt-5 max-w-xl text-sm leading-7 text-slate-500">
             A public trust-based donation platform for verified help requests,
-            approved charities, donation tracking, and transparent public ledger
-            records.
+            approved charities, public campaigns, donation tracking, and
+            transparent public ledger records.
           </p>
         </div>
 
@@ -839,6 +979,9 @@ function Footer() {
             </a>
             <a href="#charities" className="block hover:text-blue-700">
               Charities
+            </a>
+            <a href="#campaigns" className="block hover:text-blue-700">
+              Campaigns
             </a>
             <a href="#ledger" className="block hover:text-blue-700">
               Public ledger
@@ -883,10 +1026,12 @@ function Footer() {
 function LandingPage() {
   const [helpRequests, setHelpRequests] = useState([]);
   const [charities, setCharities] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
   const [ledger, setLedger] = useState([]);
 
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [loadingCharities, setLoadingCharities] = useState(true);
+  const [loadingCampaigns, setLoadingCampaigns] = useState(true);
   const [loadingLedger, setLoadingLedger] = useState(true);
 
   const [error, setError] = useState("");
@@ -896,14 +1041,17 @@ function LandingPage() {
       try {
         setError("");
 
-        const [requestsData, charitiesData, ledgerData] = await Promise.all([
-          getPublicHelpRequests(),
-          getPublicCharities(),
-          getPublicLedger(),
-        ]);
+        const [requestsData, charitiesData, campaignsData, ledgerData] =
+          await Promise.all([
+            getPublicHelpRequests(),
+            getPublicCharities(),
+            getPublicCampaigns(),
+            getPublicLedger(),
+          ]);
 
         setHelpRequests(Array.isArray(requestsData) ? requestsData : []);
         setCharities(Array.isArray(charitiesData) ? charitiesData : []);
+        setCampaigns(Array.isArray(campaignsData) ? campaignsData : []);
         setLedger(Array.isArray(ledgerData) ? ledgerData : []);
       } catch (err) {
         setError(
@@ -912,6 +1060,7 @@ function LandingPage() {
       } finally {
         setLoadingRequests(false);
         setLoadingCharities(false);
+        setLoadingCampaigns(false);
         setLoadingLedger(false);
       }
     }
@@ -932,6 +1081,7 @@ function LandingPage() {
       <HeroSection
         totalRequests={helpRequests.length}
         totalCharities={charities.length}
+        totalCampaigns={campaigns.length}
         totalLedger={ledger.length}
       />
 
@@ -940,6 +1090,8 @@ function LandingPage() {
       <RequestsSection requests={helpRequests} loading={loadingRequests} />
 
       <CharitiesSection charities={charities} loading={loadingCharities} />
+
+      <CampaignsSection campaigns={campaigns} loading={loadingCampaigns} />
 
       <LedgerSection ledger={ledger} loading={loadingLedger} />
 
