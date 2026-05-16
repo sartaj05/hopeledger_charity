@@ -27,7 +27,7 @@ import CampaignApprovalsPage from "../features/superadmin/campaigns/CampaignAppr
 import PendingCharitiesPage from "../features/superadmin/charities/PendingCharitiesPage";
 import DonationRecordsPage from "../features/superadmin/donations/DonationRecordsPage";
 import PendingHelpRequestsPage from "../features/superadmin/helpRequests/PendingHelpRequestsPage";
-
+import AnalyticsPage from "../features/superadmin/analytics/AnalyticsPage";
 import ProtectedRoute from "./ProtectedRoute";
 
 function UnauthorizedPage() {
@@ -110,7 +110,6 @@ function AppRoutes() {
             index
             element={<Navigate to="/superadmin/dashboard" replace />}
           />
-
           <Route path="dashboard" element={<SuperAdminDashboardPage />} />
           <Route path="users" element={<UserManagementPage />} />
           <Route path="charities" element={<PendingCharitiesPage />} />
@@ -119,11 +118,7 @@ function AppRoutes() {
           <Route path="donations" element={<DonationRecordsPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
           <Route path="fraud" element={<FraudAlertsPage />} />
-
-          <Route
-            path="analytics"
-            element={<PlaceholderPage title="Analytics" />}
-          />
+          <Route path="analytics" element={<AnalyticsPage />} />
         </Route>
       </Route>
 

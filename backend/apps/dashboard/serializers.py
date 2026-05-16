@@ -10,7 +10,14 @@ class DashboardOverviewSerializer(serializers.Serializer):
     total_charities = serializers.IntegerField()
     approved_charities = serializers.IntegerField()
     pending_charities = serializers.IntegerField()
+    pending_charity_accounts = serializers.IntegerField(required=False)
+    pending_charity_profiles = serializers.IntegerField(required=False)
     rejected_charities = serializers.IntegerField()
+
+    total_campaigns = serializers.IntegerField(required=False)
+    pending_campaigns = serializers.IntegerField(required=False)
+    active_campaigns = serializers.IntegerField(required=False)
+    rejected_campaigns = serializers.IntegerField(required=False)
 
     total_help_requests = serializers.IntegerField()
     verified_help_requests = serializers.IntegerField()
@@ -27,11 +34,19 @@ class DashboardOverviewSerializer(serializers.Serializer):
         max_digits=12,
         decimal_places=2,
     )
+    total_campaign_donation_amount = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        required=False,
+    )
 
 
 class PendingApprovalsSerializer(serializers.Serializer):
     pending_charities = serializers.IntegerField()
+    pending_charity_accounts = serializers.IntegerField(required=False)
+    pending_charity_profiles = serializers.IntegerField(required=False)
     pending_help_requests = serializers.IntegerField()
+    pending_campaigns = serializers.IntegerField(required=False)
     total_pending_approvals = serializers.IntegerField()
 
 
@@ -43,6 +58,7 @@ class UserStatsSerializer(serializers.Serializer):
     normal_users = serializers.IntegerField()
     charity_users = serializers.IntegerField()
     superadmins = serializers.IntegerField()
+    pending_charity_accounts = serializers.IntegerField(required=False)
 
 
 class DonationStatsSerializer(serializers.Serializer):
@@ -53,6 +69,12 @@ class DonationStatsSerializer(serializers.Serializer):
     total_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     help_request_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     charity_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
+    campaign_amount = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        required=False,
+    )
+    campaign_donations = serializers.IntegerField(required=False)
 
 
 class RecentActivitySerializer(serializers.Serializer):

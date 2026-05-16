@@ -5,6 +5,7 @@ from .views import (
     DonationStatsAPIView,
     PendingApprovalsAPIView,
     RecentActivityAPIView,
+    SuperAdminAnalyticsAPIView,
     UserStatsAPIView,
 )
 
@@ -25,4 +26,9 @@ urlpatterns = [
     ),
     path("users/stats/", UserStatsAPIView.as_view(), name="user_stats"),
     path("donations/stats/", DonationStatsAPIView.as_view(), name="donation_stats"),
+    path(
+        "analytics/",
+        SuperAdminAnalyticsAPIView.as_view(),
+        name="superadmin_analytics",
+    ),
 ]

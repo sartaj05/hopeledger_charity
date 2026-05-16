@@ -1,16 +1,29 @@
+from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Sum
+from django.db.models import Count, Sum
+from django.db.models.functions import TruncDate
 from django.utils import timezone
+
 from rest_framework import permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
-from apps.charities.models import CharityOrganization
+from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.common.permissions import IsSuperAdmin
 from apps.donations.models import Donation
 from apps.help_requests.models import HelpRequest
+
+try:
+    from apps.audit.models import AuditLog
+except Exception:
+    AuditLog = None
+
+try:
+    from apps.fraud.models import FraudAlert
+except Exception:
+    FraudAlert = None
 
 
 def safe_decimal(value):
@@ -30,6 +43,68 @@ def get_pending_charity_profile_count():
     return CharityOrganization.objects.filter(
         verification_status=CharityOrganization.VerificationStatus.PENDING
     ).count()
+
+
+def get_help_request_verified_count():
+    if hasattr(HelpRequest, "VerificationStatus"):
+        return HelpRequest.objects.filter(
+            verification_status=HelpRequest.VerificationStatus.VERIFIED
+        ).count()
+
+    return HelpRequest.objects.filter(is_verified=True).count()
+
+
+def get_help_request_pending_count():
+    if hasattr(HelpRequest, "VerificationStatus"):
+        return HelpRequest.objects.filter(
+            verification_status=HelpRequest.VerificationStatus.PENDING
+        ).count()
+
+    return HelpRequest.objects.filter(is_verified=False).count()
+
+
+def get_help_request_rejected_count():
+    if hasattr(HelpRequest, "VerificationStatus"):
+        return HelpRequest.objects.filter(
+            verification_status=HelpRequest.VerificationStatus.REJECTED
+        ).count()
+
+    return 0
+
+
+def get_help_request_status_breakdown():
+    breakdown = []
+
+    if hasattr(HelpRequest, "VerificationStatus"):
+        for value, label in HelpRequest.VerificationStatus.choices:
+            breakdown.append(
+                {
+                    "label": label,
+                    "value": HelpRequest.objects.filter(
+                        verification_status=value
+                    ).count(),
+                }
+            )
+
+        return breakdown
+
+    if hasattr(HelpRequest, "RequestStatus"):
+        for value, label in HelpRequest.RequestStatus.choices:
+            breakdown.append(
+                {
+                    "label": label,
+                    "value": HelpRequest.objects.filter(status=value).count(),
+                }
+            )
+
+        return breakdown
+
+    return [
+        {
+            "label": "Total",
+            "value": HelpRequest.objects.count(),
+        }
+    ]
 
 
 class DashboardOverviewAPIView(APIView):
@@ -56,6 +131,14 @@ class DashboardOverviewAPIView(APIView):
             ).aggregate(total=Sum("amount"))["total"]
         )
 
+        campaign_donation_amount = Decimal("0.00")
+        if hasattr(Donation.DonationType, "CAMPAIGN"):
+            campaign_donation_amount = safe_decimal(
+                successful_donations.filter(
+                    donation_type=Donation.DonationType.CAMPAIGN
+                ).aggregate(total=Sum("amount"))["total"]
+            )
+
         pending_charity_accounts = get_pending_charity_account_count()
         pending_charity_profiles = get_pending_charity_profile_count()
 
@@ -75,32 +158,35 @@ class DashboardOverviewAPIView(APIView):
             "approved_charities": CharityOrganization.objects.filter(
                 verification_status=CharityOrganization.VerificationStatus.APPROVED
             ).count(),
-
-            # IMPORTANT:
-            # This now includes charity account registrations + charity profiles.
             "pending_charities": pending_charity_accounts + pending_charity_profiles,
             "pending_charity_accounts": pending_charity_accounts,
             "pending_charity_profiles": pending_charity_profiles,
-
             "rejected_charities": CharityOrganization.objects.filter(
                 verification_status=CharityOrganization.VerificationStatus.REJECTED
             ).count(),
 
+            "total_campaigns": CharityCampaign.objects.count(),
+            "pending_campaigns": CharityCampaign.objects.filter(
+                status=CharityCampaign.CampaignStatus.PENDING
+            ).count(),
+            "active_campaigns": CharityCampaign.objects.filter(
+                status=CharityCampaign.CampaignStatus.ACTIVE,
+                is_public=True,
+            ).count(),
+            "rejected_campaigns": CharityCampaign.objects.filter(
+                status=CharityCampaign.CampaignStatus.REJECTED
+            ).count(),
+
             "total_help_requests": HelpRequest.objects.count(),
-            "verified_help_requests": HelpRequest.objects.filter(
-                verification_status=HelpRequest.VerificationStatus.VERIFIED
-            ).count(),
-            "pending_help_requests": HelpRequest.objects.filter(
-                verification_status=HelpRequest.VerificationStatus.PENDING
-            ).count(),
-            "rejected_help_requests": HelpRequest.objects.filter(
-                verification_status=HelpRequest.VerificationStatus.REJECTED
-            ).count(),
+            "verified_help_requests": get_help_request_verified_count(),
+            "pending_help_requests": get_help_request_pending_count(),
+            "rejected_help_requests": get_help_request_rejected_count(),
 
             "total_donations": successful_donations.count(),
             "total_donation_amount": total_donation_amount,
             "total_help_request_donation_amount": help_request_donation_amount,
             "total_charity_donation_amount": charity_donation_amount,
+            "total_campaign_donation_amount": campaign_donation_amount,
         }
 
         return Response(
@@ -121,8 +207,10 @@ class PendingApprovalsAPIView(APIView):
 
         pending_charities = pending_charity_accounts + pending_charity_profiles
 
-        pending_help_requests = HelpRequest.objects.filter(
-            verification_status=HelpRequest.VerificationStatus.PENDING
+        pending_help_requests = get_help_request_pending_count()
+
+        pending_campaigns = CharityCampaign.objects.filter(
+            status=CharityCampaign.CampaignStatus.PENDING
         ).count()
 
         data = {
@@ -130,7 +218,10 @@ class PendingApprovalsAPIView(APIView):
             "pending_charity_accounts": pending_charity_accounts,
             "pending_charity_profiles": pending_charity_profiles,
             "pending_help_requests": pending_help_requests,
-            "total_pending_approvals": pending_charities + pending_help_requests,
+            "pending_campaigns": pending_campaigns,
+            "total_pending_approvals": (
+                pending_charities + pending_help_requests + pending_campaigns
+            ),
         }
 
         return Response(
@@ -148,7 +239,11 @@ class UserStatsAPIView(APIView):
     def get(self, request):
         data = {
             "total_users": User.objects.count(),
-            "active_users": User.objects.filter(is_active=True).count(),
+            "active_users": User.objects.filter(
+                is_active=True,
+                is_verified=True,
+                is_blocked=False,
+            ).count(),
             "blocked_users": User.objects.filter(is_blocked=True).count(),
             "verified_users": User.objects.filter(is_verified=True).count(),
             "normal_users": User.objects.filter(role=User.UserRole.NORMAL_USER).count(),
@@ -190,6 +285,18 @@ class DonationStatsAPIView(APIView):
             ).aggregate(total=Sum("amount"))["total"]
         )
 
+        campaign_amount = Decimal("0.00")
+        campaign_donations = 0
+
+        if hasattr(Donation.DonationType, "CAMPAIGN"):
+            campaign_queryset = successful_donations.filter(
+                donation_type=Donation.DonationType.CAMPAIGN
+            )
+            campaign_amount = safe_decimal(
+                campaign_queryset.aggregate(total=Sum("amount"))["total"]
+            )
+            campaign_donations = campaign_queryset.count()
+
         data = {
             "total_donations": Donation.objects.count(),
             "successful_donations": successful_donations.count(),
@@ -202,6 +309,8 @@ class DonationStatsAPIView(APIView):
             "total_amount": total_amount,
             "help_request_amount": help_request_amount,
             "charity_amount": charity_amount,
+            "campaign_amount": campaign_amount,
+            "campaign_donations": campaign_donations,
         }
 
         return Response(
@@ -211,6 +320,7 @@ class DonationStatsAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
 
 class RecentActivityAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
@@ -222,7 +332,6 @@ class RecentActivityAPIView(APIView):
             limit = 10
 
         recent_users = User.objects.order_by("-date_joined")[:limit]
-
         recent_pending_charities = User.objects.filter(
             role=User.UserRole.CHARITY,
             is_verified=False,
@@ -242,7 +351,14 @@ class RecentActivityAPIView(APIView):
             is_blocked=True,
         ).order_by("-updated_at")[:limit]
 
-        recent_charity_profiles = CharityOrganization.objects.order_by("-created_at")[:limit]
+        recent_charity_profiles = CharityOrganization.objects.order_by(
+            "-created_at"
+        )[:limit]
+
+        recent_campaigns = CharityCampaign.objects.select_related("charity").order_by(
+            "-created_at"
+        )[:limit]
+
         recent_help_requests = HelpRequest.objects.order_by("-created_at")[:limit]
         recent_donations = Donation.objects.order_by("-created_at")[:limit]
 
@@ -258,6 +374,7 @@ class RecentActivityAPIView(APIView):
                         "created_at": user.date_joined,
                     }
                 )
+
             elif user.role == User.UserRole.SUPERADMIN:
                 activities.append(
                     {
@@ -312,8 +429,23 @@ class RecentActivityAPIView(APIView):
                 {
                     "activity_type": "CHARITY_PROFILE_SUBMITTED",
                     "title": "Charity profile submitted",
-                    "description": f"{charity.organization_name} submitted charity profile.",
+                    "description": (
+                        f"{charity.organization_name} submitted charity profile."
+                    ),
                     "created_at": charity.created_at,
+                }
+            )
+
+        for campaign in recent_campaigns:
+            activities.append(
+                {
+                    "activity_type": "CAMPAIGN_CREATED",
+                    "title": "Campaign created",
+                    "description": (
+                        f"{campaign.title} was created by "
+                        f"{campaign.charity.organization_name}."
+                    ),
+                    "created_at": campaign.created_at,
                 }
             )
 
@@ -324,7 +456,7 @@ class RecentActivityAPIView(APIView):
                     "title": "New help request created",
                     "description": (
                         f"{help_request.full_name} requested "
-                        f"₹{help_request.required_amount} for {help_request.category}."
+                        f"₹{help_request.required_amount}."
                     ),
                     "created_at": help_request.created_at,
                 }
@@ -356,95 +488,244 @@ class RecentActivityAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class SuperAdminAnalyticsAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
-        try:
-            limit = int(request.query_params.get("limit", 10))
-        except ValueError:
-            limit = 10
+        today = timezone.now().date()
+        last_7_days = today - timedelta(days=6)
+        last_30_days = today - timedelta(days=29)
 
-        recent_users = User.objects.order_by("-date_joined")[:limit]
-        recent_charities = CharityOrganization.objects.order_by("-created_at")[:limit]
-        recent_help_requests = HelpRequest.objects.order_by("-created_at")[:limit]
-        recent_donations = Donation.objects.order_by("-created_at")[:limit]
+        users = User.objects.all()
+        charities = CharityOrganization.objects.all()
+        campaigns = CharityCampaign.objects.all()
+        help_requests = HelpRequest.objects.all()
+        donations = Donation.objects.all()
 
-        activities = []
-
-        for user in recent_users:
-            if user.role == User.UserRole.CHARITY and not user.is_verified:
-                activities.append(
-                    {
-                        "activity_type": "CHARITY_REGISTRATION_PENDING",
-                        "title": "New charity registration pending approval",
-                        "description": (
-                            f"{user.email} registered as charity. "
-                            f"Registration No: {user.charity_registration_number}."
-                        ),
-                        "created_at": user.date_joined,
-                    }
-                )
-            elif user.role == User.UserRole.CHARITY and user.is_verified:
-                activities.append(
-                    {
-                        "activity_type": "CHARITY_REGISTRATION_APPROVED",
-                        "title": "Charity account approved",
-                        "description": (
-                            f"{user.email} charity account is approved. "
-                            f"Registration No: {user.charity_registration_number}."
-                        ),
-                        "created_at": user.updated_at,
-                    }
-                )
-            else:
-                activities.append(
-                    {
-                        "activity_type": "USER_REGISTERED",
-                        "title": "New user registered",
-                        "description": f"{user.email} registered as {user.role}.",
-                        "created_at": user.date_joined,
-                    }
-                )
-        for charity in recent_charities:
-            activities.append(
-                {
-                    "activity_type": "CHARITY_PROFILE_SUBMITTED",
-                    "title": "Charity profile submitted",
-                    "description": f"{charity.organization_name} submitted charity profile.",
-                    "created_at": charity.created_at,
-                }
-            )
-
-        for help_request in recent_help_requests:
-            activities.append(
-                {
-                    "activity_type": "HELP_REQUEST_CREATED",
-                    "title": "New help request created",
-                    "description": f"{help_request.full_name} requested ₹{help_request.required_amount} for {help_request.category}.",
-                    "created_at": help_request.created_at,
-                }
-            )
-
-        for donation in recent_donations:
-            activities.append(
-                {
-                    "activity_type": "DONATION_CREATED",
-                    "title": "New donation recorded",
-                    "description": f"Donation {donation.transaction_id} of ₹{donation.amount} was recorded.",
-                    "created_at": donation.created_at,
-                }
-            )
-
-        activities = sorted(
-            activities,
-            key=lambda item: item["created_at"] or timezone.now(),
-            reverse=True,
-        )[:limit]
-
-        return Response(
-            {
-                "message": "Recent activity loaded successfully.",
-                "recent_activity": activities,
-            },
-            status=status.HTTP_200_OK,
+        successful_donations = donations.filter(
+            status=Donation.DonationStatus.SUCCESS
         )
+
+        total_donation_amount = safe_decimal(
+            successful_donations.aggregate(total=Sum("amount"))["total"]
+        )
+
+        donation_type_rows = (
+            successful_donations.values("donation_type")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("donation_type")
+        )
+
+        donation_type_breakdown = [
+            {
+                "label": row["donation_type"],
+                "count": row["count"],
+                "amount": safe_decimal(row["amount"]),
+            }
+            for row in donation_type_rows
+        ]
+
+        daily_donation_rows = (
+            successful_donations.filter(donated_at__date__gte=last_7_days)
+            .annotate(day=TruncDate("donated_at"))
+            .values("day")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("day")
+        )
+
+        daily_map = {
+            row["day"]: {
+                "count": row["count"],
+                "amount": safe_decimal(row["amount"]),
+            }
+            for row in daily_donation_rows
+        }
+
+        daily_donation_trend = []
+
+        for index in range(7):
+            day = last_7_days + timedelta(days=index)
+            row = daily_map.get(day, {"count": 0, "amount": Decimal("0.00")})
+
+            daily_donation_trend.append(
+                {
+                    "date": day.isoformat(),
+                    "label": day.strftime("%d %b"),
+                    "count": row["count"],
+                    "amount": row["amount"],
+                }
+            )
+
+        user_role_breakdown = [
+            {
+                "label": "Normal Users",
+                "value": users.filter(role=User.UserRole.NORMAL_USER).count(),
+            },
+            {
+                "label": "Charities",
+                "value": users.filter(role=User.UserRole.CHARITY).count(),
+            },
+            {
+                "label": "SuperAdmins",
+                "value": users.filter(role=User.UserRole.SUPERADMIN).count(),
+            },
+        ]
+
+        charity_status_breakdown = [
+            {
+                "label": "Pending",
+                "value": charities.filter(
+                    verification_status=CharityOrganization.VerificationStatus.PENDING
+                ).count(),
+            },
+            {
+                "label": "Approved",
+                "value": charities.filter(
+                    verification_status=CharityOrganization.VerificationStatus.APPROVED
+                ).count(),
+            },
+            {
+                "label": "Rejected",
+                "value": charities.filter(
+                    verification_status=CharityOrganization.VerificationStatus.REJECTED
+                ).count(),
+            },
+            {
+                "label": "Blocked",
+                "value": charities.filter(is_blocked=True).count(),
+            },
+        ]
+
+        campaign_status_breakdown = [
+            {
+                "label": "Pending",
+                "value": campaigns.filter(
+                    status=CharityCampaign.CampaignStatus.PENDING
+                ).count(),
+            },
+            {
+                "label": "Active",
+                "value": campaigns.filter(
+                    status=CharityCampaign.CampaignStatus.ACTIVE
+                ).count(),
+            },
+            {
+                "label": "Rejected",
+                "value": campaigns.filter(
+                    status=CharityCampaign.CampaignStatus.REJECTED
+                ).count(),
+            },
+            {
+                "label": "Completed",
+                "value": campaigns.filter(
+                    status=CharityCampaign.CampaignStatus.COMPLETED
+                ).count(),
+            },
+        ]
+
+        fraud_status_breakdown = []
+        open_fraud_alerts = 0
+
+        if FraudAlert:
+            fraud_alerts = FraudAlert.objects.all()
+            open_fraud_alerts = fraud_alerts.filter(
+                status=FraudAlert.Status.OPEN
+            ).count()
+
+            fraud_status_breakdown = [
+                {
+                    "label": "Open",
+                    "value": fraud_alerts.filter(
+                        status=FraudAlert.Status.OPEN
+                    ).count(),
+                },
+                {
+                    "label": "Reviewed",
+                    "value": fraud_alerts.filter(
+                        status=FraudAlert.Status.REVIEWED
+                    ).count(),
+                },
+                {
+                    "label": "Resolved",
+                    "value": fraud_alerts.filter(
+                        status=FraudAlert.Status.RESOLVED
+                    ).count(),
+                },
+                {
+                    "label": "False Positive",
+                    "value": fraud_alerts.filter(
+                        status=FraudAlert.Status.FALSE_POSITIVE
+                    ).count(),
+                },
+            ]
+
+        audit_summary = {
+            "total_logs": 0,
+            "last_30_days": 0,
+            "high_or_critical": 0,
+        }
+
+        if AuditLog:
+            audit_summary = {
+                "total_logs": AuditLog.objects.count(),
+                "last_30_days": AuditLog.objects.filter(
+                    created_at__date__gte=last_30_days
+                ).count(),
+                "high_or_critical": AuditLog.objects.filter(
+                    severity__in=[
+                        AuditLog.Severity.HIGH,
+                        AuditLog.Severity.CRITICAL,
+                    ]
+                ).count(),
+            }
+
+        data = {
+            "message": "SuperAdmin analytics loaded successfully.",
+            "overview": {
+                "total_users": users.count(),
+                "active_users": users.filter(
+                    is_active=True,
+                    is_verified=True,
+                    is_blocked=False,
+                ).count(),
+                "blocked_users": users.filter(is_blocked=True).count(),
+
+                "total_charities": charities.count(),
+                "approved_charities": charities.filter(
+                    verification_status=CharityOrganization.VerificationStatus.APPROVED,
+                    is_verified=True,
+                    is_blocked=False,
+                ).count(),
+
+                "total_campaigns": campaigns.count(),
+                "active_campaigns": campaigns.filter(
+                    status=CharityCampaign.CampaignStatus.ACTIVE,
+                    is_public=True,
+                ).count(),
+
+                "total_help_requests": help_requests.count(),
+                "pending_help_requests": get_help_request_pending_count(),
+                "verified_help_requests": get_help_request_verified_count(),
+
+                "total_donations": successful_donations.count(),
+                "total_donation_amount": total_donation_amount,
+
+                "open_fraud_alerts": open_fraud_alerts,
+            },
+            "breakdowns": {
+                "users_by_role": user_role_breakdown,
+                "charities_by_status": charity_status_breakdown,
+                "campaigns_by_status": campaign_status_breakdown,
+                "help_requests_by_status": get_help_request_status_breakdown(),
+                "donations_by_type": donation_type_breakdown,
+                "fraud_by_status": fraud_status_breakdown,
+            },
+            "trends": {
+                "daily_donations": daily_donation_trend,
+            },
+            "audit": audit_summary,
+        }
+
+        return Response(data, status=status.HTTP_200_OK)
