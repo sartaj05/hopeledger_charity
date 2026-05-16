@@ -1,6 +1,7 @@
 from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import generics, permissions, status
+from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -17,6 +18,13 @@ from .serializers import (
     CharityOrganizationListSerializer,
     CharityRejectionSerializer,
 )
+
+
+def get_user_charity_profile(user):
+    try:
+        return user.charity_profile
+    except CharityOrganization.DoesNotExist:
+        return None
 
 
 class CharityOrganizationCreateAPIView(generics.CreateAPIView):
@@ -71,12 +79,22 @@ class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]
 
     def get_object(self):
-        return self.request.user.charity_profile
+        charity = get_user_charity_profile(self.request.user)
+
+        if not charity:
+            raise NotFound(
+                {
+                    "message": "No charity organization profile found. Please register your charity first.",
+                    "has_charity_profile": False,
+                }
+            )
+
+        return charity
 
 
 class PendingCharityListAPIView(generics.ListAPIView):
     """
-    SuperAdmin can see pending charity approvals.
+    SuperAdmin can see pending charity organization profile approvals.
     """
 
     serializer_class = CharityOrganizationListSerializer
@@ -101,7 +119,7 @@ class SuperAdminCharityDetailAPIView(generics.RetrieveAPIView):
 
 class ApproveCharityAPIView(APIView):
     """
-    SuperAdmin approves a charity organization.
+    SuperAdmin approves a charity organization profile.
     """
 
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
@@ -137,8 +155,15 @@ class ApproveCharityAPIView(APIView):
         )
 
         charity.user.is_verified = True
+        charity.user.is_active = True
         charity.user.is_blocked = False
-        charity.user.save(update_fields=["is_verified", "is_blocked"])
+        charity.user.save(
+            update_fields=[
+                "is_verified",
+                "is_active",
+                "is_blocked",
+            ]
+        )
 
         return Response(
             {
@@ -151,7 +176,7 @@ class ApproveCharityAPIView(APIView):
 
 class RejectCharityAPIView(APIView):
     """
-    SuperAdmin rejects a charity organization.
+    SuperAdmin rejects a charity organization profile.
     """
 
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
@@ -204,13 +229,14 @@ class CharityDashboardAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]
 
     def get(self, request):
-        try:
-            charity = request.user.charity_profile
-        except CharityOrganization.DoesNotExist:
+        charity = get_user_charity_profile(request.user)
+
+        if not charity:
             return Response(
                 {
                     "message": "No charity organization profile found. Please register your charity first.",
                     "has_charity_profile": False,
+                    "dashboard": None,
                 },
                 status=status.HTTP_404_NOT_FOUND,
             )
@@ -251,13 +277,56 @@ class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]
 
     def get_queryset(self):
+        charity = get_user_charity_profile(self.request.user)
+
+        if not charity:
+            return CharityCampaign.objects.none()
+
         return CharityCampaign.objects.filter(
-            charity=self.request.user.charity_profile
-        ).select_related("charity")
+            charity=charity
+        ).select_related("charity").order_by("-created_at")
+
+    def list(self, request, *args, **kwargs):
+        charity = get_user_charity_profile(request.user)
+
+        if not charity:
+            return Response(
+                {
+                    "message": "No charity organization profile found. Please register your charity first.",
+                    "has_charity_profile": False,
+                    "results": [],
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        return super().list(request, *args, **kwargs)
 
     def perform_create(self, serializer):
+        charity = get_user_charity_profile(self.request.user)
+
+        if not charity:
+            raise ValidationError(
+                {
+                    "message": "Please submit your charity profile before creating campaigns."
+                }
+            )
+
+        if charity.verification_status != CharityOrganization.VerificationStatus.APPROVED:
+            raise ValidationError(
+                {
+                    "message": "Your charity profile must be approved before creating campaigns."
+                }
+            )
+
+        if not charity.is_verified or charity.is_blocked:
+            raise ValidationError(
+                {
+                    "message": "Your charity profile is not eligible to create campaigns."
+                }
+            )
+
         serializer.save(
-            charity=self.request.user.charity_profile,
+            charity=charity,
             status=CharityCampaign.CampaignStatus.PENDING,
             is_public=False,
         )

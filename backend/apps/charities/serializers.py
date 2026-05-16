@@ -88,6 +88,7 @@ class CharityOrganizationListSerializer(serializers.ModelSerializer):
             "created_at",
         )
 
+
 class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
     user_email = serializers.EmailField(source="user.email", read_only=True)
     approved_by_email = serializers.EmailField(
@@ -186,6 +187,16 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    received_amount = serializers.DecimalField(
+        source="collected_amount",
+        max_digits=12,
+        decimal_places=2,
+        read_only=True,
+    )
+
+    is_active = serializers.SerializerMethodField()
+    progress_percentage = serializers.SerializerMethodField()
+
     class Meta:
         model = CharityCampaign
         fields = (
@@ -196,10 +207,13 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "description",
             "goal_amount",
             "collected_amount",
+            "received_amount",
+            "progress_percentage",
             "start_date",
             "end_date",
             "image",
             "status",
+            "is_active",
             "is_public",
             "created_at",
             "updated_at",
@@ -209,8 +223,24 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "charity",
             "charity_name",
             "collected_amount",
+            "received_amount",
+            "progress_percentage",
             "status",
+            "is_active",
             "is_public",
             "created_at",
             "updated_at",
         )
+
+    def get_is_active(self, obj):
+        return obj.status == CharityCampaign.CampaignStatus.ACTIVE
+
+    def get_progress_percentage(self, obj):
+        goal_amount = obj.goal_amount or 0
+        collected_amount = obj.collected_amount or 0
+
+        if goal_amount <= 0:
+            return 0
+
+        percentage = (collected_amount / goal_amount) * 100
+        return min(round(percentage), 100)
