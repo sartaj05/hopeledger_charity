@@ -20,7 +20,7 @@ import MyDonationHistoryPage from "../features/normalUser/donations/MyDonationHi
 import CreateHelpRequestPage from "../features/normalUser/helpRequests/CreateHelpRequestPage";
 import MyHelpRequestsPage from "../features/normalUser/helpRequests/MyHelpRequestsPage";
 import UploadHelpRequestDocumentsPage from "../features/normalUser/helpRequests/UploadHelpRequestDocumentsPage";
-
+import FraudAlertsPage from "../features/superadmin/fraud/FraudAlertsPage";
 import LandingPage from "../features/public/LandingPage";
 
 import CampaignApprovalsPage from "../features/superadmin/campaigns/CampaignApprovalsPage";
@@ -118,10 +118,7 @@ function AppRoutes() {
           <Route path="help-requests" element={<PendingHelpRequestsPage />} />
           <Route path="donations" element={<DonationRecordsPage />} />
 
-          <Route
-            path="fraud"
-            element={<PlaceholderPage title="Fraud Alerts" />}
-          />
+          <Route path="fraud" element={<FraudAlertsPage />} />
 
           <Route
             path="analytics"
