@@ -173,6 +173,13 @@ function Header() {
               {link.label}
             </a>
           ))}
+
+          <Link
+            to="/ledger"
+            className="text-sm font-bold text-blue-700 transition hover:text-blue-800"
+          >
+            Full Ledger
+          </Link>
         </nav>
 
         <div className="hidden items-center gap-3 lg:flex">
@@ -213,6 +220,14 @@ function Header() {
                 {link.label}
               </a>
             ))}
+
+            <Link
+              to="/ledger"
+              onClick={() => setMobileOpen(false)}
+              className="block rounded-xl px-4 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50"
+            >
+              Full Ledger
+            </Link>
           </nav>
 
           <div className="mt-4 grid grid-cols-2 gap-3">
@@ -279,6 +294,14 @@ function HeroSection({
               View Campaigns
               <Target size={18} />
             </a>
+
+            <Link
+              to="/ledger"
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-7 py-4 text-sm font-bold text-blue-700 transition hover:bg-blue-100"
+            >
+              Search Ledger
+              <Search size={18} />
+            </Link>
           </div>
 
           <div className="mt-10 grid max-w-3xl gap-4 sm:grid-cols-4">
@@ -355,6 +378,14 @@ function HeroSection({
                     <span className="font-bold text-blue-300">Public</span>
                   </div>
                 </div>
+
+                <Link
+                  to="/ledger"
+                  className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-5 py-3 text-sm font-bold text-slate-950 hover:bg-blue-50"
+                >
+                  Open Ledger Search
+                  <ArrowRight size={16} />
+                </Link>
               </div>
             </div>
           </div>
@@ -914,6 +945,12 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
                 </>
               )}
             </button>
+
+            <p className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-800">
+              This is a mock donation for development. Real Razorpay/payment
+              gateway integration comes later, because real money deserves more
+              than a button and hope.
+            </p>
           </form>
         )}
       </div>
@@ -955,6 +992,14 @@ function LedgerSection({ ledger, loading }) {
               </div>
             ))}
           </div>
+
+          <Link
+            to="/ledger"
+            className="mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-blue-700 px-6 py-3 text-sm font-bold text-white hover:bg-blue-800"
+          >
+            Open Full Ledger Search
+            <Search size={17} />
+          </Link>
         </div>
 
         <div className="rounded-[2rem] border border-slate-200 bg-white p-5">
@@ -1030,6 +1075,16 @@ function LedgerSection({ ledger, loading }) {
                   </div>
                 ))}
               </div>
+            )}
+
+            {ledger.length > 0 && (
+              <Link
+                to="/ledger"
+                className="mt-6 flex w-full items-center justify-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-bold text-blue-700 hover:bg-blue-100"
+              >
+                View All Ledger Records
+                <ArrowRight size={16} />
+              </Link>
             )}
           </div>
         </div>
@@ -1125,6 +1180,14 @@ function CtaSection() {
               </Link>
 
               <Link
+                to="/ledger"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-7 py-3.5 text-sm font-bold text-blue-700 transition hover:bg-blue-100"
+              >
+                Search Public Ledger
+                <Search size={17} />
+              </Link>
+
+              <Link
                 to="/login"
                 className="inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-7 py-3.5 text-sm font-bold text-slate-700 transition hover:bg-slate-50"
               >
@@ -1215,9 +1278,9 @@ function Footer() {
             <a href="#campaigns" className="block hover:text-blue-700">
               Campaigns
             </a>
-            <a href="#ledger" className="block hover:text-blue-700">
-              Public ledger
-            </a>
+            <Link to="/ledger" className="block hover:text-blue-700">
+              Full public ledger
+            </Link>
           </div>
         </div>
 
