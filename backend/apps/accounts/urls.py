@@ -10,7 +10,12 @@ from .views import (
     RegisterAPIView,
     RejectCharityAccountAPIView,
 )
-
+from .views import (
+    SuperAdminBlockUserAPIView,
+    SuperAdminUnblockUserAPIView,
+    SuperAdminUserDetailAPIView,
+    SuperAdminUserListAPIView,
+)
 
 app_name = "accounts"
 
@@ -40,5 +45,25 @@ urlpatterns = [
         "admin/pending-charities/<int:user_id>/reject/",
         RejectCharityAccountAPIView.as_view(),
         name="reject_charity_account",
+    ),
+    path(
+        "admin/users/",
+        SuperAdminUserListAPIView.as_view(),
+        name="admin_user_list",
+    ),
+    path(
+        "admin/users/<int:pk>/",
+        SuperAdminUserDetailAPIView.as_view(),
+        name="admin_user_detail",
+    ),
+    path(
+        "admin/users/<int:pk>/block/",
+        SuperAdminBlockUserAPIView.as_view(),
+        name="admin_block_user",
+    ),
+    path(
+        "admin/users/<int:pk>/unblock/",
+        SuperAdminUnblockUserAPIView.as_view(),
+        name="admin_unblock_user",
     ),
 ]

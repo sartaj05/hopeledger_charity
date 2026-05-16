@@ -259,3 +259,115 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "is_blocked",
             "created_at",
         )
+        
+        
+from rest_framework import serializers
+
+from apps.accounts.models import User
+
+
+class SuperAdminUserListSerializer(serializers.ModelSerializer):
+    full_name = serializers.SerializerMethodField()
+    status_label = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "username",
+            "email",
+            "phone_number",
+            "full_name",
+            "role",
+            "is_active",
+            "is_verified",
+            "is_blocked",
+            "is_staff",
+            "is_superuser",
+            "charity_registration_number",
+            "status_label",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_full_name(self, obj):
+        full_name = obj.get_full_name()
+        return full_name if full_name else obj.username
+
+    def get_status_label(self, obj):
+        if obj.is_blocked:
+            return "BLOCKED"
+
+        if not obj.is_active:
+            return "INACTIVE"
+
+        if not obj.is_verified:
+            return "PENDING"
+
+        return "ACTIVE"
+
+
+class SuperAdminUserDetailSerializer(serializers.ModelSerializer):
+    full_name = serializers.SerializerMethodField()
+    status_label = serializers.SerializerMethodField()
+    charity_profile = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "username",
+            "email",
+            "phone_number",
+            "first_name",
+            "last_name",
+            "full_name",
+            "role",
+            "is_active",
+            "is_verified",
+            "is_blocked",
+            "is_staff",
+            "is_superuser",
+            "charity_registration_number",
+            "status_label",
+            "charity_profile",
+            "date_joined",
+            "last_login",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_full_name(self, obj):
+        full_name = obj.get_full_name()
+        return full_name if full_name else obj.username
+
+    def get_status_label(self, obj):
+        if obj.is_blocked:
+            return "BLOCKED"
+
+        if not obj.is_active:
+            return "INACTIVE"
+
+        if not obj.is_verified:
+            return "PENDING"
+
+        return "ACTIVE"
+
+    def get_charity_profile(self, obj):
+        charity = getattr(obj, "charity_profile", None)
+
+        if not charity:
+            return None
+
+        return {
+            "id": charity.id,
+            "organization_name": charity.organization_name,
+            "registration_number": charity.registration_number,
+            "verification_status": charity.verification_status,
+            "is_verified": charity.is_verified,
+            "is_blocked": charity.is_blocked,
+            "city": charity.city,
+            "state": charity.state,
+            "total_received_amount": charity.total_received_amount,
+            "created_at": charity.created_at,
+        }

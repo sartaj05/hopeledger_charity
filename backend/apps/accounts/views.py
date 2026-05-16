@@ -4,6 +4,17 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import User
 from .serializers import LoginSerializer, RegisterSerializer, UserProfileSerializer
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.common.permissions import IsSuperAdmin
+from .serializers import (
+    SuperAdminUserDetailSerializer,
+    SuperAdminUserListSerializer,
+)
 
 
 def get_tokens_for_user(user):
@@ -373,6 +384,197 @@ class CharityAccountsAdminListAPIView(APIView):
                 "rejected": [
                     serialize_user(user, "REJECTED") for user in rejected_users
                 ],
+            },
+            status=status.HTTP_200_OK,
+        )
+        
+        
+class SuperAdminUserListAPIView(generics.ListAPIView):
+    """
+    Custom SuperAdmin user management list.
+    Supports search, role filter, and status filter.
+    """
+
+    serializer_class = SuperAdminUserListSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get_queryset(self):
+        queryset = User.objects.all().order_by("-created_at")
+
+        search = self.request.query_params.get("search", "").strip()
+        role = self.request.query_params.get("role", "").strip()
+        status_filter = self.request.query_params.get("status", "").strip()
+
+        if search:
+            queryset = queryset.filter(
+                Q(username__icontains=search)
+                | Q(email__icontains=search)
+                | Q(phone_number__icontains=search)
+                | Q(first_name__icontains=search)
+                | Q(last_name__icontains=search)
+                | Q(charity_registration_number__icontains=search)
+            )
+
+        if role:
+            queryset = queryset.filter(role=role)
+
+        if status_filter == "ACTIVE":
+            queryset = queryset.filter(
+                is_active=True,
+                is_verified=True,
+                is_blocked=False,
+            )
+
+        elif status_filter == "PENDING":
+            queryset = queryset.filter(
+                is_verified=False,
+                is_blocked=False,
+            )
+
+        elif status_filter == "BLOCKED":
+            queryset = queryset.filter(is_blocked=True)
+
+        elif status_filter == "INACTIVE":
+            queryset = queryset.filter(is_active=False)
+
+        return queryset
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.get_queryset()
+
+        total_users = User.objects.count()
+        normal_users = User.objects.filter(role=User.UserRole.NORMAL_USER).count()
+        charity_users = User.objects.filter(role=User.UserRole.CHARITY).count()
+        superadmins = User.objects.filter(role=User.UserRole.SUPERADMIN).count()
+        active_users = User.objects.filter(
+            is_active=True,
+            is_verified=True,
+            is_blocked=False,
+        ).count()
+        pending_users = User.objects.filter(
+            is_verified=False,
+            is_blocked=False,
+        ).count()
+        blocked_users = User.objects.filter(is_blocked=True).count()
+
+        serializer = self.get_serializer(queryset, many=True)
+
+        return Response(
+            {
+                "message": "Users loaded successfully.",
+                "summary": {
+                    "total_users": total_users,
+                    "normal_users": normal_users,
+                    "charity_users": charity_users,
+                    "superadmins": superadmins,
+                    "active_users": active_users,
+                    "pending_users": pending_users,
+                    "blocked_users": blocked_users,
+                    "current_list_count": queryset.count(),
+                },
+                "results": serializer.data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class SuperAdminUserDetailAPIView(generics.RetrieveAPIView):
+    """
+    Custom SuperAdmin user detail.
+    """
+
+    serializer_class = SuperAdminUserDetailSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    queryset = User.objects.all()
+
+
+class SuperAdminBlockUserAPIView(APIView):
+    """
+    SuperAdmin blocks a user.
+    Blocked users should not be allowed to use the system.
+    """
+
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        user = get_object_or_404(User, pk=pk)
+
+        if user.id == request.user.id:
+            return Response(
+                {"message": "You cannot block your own SuperAdmin account."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if user.role == User.UserRole.SUPERADMIN:
+            return Response(
+                {"message": "SuperAdmin accounts cannot be blocked from this page."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.is_blocked = True
+        user.is_active = False
+        user.save(
+            update_fields=[
+                "is_blocked",
+                "is_active",
+                "updated_at",
+            ]
+        )
+
+        charity = getattr(user, "charity_profile", None)
+
+        if charity:
+            charity.is_blocked = True
+            charity.save(update_fields=["is_blocked", "updated_at"])
+
+        return Response(
+            {
+                "message": "User blocked successfully.",
+                "user": SuperAdminUserDetailSerializer(user).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class SuperAdminUnblockUserAPIView(APIView):
+    """
+    SuperAdmin unblocks a user.
+    """
+
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        user = get_object_or_404(User, pk=pk)
+
+        if user.role == User.UserRole.SUPERADMIN:
+            return Response(
+                {"message": "SuperAdmin accounts do not need unblock action here."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.is_blocked = False
+
+        if user.is_verified:
+            user.is_active = True
+
+        user.save(
+            update_fields=[
+                "is_blocked",
+                "is_active",
+                "updated_at",
+            ]
+        )
+
+        charity = getattr(user, "charity_profile", None)
+
+        if charity:
+            charity.is_blocked = False
+            charity.save(update_fields=["is_blocked", "updated_at"])
+
+        return Response(
+            {
+                "message": "User unblocked successfully.",
+                "user": SuperAdminUserDetailSerializer(user).data,
             },
             status=status.HTTP_200_OK,
         )

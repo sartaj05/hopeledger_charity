@@ -13,7 +13,7 @@ import CharityDonationHistoryPage from "../features/charity/donations/CharityDon
 import CharityProfilePage from "../features/charity/profile/CharityProfilePage";
 
 import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
-
+import UserManagementPage from "../features/superadmin/users/UserManagementPage";
 import UserCampaignsPage from "../features/normalUser/campaigns/UserCampaignsPage";
 import UserDashboardPage from "../features/normalUser/dashboard/UserDashboardPage";
 import MyDonationHistoryPage from "../features/normalUser/donations/MyDonationHistoryPage";
@@ -112,15 +112,11 @@ function AppRoutes() {
           />
 
           <Route path="dashboard" element={<SuperAdminDashboardPage />} />
+          <Route path="users" element={<UserManagementPage />} />
           <Route path="charities" element={<PendingCharitiesPage />} />
           <Route path="campaigns" element={<CampaignApprovalsPage />} />
           <Route path="help-requests" element={<PendingHelpRequestsPage />} />
           <Route path="donations" element={<DonationRecordsPage />} />
-
-          <Route
-            path="users"
-            element={<PlaceholderPage title="User Management" />}
-          />
 
           <Route
             path="fraud"
