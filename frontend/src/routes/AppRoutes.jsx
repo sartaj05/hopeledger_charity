@@ -1,8 +1,14 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import CharityLayout from "../components/layout/CharityLayout";
 import SuperAdminLayout from "../components/layout/SuperAdminLayout";
 import UserLayout from "../components/layout/UserLayout";
 import LoginPage from "../features/auth/LoginPage";
 import RegisterPage from "../features/auth/RegisterPage";
+import CreateCharityCampaignPage from "../features/charity/campaigns/CreateCharityCampaignPage";
+import CharityCampaignsPage from "../features/charity/campaigns/CharityCampaignsPage";
+import CharityDashboardPage from "../features/charity/dashboard/CharityDashboardPage";
+import CharityDonationHistoryPage from "../features/charity/donations/CharityDonationHistoryPage";
+import CharityProfilePage from "../features/charity/profile/CharityProfilePage";
 import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
 import UserDashboardPage from "../features/normalUser/dashboard/UserDashboardPage";
 import MyDonationHistoryPage from "../features/normalUser/donations/MyDonationHistoryPage";
@@ -65,6 +71,20 @@ function AppRoutes() {
         </Route>
       </Route>
 
+      <Route element={<ProtectedRoute allowedRoles={["CHARITY"]} />}>
+        <Route path="/charity" element={<CharityLayout />}>
+          <Route index element={<Navigate to="/charity/dashboard" replace />} />
+          <Route path="dashboard" element={<CharityDashboardPage />} />
+          <Route path="profile" element={<CharityProfilePage />} />
+          <Route path="campaigns" element={<CharityCampaignsPage />} />
+          <Route
+            path="campaigns/create"
+            element={<CreateCharityCampaignPage />}
+          />
+          <Route path="donations" element={<CharityDonationHistoryPage />} />
+        </Route>
+      </Route>
+
       <Route element={<ProtectedRoute allowedRoles={["SUPERADMIN"]} />}>
         <Route path="/superadmin" element={<SuperAdminLayout />}>
           <Route index element={<Navigate to="/superadmin/dashboard" replace />} />
@@ -88,17 +108,6 @@ function AppRoutes() {
           />
         </Route>
       </Route>
-
-      <Route
-        path="/charity/dashboard"
-        element={
-          <div className="flex min-h-screen items-center justify-center bg-slate-100">
-            <div className="rounded-2xl bg-white p-8 shadow-xl">
-              Charity dashboard will come later.
-            </div>
-          </div>
-        }
-      />
 
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
