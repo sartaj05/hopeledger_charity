@@ -3,6 +3,30 @@ from django.db import models
 from django.utils import timezone
 
 
+def generate_charity_registration_number():
+    year = timezone.now().year
+
+    last_charity = (
+        User.objects.filter(
+            role="CHARITY",
+            charity_registration_number__startswith=f"CHR-{year}-",
+        )
+        .order_by("-id")
+        .first()
+    )
+
+    if not last_charity or not last_charity.charity_registration_number:
+        next_number = 1
+    else:
+        try:
+            last_number = int(last_charity.charity_registration_number.split("-")[-1])
+            next_number = last_number + 1
+        except (ValueError, IndexError):
+            next_number = 1
+
+    return f"CHR-{year}-{next_number:06d}"
+
+
 class User(AbstractUser):
     class UserRole(models.TextChoices):
         NORMAL_USER = "NORMAL_USER", "Normal User"
@@ -21,6 +45,14 @@ class User(AbstractUser):
         max_length=15,
         blank=True,
         null=True,
+    )
+
+    charity_registration_number = models.CharField(
+        max_length=30,
+        unique=True,
+        blank=True,
+        null=True,
+        db_index=True,
     )
 
     is_verified = models.BooleanField(default=False)

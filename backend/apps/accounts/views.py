@@ -30,11 +30,24 @@ class RegisterAPIView(generics.CreateAPIView):
 
         user = serializer.save()
 
+        if user.role == User.UserRole.CHARITY:
+            return Response(
+                {
+                    "message": "Charity registration submitted successfully. Please wait for SuperAdmin approval.",
+                    "requires_approval": True,
+                    "status": "PENDING",
+                    "charity_registration_number": user.charity_registration_number,
+                    "user": UserProfileSerializer(user).data,
+                },
+                status=status.HTTP_201_CREATED,
+            )
+
         tokens = get_tokens_for_user(user)
 
         return Response(
             {
                 "message": "Registration successful.",
+                "requires_approval": False,
                 "user": UserProfileSerializer(user).data,
                 "tokens": tokens,
             },
@@ -72,3 +85,47 @@ class ProfileAPIView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+from rest_framework import generics, permissions, status  
+    
+class CharityRegistrationTrackAPIView(generics.GenericAPIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, registration_number, *args, **kwargs):
+        user = User.objects.filter(
+            role=User.UserRole.CHARITY,
+            charity_registration_number__iexact=registration_number,
+        ).first()
+
+        if not user:
+            return Response(
+                {
+                    "message": "Charity registration number not found.",
+                    "found": False,
+                },
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        if user.is_verified and user.is_active:
+            approval_status = "APPROVED"
+            message = "Your charity account is approved. You can login now."
+            can_login = True
+        else:
+            approval_status = "PENDING"
+            message = "Your charity account is not approved by SuperAdmin yet."
+            can_login = False
+
+        return Response(
+            {
+                "message": message,
+                "found": True,
+                "registration_number": user.charity_registration_number,
+                "username": user.username,
+                "email": user.email,
+                "approval_status": approval_status,
+                "is_verified": user.is_verified,
+                "is_active": user.is_active,
+                "can_login": can_login,
+                "created_at": user.created_at,
+            },
+            status=status.HTTP_200_OK,
+        )

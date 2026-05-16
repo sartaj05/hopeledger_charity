@@ -1,7 +1,8 @@
-from django.contrib.auth import authenticate
+from django.contrib.auth.hashers import check_password
+from django.db.models import Q
 from rest_framework import serializers
 
-from .models import User
+from .models import User, generate_charity_registration_number
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -49,43 +50,79 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         password = validated_data.pop("password")
+        role = validated_data.get("role", User.UserRole.NORMAL_USER)
 
         user = User(**validated_data)
         user.set_password(password)
-        user.save()
 
+        if role == User.UserRole.CHARITY:
+            user.is_verified = False
+            user.is_active = False
+            user.charity_registration_number = generate_charity_registration_number()
+
+        elif role == User.UserRole.NORMAL_USER:
+            user.is_verified = True
+            user.is_active = True
+
+        user.save()
         return user
 
-
 class LoginSerializer(serializers.Serializer):
-    email = serializers.EmailField()
+    login = serializers.CharField()
     password = serializers.CharField(
         write_only=True,
         style={"input_type": "password"},
     )
 
     def validate(self, attrs):
-        email = attrs.get("email")
+        login = attrs.get("login")
         password = attrs.get("password")
 
-        user = authenticate(
-            request=self.context.get("request"),
-            username=email,
-            password=password,
-        )
+        user = User.objects.filter(
+            Q(email__iexact=login) | Q(username__iexact=login)
+        ).first()
 
         if not user:
-            raise serializers.ValidationError("Invalid email or password.")
+            raise serializers.ValidationError(
+                {
+                    "message": "Invalid username/email or password.",
+                }
+            )
 
-        if not user.is_active:
-            raise serializers.ValidationError("This account is inactive.")
+        if not user.check_password(password):
+            raise serializers.ValidationError(
+                {
+                    "message": "Invalid username/email or password.",
+                }
+            )
 
         if user.is_blocked:
-            raise serializers.ValidationError("This account has been blocked.")
+            raise serializers.ValidationError(
+                {
+                    "message": "This account has been blocked.",
+                }
+            )
+
+        if user.role == User.UserRole.CHARITY:
+            if not user.is_verified or not user.is_active:
+                raise serializers.ValidationError(
+                    {
+                        "message": "Your charity account is not approved by SuperAdmin.",
+                        "status": "PENDING",
+                        "charity_registration_number": user.charity_registration_number,
+                        "can_login": False,
+                    }
+                )
+
+        if not user.is_active:
+            raise serializers.ValidationError(
+                {
+                    "message": "This account is inactive. Please contact support.",
+                }
+            )
 
         attrs["user"] = user
         return attrs
-
 
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
@@ -96,6 +133,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "email",
             "phone_number",
             "role",
+            "charity_registration_number",
             "is_verified",
             "is_blocked",
             "profile_image",
@@ -106,6 +144,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "id",
             "email",
             "role",
+            "charity_registration_number",
             "is_verified",
             "is_blocked",
             "created_at",
