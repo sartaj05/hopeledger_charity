@@ -85,8 +85,8 @@ class ProfileAPIView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
-from rest_framework import generics, permissions, status  
-    
+
+
 class CharityRegistrationTrackAPIView(generics.GenericAPIView):
     permission_classes = [permissions.AllowAny]
 

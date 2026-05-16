@@ -1,4 +1,3 @@
-from django.contrib.auth.hashers import check_password
 from django.db.models import Q
 from rest_framework import serializers
 
@@ -67,6 +66,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         user.save()
         return user
 
+
 class LoginSerializer(serializers.Serializer):
     login = serializers.CharField()
     password = serializers.CharField(
@@ -123,6 +123,7 @@ class LoginSerializer(serializers.Serializer):
 
         attrs["user"] = user
         return attrs
+
 
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
