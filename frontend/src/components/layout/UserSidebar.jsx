@@ -10,6 +10,7 @@ import {
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
 
+
 const menuItems = [
   {
     label: "Dashboard",
@@ -21,6 +22,12 @@ const menuItems = [
     label: "Donate Campaigns",
     path: "/user/campaigns",
     icon: Target,
+    end: true,
+  },
+  {
+    label: "Donate Help Requests",
+    path: "/user/help-requests/donate",
+    icon: HeartHandshake,
     end: true,
   },
   {
@@ -42,7 +49,6 @@ const menuItems = [
     end: true,
   },
 ];
-
 function UserSidebar() {
   const navigate = useNavigate();
   const user = getCurrentUser();

@@ -11,7 +11,7 @@ import CharityCampaignsPage from "../features/charity/campaigns/CharityCampaigns
 import CharityDashboardPage from "../features/charity/dashboard/CharityDashboardPage";
 import CharityDonationHistoryPage from "../features/charity/donations/CharityDonationHistoryPage";
 import CharityProfilePage from "../features/charity/profile/CharityProfilePage";
-
+import DonateHelpRequestsPage from "../features/normalUser/helpRequests/DonateHelpRequestsPage";
 import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
 import UserManagementPage from "../features/superadmin/users/UserManagementPage";
 import UserCampaignsPage from "../features/normalUser/campaigns/UserCampaignsPage";
@@ -68,15 +68,11 @@ function AppRoutes() {
           <Route index element={<Navigate to="/user/dashboard" replace />} />
 
           <Route path="dashboard" element={<UserDashboardPage />} />
-
           <Route path="campaigns" element={<UserCampaignsPage />} />
 
+          <Route path="help-requests/donate" element={<DonateHelpRequestsPage />} />
           <Route path="help-requests" element={<MyHelpRequestsPage />} />
-
-          <Route
-            path="help-requests/create"
-            element={<CreateHelpRequestPage />}
-          />
+          <Route path="help-requests/create" element={<CreateHelpRequestPage />} />
 
           <Route
             path="help-requests/:requestId/documents"
@@ -86,7 +82,6 @@ function AppRoutes() {
           <Route path="donations" element={<MyDonationHistoryPage />} />
         </Route>
       </Route>
-
       <Route element={<ProtectedRoute allowedRoles={["CHARITY"]} />}>
         <Route path="/charity" element={<CharityLayout />}>
           <Route index element={<Navigate to="/charity/dashboard" replace />} />
