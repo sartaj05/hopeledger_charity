@@ -14,6 +14,7 @@ import CharityProfilePage from "../features/charity/profile/CharityProfilePage";
 
 import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
 
+import UserCampaignsPage from "../features/normalUser/campaigns/UserCampaignsPage";
 import UserDashboardPage from "../features/normalUser/dashboard/UserDashboardPage";
 import MyDonationHistoryPage from "../features/normalUser/donations/MyDonationHistoryPage";
 import CreateHelpRequestPage from "../features/normalUser/helpRequests/CreateHelpRequestPage";
@@ -65,16 +66,23 @@ function AppRoutes() {
       <Route element={<ProtectedRoute allowedRoles={["NORMAL_USER"]} />}>
         <Route path="/user" element={<UserLayout />}>
           <Route index element={<Navigate to="/user/dashboard" replace />} />
+
           <Route path="dashboard" element={<UserDashboardPage />} />
+
+          <Route path="campaigns" element={<UserCampaignsPage />} />
+
           <Route path="help-requests" element={<MyHelpRequestsPage />} />
+
           <Route
             path="help-requests/create"
             element={<CreateHelpRequestPage />}
           />
+
           <Route
             path="help-requests/:requestId/documents"
             element={<UploadHelpRequestDocumentsPage />}
           />
+
           <Route path="donations" element={<MyDonationHistoryPage />} />
         </Route>
       </Route>
@@ -82,13 +90,16 @@ function AppRoutes() {
       <Route element={<ProtectedRoute allowedRoles={["CHARITY"]} />}>
         <Route path="/charity" element={<CharityLayout />}>
           <Route index element={<Navigate to="/charity/dashboard" replace />} />
+
           <Route path="dashboard" element={<CharityDashboardPage />} />
           <Route path="profile" element={<CharityProfilePage />} />
           <Route path="campaigns" element={<CharityCampaignsPage />} />
+
           <Route
             path="campaigns/create"
             element={<CreateCharityCampaignPage />}
           />
+
           <Route path="donations" element={<CharityDonationHistoryPage />} />
         </Route>
       </Route>
@@ -110,10 +121,12 @@ function AppRoutes() {
             path="users"
             element={<PlaceholderPage title="User Management" />}
           />
+
           <Route
             path="fraud"
             element={<PlaceholderPage title="Fraud Alerts" />}
           />
+
           <Route
             path="analytics"
             element={<PlaceholderPage title="Analytics" />}

@@ -5,6 +5,7 @@ import {
   Home,
   LogOut,
   PlusCircle,
+  Target,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
@@ -14,21 +15,31 @@ const menuItems = [
     label: "Dashboard",
     path: "/user/dashboard",
     icon: Home,
+    end: true,
+  },
+  {
+    label: "Donate Campaigns",
+    path: "/user/campaigns",
+    icon: Target,
+    end: true,
   },
   {
     label: "Create Help Request",
     path: "/user/help-requests/create",
     icon: PlusCircle,
+    end: true,
   },
   {
     label: "My Help Requests",
     path: "/user/help-requests",
     icon: ClipboardList,
+    end: true,
   },
   {
     label: "Donation History",
     path: "/user/donations",
     icon: HandCoins,
+    end: true,
   },
 ];
 
@@ -66,7 +77,7 @@ function UserSidebar() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-4">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-4 pb-4">
           {menuItems.map((item) => {
             const Icon = item.icon;
 
@@ -74,6 +85,7 @@ function UserSidebar() {
               <NavLink
                 key={item.path}
                 to={item.path}
+                end={item.end}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold transition ${
                     isActive
