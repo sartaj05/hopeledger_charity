@@ -4,10 +4,10 @@ import {
   Building2,
   CheckCircle2,
   ClipboardCheck,
-  ClipboardList,
   HandCoins,
   HeartHandshake,
   IndianRupee,
+  Loader2,
   Menu,
   Search,
   ShieldCheck,
@@ -18,6 +18,7 @@ import {
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axiosInstance from "../../api/axiosInstance";
+import { getCurrentUser } from "../../utils/authStorage";
 import {
   getPublicCharities,
   getPublicHelpRequests,
@@ -79,18 +80,9 @@ const howItWorks = [
 ];
 
 function normalizeListResponse(data, keyName) {
-  if (Array.isArray(data)) {
-    return data;
-  }
-
-  if (Array.isArray(data?.results)) {
-    return data.results;
-  }
-
-  if (Array.isArray(data?.[keyName])) {
-    return data[keyName];
-  }
-
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.results)) return data.results;
+  if (Array.isArray(data?.[keyName])) return data[keyName];
   return [];
 }
 
@@ -110,9 +102,7 @@ function formatMoney(value) {
 }
 
 function formatDate(value) {
-  if (!value) {
-    return "N/A";
-  }
+  if (!value) return "N/A";
 
   return new Date(value).toLocaleDateString("en-IN", {
     day: "2-digit",
@@ -132,12 +122,13 @@ function getFundingPercentage(item) {
 
   const required = Number(item.required_amount || item.goal_amount || 0);
   const received = Number(
-    item.received_amount || item.collected_amount || item.total_received_amount || 0
+    item.received_amount ||
+      item.collected_amount ||
+      item.total_received_amount ||
+      0
   );
 
-  if (!required) {
-    return 0;
-  }
+  if (!required) return 0;
 
   return Math.min(Math.round((received / required) * 100), 100);
 }
@@ -245,7 +236,12 @@ function Header() {
   );
 }
 
-function HeroSection({ totalRequests, totalCharities, totalCampaigns, totalLedger }) {
+function HeroSection({
+  totalRequests,
+  totalCharities,
+  totalCampaigns,
+  totalLedger,
+}) {
   return (
     <section id="home" className="relative overflow-hidden bg-white">
       <div className="absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-blue-50 via-[#f8fbff] to-white" />
@@ -582,7 +578,7 @@ function CharitiesSection({ charities, loading }) {
   );
 }
 
-function CampaignsSection({ campaigns, loading }) {
+function CampaignsSection({ campaigns, loading, onDonateClick }) {
   return (
     <section id="campaigns" className="bg-white py-20">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
@@ -672,13 +668,14 @@ function CampaignsSection({ campaigns, loading }) {
                     </p>
                   </div>
 
-                  <Link
-                    to="/register"
+                  <button
+                    type="button"
+                    onClick={() => onDonateClick(campaign)}
                     className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800"
                   >
                     Donate to Campaign
                     <ArrowRight size={16} />
-                  </Link>
+                  </button>
                 </div>
               );
             })}
@@ -686,6 +683,241 @@ function CampaignsSection({ campaigns, loading }) {
         )}
       </div>
     </section>
+  );
+}
+
+function DonateCampaignModal({ campaign, onClose, onSuccess }) {
+  const currentUser = getCurrentUser();
+
+  const [formData, setFormData] = useState({
+    amount: "",
+    message: "",
+    is_anonymous: false,
+    is_public: true,
+  });
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  if (!campaign) return null;
+
+  const isNormalUser = currentUser?.role === "NORMAL_USER";
+
+  function handleChange(event) {
+    const { name, value, type, checked } = event.target;
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: type === "checkbox" ? checked : value,
+    }));
+  }
+
+  function getApiError(err) {
+    const data = err.response?.data;
+
+    if (!data) return "Unable to complete donation.";
+
+    if (typeof data === "string") return data;
+
+    if (data.detail) return data.detail;
+    if (data.message) return data.message;
+
+    const firstKey = Object.keys(data)[0];
+
+    if (firstKey && Array.isArray(data[firstKey])) {
+      return data[firstKey][0];
+    }
+
+    if (firstKey && typeof data[firstKey] === "string") {
+      return data[firstKey];
+    }
+
+    return "Unable to complete donation. Please check details.";
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+
+    if (!currentUser) {
+      setError("Please login as normal user before donating.");
+      return;
+    }
+
+    if (!isNormalUser) {
+      setError("Only normal users can donate from public campaign flow.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const response = await axiosInstance.post("/donations/create/", {
+        donation_type: "CAMPAIGN",
+        campaign_id: campaign.id,
+        amount: formData.amount,
+        message: formData.message,
+        is_anonymous: formData.is_anonymous,
+        is_public: formData.is_public,
+      });
+
+      onSuccess(response.data?.donation);
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm">
+      <div className="w-full max-w-xl rounded-[2rem] bg-white p-6 shadow-2xl">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
+              Campaign Donation
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-slate-950">
+              Donate to campaign
+            </h2>
+            <p className="mt-2 text-sm text-slate-500">{campaign.title}</p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"
+          >
+            <X size={22} />
+          </button>
+        </div>
+
+        {!currentUser ? (
+          <div className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5">
+            <p className="text-sm font-bold text-amber-800">
+              Login required before donation.
+            </p>
+            <p className="mt-2 text-sm leading-6 text-amber-700">
+              Create or login as a normal user to donate. Charity and
+              SuperAdmin accounts cannot donate from this public flow.
+            </p>
+
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <Link
+                to="/login"
+                className="rounded-full bg-blue-700 px-5 py-3 text-center text-sm font-bold text-white hover:bg-blue-800"
+              >
+                Login
+              </Link>
+              <Link
+                to="/register"
+                className="rounded-full border border-slate-300 bg-white px-5 py-3 text-center text-sm font-bold text-slate-700 hover:bg-slate-50"
+              >
+                Register
+              </Link>
+            </div>
+          </div>
+        ) : !isNormalUser ? (
+          <div className="mt-6 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm font-medium text-red-700">
+            Only normal users can donate from this page. Current role:{" "}
+            {currentUser.role}
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+            {error && (
+              <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                {error}
+              </div>
+            )}
+
+            <div>
+              <label className="mb-2 block text-sm font-bold text-slate-700">
+                Donation Amount
+              </label>
+
+              <div className="relative">
+                <IndianRupee
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+                />
+
+                <input
+                  type="number"
+                  name="amount"
+                  min="1"
+                  value={formData.amount}
+                  onChange={handleChange}
+                  required
+                  placeholder="500"
+                  className="w-full rounded-2xl border border-slate-300 bg-white py-3.5 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-bold text-slate-700">
+                Message optional
+              </label>
+
+              <textarea
+                name="message"
+                value={formData.message}
+                onChange={handleChange}
+                rows={4}
+                placeholder="Write a short message..."
+                className="w-full rounded-2xl border border-slate-300 bg-white p-4 text-sm font-medium text-slate-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <input
+                  type="checkbox"
+                  name="is_anonymous"
+                  checked={formData.is_anonymous}
+                  onChange={handleChange}
+                  className="h-4 w-4 accent-blue-700"
+                />
+                <span className="text-sm font-bold text-slate-700">
+                  Donate anonymously
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                <input
+                  type="checkbox"
+                  name="is_public"
+                  checked={formData.is_public}
+                  onChange={handleChange}
+                  className="h-4 w-4 accent-blue-700"
+                />
+                <span className="text-sm font-bold text-slate-700">
+                  Show in public ledger
+                </span>
+              </label>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
+            >
+              {loading ? (
+                <>
+                  <Loader2 size={17} className="animate-spin" />
+                  Processing Mock Donation...
+                </>
+              ) : (
+                <>
+                  Complete Mock Donation
+                  <HandCoins size={17} />
+                </>
+              )}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -756,7 +988,7 @@ function LedgerSection({ ledger, loading }) {
                   No public ledger entries yet
                 </p>
                 <p className="mt-2 text-sm text-slate-500">
-                  Create mock donations to show entries here.
+                  Complete mock donations to show entries here.
                 </p>
               </div>
             ) : (
@@ -1029,6 +1261,9 @@ function LandingPage() {
   const [campaigns, setCampaigns] = useState([]);
   const [ledger, setLedger] = useState([]);
 
+  const [selectedCampaign, setSelectedCampaign] = useState(null);
+  const [donationSuccess, setDonationSuccess] = useState("");
+
   const [loadingRequests, setLoadingRequests] = useState(true);
   const [loadingCharities, setLoadingCharities] = useState(true);
   const [loadingCampaigns, setLoadingCampaigns] = useState(true);
@@ -1036,37 +1271,44 @@ function LandingPage() {
 
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    async function loadPublicData() {
-      try {
-        setError("");
+  async function loadPublicData() {
+    try {
+      setError("");
 
-        const [requestsData, charitiesData, campaignsData, ledgerData] =
-          await Promise.all([
-            getPublicHelpRequests(),
-            getPublicCharities(),
-            getPublicCampaigns(),
-            getPublicLedger(),
-          ]);
+      const [requestsData, charitiesData, campaignsData, ledgerData] =
+        await Promise.all([
+          getPublicHelpRequests(),
+          getPublicCharities(),
+          getPublicCampaigns(),
+          getPublicLedger(),
+        ]);
 
-        setHelpRequests(Array.isArray(requestsData) ? requestsData : []);
-        setCharities(Array.isArray(charitiesData) ? charitiesData : []);
-        setCampaigns(Array.isArray(campaignsData) ? campaignsData : []);
-        setLedger(Array.isArray(ledgerData) ? ledgerData : []);
-      } catch (err) {
-        setError(
-          "Public data could not be loaded. Check backend server and public APIs."
-        );
-      } finally {
-        setLoadingRequests(false);
-        setLoadingCharities(false);
-        setLoadingCampaigns(false);
-        setLoadingLedger(false);
-      }
+      setHelpRequests(Array.isArray(requestsData) ? requestsData : []);
+      setCharities(Array.isArray(charitiesData) ? charitiesData : []);
+      setCampaigns(Array.isArray(campaignsData) ? campaignsData : []);
+      setLedger(Array.isArray(ledgerData) ? ledgerData : []);
+    } catch (err) {
+      setError(
+        "Public data could not be loaded. Check backend server and public APIs."
+      );
+    } finally {
+      setLoadingRequests(false);
+      setLoadingCharities(false);
+      setLoadingCampaigns(false);
+      setLoadingLedger(false);
     }
+  }
 
+  useEffect(() => {
     loadPublicData();
   }, []);
+
+  function handleDonationSuccess(donation) {
+    const transactionId = donation?.transaction_id || "created";
+    setSelectedCampaign(null);
+    setDonationSuccess(`Donation successful. Transaction: ${transactionId}`);
+    loadPublicData();
+  }
 
   return (
     <div className="min-h-screen bg-white">
@@ -1075,6 +1317,12 @@ function LandingPage() {
       {error && (
         <div className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-center text-sm font-medium text-amber-800">
           {error}
+        </div>
+      )}
+
+      {donationSuccess && (
+        <div className="border-b border-blue-200 bg-blue-50 px-4 py-3 text-center text-sm font-bold text-blue-700">
+          {donationSuccess}
         </div>
       )}
 
@@ -1091,13 +1339,23 @@ function LandingPage() {
 
       <CharitiesSection charities={charities} loading={loadingCharities} />
 
-      <CampaignsSection campaigns={campaigns} loading={loadingCampaigns} />
+      <CampaignsSection
+        campaigns={campaigns}
+        loading={loadingCampaigns}
+        onDonateClick={setSelectedCampaign}
+      />
 
       <LedgerSection ledger={ledger} loading={loadingLedger} />
 
       <CtaSection />
 
       <Footer />
+
+      <DonateCampaignModal
+        campaign={selectedCampaign}
+        onClose={() => setSelectedCampaign(null)}
+        onSuccess={handleDonationSuccess}
+      />
     </div>
   );
 }

@@ -1,11 +1,19 @@
+import {
+  CalendarDays,
+  HandCoins,
+  IndianRupee,
+  RefreshCw,
+  Search,
+} from "lucide-react";
 import { useEffect, useState } from "react";
-import { HandCoins, IndianRupee, RefreshCw, Search } from "lucide-react";
 import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 
 function MyDonationHistoryPage() {
   const [donations, setDonations] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [typeFilter, setTypeFilter] = useState("ALL");
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -15,7 +23,17 @@ function MyDonationHistoryPage() {
       setError("");
 
       const response = await axiosInstance.get("/donations/my/");
-      setDonations(Array.isArray(response.data) ? response.data : []);
+      const data = response.data;
+
+      if (Array.isArray(data)) {
+        setDonations(data);
+      } else if (Array.isArray(data.results)) {
+        setDonations(data.results);
+      } else if (Array.isArray(data.donations)) {
+        setDonations(data.donations);
+      } else {
+        setDonations([]);
+      }
     } catch (err) {
       setError(
         err.response?.data?.detail ||
@@ -32,6 +50,11 @@ function MyDonationHistoryPage() {
   }, []);
 
   const filteredDonations = donations.filter((donation) => {
+    const matchesType =
+      typeFilter === "ALL" || donation.donation_type === typeFilter;
+
+    if (!matchesType) return false;
+
     if (!searchTerm.trim()) return true;
 
     const value = searchTerm.toLowerCase();
@@ -39,14 +62,21 @@ function MyDonationHistoryPage() {
     return (
       donation.transaction_id?.toLowerCase().includes(value) ||
       donation.receiver_name?.toLowerCase().includes(value) ||
-      donation.receiver_type?.toLowerCase().includes(value)
+      donation.receiver_type?.toLowerCase().includes(value) ||
+      donation.campaign_title?.toLowerCase().includes(value) ||
+      donation.charity_name?.toLowerCase().includes(value) ||
+      donation.status?.toLowerCase().includes(value)
     );
   });
 
-  const totalDonated = donations.reduce(
-    (sum, donation) => sum + Number(donation.amount || 0),
+  const totalAmount = donations.reduce(
+    (sum, item) => sum + Number(item.amount || 0),
     0
   );
+
+  const successfulDonations = donations.filter(
+    (item) => item.status === "SUCCESS"
+  ).length;
 
   if (loading) {
     return <LoadingSpinner text="Loading donation history..." />;
@@ -57,13 +87,15 @@ function MyDonationHistoryPage() {
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
-            Donations
+            My Donations
           </p>
+
           <h1 className="mt-2 text-3xl font-bold text-slate-950">
-            My Donation History
+            Donation History
           </h1>
+
           <p className="mt-2 text-sm text-slate-500">
-            View your contribution records and transaction IDs.
+            Track your campaign, charity, and help request donations.
           </p>
         </div>
 
@@ -83,35 +115,81 @@ function MyDonationHistoryPage() {
         </div>
       )}
 
-      <div className="grid gap-5 md:grid-cols-2">
-        <SummaryCard title="Total Donations" value={donations.length} icon={HandCoins} />
+      <section className="grid gap-5 md:grid-cols-3">
         <SummaryCard
-          title="Total Donated"
-          value={`₹${totalDonated.toFixed(2)}`}
+          title="Total Donations"
+          value={donations.length}
+          icon={HandCoins}
+        />
+
+        <SummaryCard
+          title="Successful"
+          value={successfulDonations}
+          icon={CalendarDays}
+        />
+
+        <SummaryCard
+          title="Total Amount"
+          value={formatMoney(totalAmount)}
           icon={IndianRupee}
         />
-      </div>
+      </section>
 
-      <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="relative">
-          <Search
-            size={18}
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="Search transaction or receiver..."
-            className="w-full rounded-2xl border border-slate-300 py-3 pl-11 pr-4 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-          />
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="relative w-full lg:max-w-md">
+            <Search
+              size={18}
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(event) => setSearchTerm(event.target.value)}
+              placeholder="Search transaction, receiver, campaign..."
+              className="w-full rounded-full border border-slate-300 bg-white py-3 pl-11 pr-4 text-sm font-medium text-slate-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <FilterButton
+              label="All"
+              active={typeFilter === "ALL"}
+              onClick={() => setTypeFilter("ALL")}
+            />
+            <FilterButton
+              label="Campaign"
+              active={typeFilter === "CAMPAIGN"}
+              onClick={() => setTypeFilter("CAMPAIGN")}
+            />
+            <FilterButton
+              label="Charity"
+              active={typeFilter === "CHARITY"}
+              onClick={() => setTypeFilter("CHARITY")}
+            />
+            <FilterButton
+              label="Help Request"
+              active={typeFilter === "HELP_REQUEST"}
+              onClick={() => setTypeFilter("HELP_REQUEST")}
+            />
+          </div>
         </div>
-      </div>
+      </section>
 
-      <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="border-b border-slate-200 bg-slate-50 px-6 py-4">
+          <h2 className="text-lg font-bold text-slate-950">
+            My Donation Records
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            Showing {filteredDonations.length} record(s)
+          </p>
+        </div>
+
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200">
-            <thead className="bg-slate-50">
+            <thead className="bg-white">
               <tr>
                 <TableHead>Transaction</TableHead>
                 <TableHead>Receiver</TableHead>
@@ -119,6 +197,7 @@ function MyDonationHistoryPage() {
                 <TableHead>Amount</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Date</TableHead>
+                <TableHead>Ledger</TableHead>
               </tr>
             </thead>
 
@@ -126,53 +205,79 @@ function MyDonationHistoryPage() {
               {filteredDonations.length === 0 ? (
                 <tr>
                   <td
-                    colSpan="6"
-                    className="px-6 py-10 text-center text-sm font-medium text-slate-500"
+                    colSpan="7"
+                    className="px-6 py-12 text-center text-sm font-medium text-slate-500"
                   >
-                    No donation history found. Your wallet remains suspiciously
-                    untouched.
+                    No donation records found. The ledger awaits your financial
+                    hero arc.
                   </td>
                 </tr>
               ) : (
                 filteredDonations.map((donation) => (
                   <tr key={donation.id} className="hover:bg-slate-50">
                     <TableCell>
-                      <span className="font-bold text-slate-950">
-                        {donation.transaction_id}
-                      </span>
-                    </TableCell>
-
-                    <TableCell>
-                      <div>
+                      <div className="min-w-[220px]">
                         <p className="font-bold text-slate-950">
-                          {donation.receiver_name}
+                          {donation.transaction_id}
                         </p>
-                        <p className="text-xs text-slate-500">
-                          {donation.receiver_type}
+                        <p className="mt-1 text-xs text-slate-500">
+                          ID #{donation.id}
                         </p>
                       </div>
                     </TableCell>
 
-                    <TableCell>{donation.donation_type}</TableCell>
+                    <TableCell>
+                      <div className="min-w-[230px]">
+                        <p className="font-bold text-slate-950">
+                          {donation.receiver_name ||
+                            donation.campaign_title ||
+                            donation.charity_name ||
+                            "N/A"}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {donation.receiver_type || "Receiver"}
+                        </p>
+                      </div>
+                    </TableCell>
 
                     <TableCell>
-                      <span className="font-bold text-slate-950">
-                        ₹{donation.amount}
-                      </span>
+                      <TypeBadge type={donation.donation_type} />
+                    </TableCell>
+
+                    <TableCell>
+                      <p className="font-bold text-slate-950">
+                        {formatMoney(donation.amount)}
+                      </p>
                     </TableCell>
 
                     <TableCell>
                       <StatusBadge status={donation.status} />
                     </TableCell>
 
-                    <TableCell>{formatDate(donation.donated_at)}</TableCell>
+                    <TableCell>
+                      <div className="min-w-[150px]">
+                        {formatDateTime(donation.donated_at)}
+                      </div>
+                    </TableCell>
+
+                    <TableCell>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-bold ${
+                          donation.is_public
+                            ? "bg-blue-50 text-blue-700"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {donation.is_public ? "PUBLIC" : "PRIVATE"}
+                      </span>
+                    </TableCell>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -183,15 +288,32 @@ function SummaryCard({ title, value, icon: Icon }) {
       <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
         <Icon size={24} />
       </div>
+
       <p className="text-sm font-bold text-slate-500">{title}</p>
       <p className="mt-2 text-2xl font-bold text-slate-950">{value}</p>
     </div>
   );
 }
 
+function FilterButton({ label, active, onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-full px-5 py-2.5 text-sm font-bold transition ${
+        active
+          ? "bg-blue-700 text-white"
+          : "border border-slate-300 bg-white text-slate-600 hover:bg-slate-50"
+      }`}
+    >
+      {label}
+    </button>
+  );
+}
+
 function TableHead({ children }) {
   return (
-    <th className="px-6 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
+    <th className="whitespace-nowrap px-6 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">
       {children}
     </th>
   );
@@ -202,6 +324,24 @@ function TableCell({ children }) {
     <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-600">
       {children}
     </td>
+  );
+}
+
+function TypeBadge({ type }) {
+  const styles = {
+    CAMPAIGN: "bg-blue-50 text-blue-700",
+    CHARITY: "bg-purple-50 text-purple-700",
+    HELP_REQUEST: "bg-amber-50 text-amber-700",
+  };
+
+  return (
+    <span
+      className={`rounded-full px-3 py-1 text-xs font-bold ${
+        styles[type] || "bg-slate-100 text-slate-700"
+      }`}
+    >
+      {type || "N/A"}
+    </span>
   );
 }
 
@@ -220,12 +360,22 @@ function StatusBadge({ status }) {
         styles[status] || "bg-slate-100 text-slate-700"
       }`}
     >
-      {status}
+      {status || "N/A"}
     </span>
   );
 }
 
-function formatDate(value) {
+function formatMoney(value) {
+  const amount = Number(value || 0);
+
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+function formatDateTime(value) {
   if (!value) return "N/A";
 
   return new Date(value).toLocaleString("en-IN", {
