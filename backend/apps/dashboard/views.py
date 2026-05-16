@@ -212,8 +212,150 @@ class DonationStatsAPIView(APIView):
             status=status.HTTP_200_OK,
         )
 
-
 class RecentActivityAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        try:
+            limit = int(request.query_params.get("limit", 10))
+        except ValueError:
+            limit = 10
+
+        recent_users = User.objects.order_by("-date_joined")[:limit]
+
+        recent_pending_charities = User.objects.filter(
+            role=User.UserRole.CHARITY,
+            is_verified=False,
+            is_active=False,
+            is_blocked=False,
+        ).order_by("-date_joined")[:limit]
+
+        recent_approved_charities = User.objects.filter(
+            role=User.UserRole.CHARITY,
+            is_verified=True,
+            is_active=True,
+            is_blocked=False,
+        ).order_by("-updated_at")[:limit]
+
+        recent_rejected_charities = User.objects.filter(
+            role=User.UserRole.CHARITY,
+            is_blocked=True,
+        ).order_by("-updated_at")[:limit]
+
+        recent_charity_profiles = CharityOrganization.objects.order_by("-created_at")[:limit]
+        recent_help_requests = HelpRequest.objects.order_by("-created_at")[:limit]
+        recent_donations = Donation.objects.order_by("-created_at")[:limit]
+
+        activities = []
+
+        for user in recent_users:
+            if user.role == User.UserRole.NORMAL_USER:
+                activities.append(
+                    {
+                        "activity_type": "USER_REGISTERED",
+                        "title": "New user registered",
+                        "description": f"{user.email} registered as normal user.",
+                        "created_at": user.date_joined,
+                    }
+                )
+            elif user.role == User.UserRole.SUPERADMIN:
+                activities.append(
+                    {
+                        "activity_type": "SUPERADMIN_CREATED",
+                        "title": "SuperAdmin account created",
+                        "description": f"{user.email} registered as SuperAdmin.",
+                        "created_at": user.date_joined,
+                    }
+                )
+
+        for user in recent_pending_charities:
+            activities.append(
+                {
+                    "activity_type": "CHARITY_REGISTRATION_PENDING",
+                    "title": "New charity registration pending approval",
+                    "description": (
+                        f"{user.email} registered as charity. "
+                        f"Registration No: {user.charity_registration_number}."
+                    ),
+                    "created_at": user.date_joined,
+                }
+            )
+
+        for user in recent_approved_charities:
+            activities.append(
+                {
+                    "activity_type": "CHARITY_REGISTRATION_APPROVED",
+                    "title": "Charity registration approved",
+                    "description": (
+                        f"{user.email} charity account was approved. "
+                        f"Registration No: {user.charity_registration_number}."
+                    ),
+                    "created_at": user.updated_at,
+                }
+            )
+
+        for user in recent_rejected_charities:
+            activities.append(
+                {
+                    "activity_type": "CHARITY_REGISTRATION_REJECTED",
+                    "title": "Charity registration rejected",
+                    "description": (
+                        f"{user.email} charity account was rejected. "
+                        f"Registration No: {user.charity_registration_number}."
+                    ),
+                    "created_at": user.updated_at,
+                }
+            )
+
+        for charity in recent_charity_profiles:
+            activities.append(
+                {
+                    "activity_type": "CHARITY_PROFILE_SUBMITTED",
+                    "title": "Charity profile submitted",
+                    "description": f"{charity.organization_name} submitted charity profile.",
+                    "created_at": charity.created_at,
+                }
+            )
+
+        for help_request in recent_help_requests:
+            activities.append(
+                {
+                    "activity_type": "HELP_REQUEST_CREATED",
+                    "title": "New help request created",
+                    "description": (
+                        f"{help_request.full_name} requested "
+                        f"₹{help_request.required_amount} for {help_request.category}."
+                    ),
+                    "created_at": help_request.created_at,
+                }
+            )
+
+        for donation in recent_donations:
+            activities.append(
+                {
+                    "activity_type": "DONATION_CREATED",
+                    "title": "New donation recorded",
+                    "description": (
+                        f"Donation {donation.transaction_id} of "
+                        f"₹{donation.amount} was recorded."
+                    ),
+                    "created_at": donation.created_at,
+                }
+            )
+
+        activities = sorted(
+            activities,
+            key=lambda item: item["created_at"] or timezone.now(),
+            reverse=True,
+        )[:limit]
+
+        return Response(
+            {
+                "message": "Recent activity loaded successfully.",
+                "recent_activity": activities,
+            },
+            status=status.HTTP_200_OK,
+        )
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
@@ -230,15 +372,39 @@ class RecentActivityAPIView(APIView):
         activities = []
 
         for user in recent_users:
-            activities.append(
-                {
-                    "activity_type": "USER_REGISTERED",
-                    "title": "New user registered",
-                    "description": f"{user.email} registered as {user.role}.",
-                    "created_at": user.date_joined,
-                }
-            )
-
+            if user.role == User.UserRole.CHARITY and not user.is_verified:
+                activities.append(
+                    {
+                        "activity_type": "CHARITY_REGISTRATION_PENDING",
+                        "title": "New charity registration pending approval",
+                        "description": (
+                            f"{user.email} registered as charity. "
+                            f"Registration No: {user.charity_registration_number}."
+                        ),
+                        "created_at": user.date_joined,
+                    }
+                )
+            elif user.role == User.UserRole.CHARITY and user.is_verified:
+                activities.append(
+                    {
+                        "activity_type": "CHARITY_REGISTRATION_APPROVED",
+                        "title": "Charity account approved",
+                        "description": (
+                            f"{user.email} charity account is approved. "
+                            f"Registration No: {user.charity_registration_number}."
+                        ),
+                        "created_at": user.updated_at,
+                    }
+                )
+            else:
+                activities.append(
+                    {
+                        "activity_type": "USER_REGISTERED",
+                        "title": "New user registered",
+                        "description": f"{user.email} registered as {user.role}.",
+                        "created_at": user.date_joined,
+                    }
+                )
         for charity in recent_charities:
             activities.append(
                 {
