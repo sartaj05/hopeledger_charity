@@ -1,4 +1,5 @@
 import {
+  Building2,
   ClipboardList,
   HandCoins,
   HeartHandshake,
@@ -22,6 +23,12 @@ const menuItems = [
     label: "Donate Campaigns",
     path: "/user/campaigns",
     icon: Target,
+    end: true,
+  },
+  {
+    label: "Donate Charities",
+    path: "/user/charities/donate",
+    icon: Building2,
     end: true,
   },
   {
