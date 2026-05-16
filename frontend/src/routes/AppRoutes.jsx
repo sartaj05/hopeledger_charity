@@ -2,23 +2,31 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import CharityLayout from "../components/layout/CharityLayout";
 import SuperAdminLayout from "../components/layout/SuperAdminLayout";
 import UserLayout from "../components/layout/UserLayout";
+
 import LoginPage from "../features/auth/LoginPage";
 import RegisterPage from "../features/auth/RegisterPage";
+
 import CreateCharityCampaignPage from "../features/charity/campaigns/CreateCharityCampaignPage";
 import CharityCampaignsPage from "../features/charity/campaigns/CharityCampaignsPage";
 import CharityDashboardPage from "../features/charity/dashboard/CharityDashboardPage";
 import CharityDonationHistoryPage from "../features/charity/donations/CharityDonationHistoryPage";
 import CharityProfilePage from "../features/charity/profile/CharityProfilePage";
+
 import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
+
 import UserDashboardPage from "../features/normalUser/dashboard/UserDashboardPage";
 import MyDonationHistoryPage from "../features/normalUser/donations/MyDonationHistoryPage";
 import CreateHelpRequestPage from "../features/normalUser/helpRequests/CreateHelpRequestPage";
 import MyHelpRequestsPage from "../features/normalUser/helpRequests/MyHelpRequestsPage";
 import UploadHelpRequestDocumentsPage from "../features/normalUser/helpRequests/UploadHelpRequestDocumentsPage";
+
 import LandingPage from "../features/public/LandingPage";
+
+import CampaignApprovalsPage from "../features/superadmin/campaigns/CampaignApprovalsPage";
 import PendingCharitiesPage from "../features/superadmin/charities/PendingCharitiesPage";
 import DonationRecordsPage from "../features/superadmin/donations/DonationRecordsPage";
 import PendingHelpRequestsPage from "../features/superadmin/helpRequests/PendingHelpRequestsPage";
+
 import ProtectedRoute from "./ProtectedRoute";
 
 function UnauthorizedPage() {
@@ -87,10 +95,14 @@ function AppRoutes() {
 
       <Route element={<ProtectedRoute allowedRoles={["SUPERADMIN"]} />}>
         <Route path="/superadmin" element={<SuperAdminLayout />}>
-          <Route index element={<Navigate to="/superadmin/dashboard" replace />} />
-          <Route path="dashboard" element={<SuperAdminDashboardPage />} />
+          <Route
+            index
+            element={<Navigate to="/superadmin/dashboard" replace />}
+          />
 
+          <Route path="dashboard" element={<SuperAdminDashboardPage />} />
           <Route path="charities" element={<PendingCharitiesPage />} />
+          <Route path="campaigns" element={<CampaignApprovalsPage />} />
           <Route path="help-requests" element={<PendingHelpRequestsPage />} />
           <Route path="donations" element={<DonationRecordsPage />} />
 

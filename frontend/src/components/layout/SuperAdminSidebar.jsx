@@ -1,6 +1,7 @@
 import {
   BarChart3,
   Building2,
+  ClipboardCheck,
   ClipboardList,
   HandCoins,
   Home,
@@ -26,6 +27,11 @@ const menuItems = [
     label: "Charities",
     path: "/superadmin/charities",
     icon: Building2,
+  },
+  {
+    label: "Campaigns",
+    path: "/superadmin/campaigns",
+    icon: ClipboardCheck,
   },
   {
     label: "Help Requests",
@@ -77,7 +83,7 @@ function SuperAdminSidebar() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-4">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-4 pb-4">
           {menuItems.map((item) => {
             const Icon = item.icon;
 
@@ -85,6 +91,7 @@ function SuperAdminSidebar() {
               <NavLink
                 key={item.path}
                 to={item.path}
+                end={item.path === "/superadmin/dashboard"}
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition ${
                     isActive
