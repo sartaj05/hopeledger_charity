@@ -95,6 +95,7 @@ class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):
 class PendingCharityListAPIView(generics.ListAPIView):
     """
     SuperAdmin can see pending charity organization profile approvals.
+    Kept for old workflow compatibility.
     """
 
     serializer_class = CharityOrganizationListSerializer
@@ -120,6 +121,7 @@ class SuperAdminCharityDetailAPIView(generics.RetrieveAPIView):
 class ApproveCharityAPIView(APIView):
     """
     SuperAdmin approves a charity organization profile.
+    Kept for old workflow compatibility.
     """
 
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
@@ -177,6 +179,7 @@ class ApproveCharityAPIView(APIView):
 class RejectCharityAPIView(APIView):
     """
     SuperAdmin rejects a charity organization profile.
+    Kept for old workflow compatibility.
     """
 
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
@@ -270,7 +273,7 @@ class CharityDashboardAPIView(APIView):
 class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
     """
     Charity user can create/list own campaigns.
-    Campaign approval workflow comes later.
+    Created campaigns stay pending until SuperAdmin approves them.
     """
 
     serializer_class = CharityCampaignSerializer
@@ -329,4 +332,145 @@ class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
             charity=charity,
             status=CharityCampaign.CampaignStatus.PENDING,
             is_public=False,
+        )
+
+
+class PublicCampaignListAPIView(generics.ListAPIView):
+    """
+    Public list of approved and visible charity campaigns.
+    Landing page can use this.
+    """
+
+    serializer_class = CharityCampaignSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        return CharityCampaign.objects.filter(
+            status=CharityCampaign.CampaignStatus.ACTIVE,
+            is_public=True,
+            charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            charity__is_verified=True,
+            charity__is_blocked=False,
+        ).select_related("charity").order_by("-created_at")
+
+
+class SuperAdminCampaignListAPIView(APIView):
+    """
+    SuperAdmin can see all campaigns grouped by status.
+    """
+
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        campaigns = CharityCampaign.objects.select_related("charity").order_by(
+            "-created_at"
+        )
+
+        pending = campaigns.filter(status=CharityCampaign.CampaignStatus.PENDING)
+        active = campaigns.filter(status=CharityCampaign.CampaignStatus.ACTIVE)
+        rejected = campaigns.filter(status=CharityCampaign.CampaignStatus.REJECTED)
+        completed = campaigns.filter(status=CharityCampaign.CampaignStatus.COMPLETED)
+
+        return Response(
+            {
+                "message": "Campaign approval records loaded successfully.",
+                "summary": {
+                    "pending_count": pending.count(),
+                    "active_count": active.count(),
+                    "rejected_count": rejected.count(),
+                    "completed_count": completed.count(),
+                    "total_count": campaigns.count(),
+                },
+                "pending": CharityCampaignSerializer(pending, many=True).data,
+                "active": CharityCampaignSerializer(active, many=True).data,
+                "rejected": CharityCampaignSerializer(rejected, many=True).data,
+                "completed": CharityCampaignSerializer(completed, many=True).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PendingCampaignListAPIView(generics.ListAPIView):
+    """
+    SuperAdmin can see only pending campaigns.
+    """
+
+    serializer_class = CharityCampaignSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get_queryset(self):
+        return CharityCampaign.objects.filter(
+            status=CharityCampaign.CampaignStatus.PENDING
+        ).select_related("charity").order_by("-created_at")
+
+
+class ApproveCampaignAPIView(APIView):
+    """
+    SuperAdmin approves campaign.
+    Approved campaign becomes public and active.
+    """
+
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        campaign = generics.get_object_or_404(
+            CharityCampaign.objects.select_related("charity"),
+            pk=pk,
+        )
+
+        if campaign.status == CharityCampaign.CampaignStatus.ACTIVE:
+            return Response(
+                {"message": "This campaign is already active."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        charity = campaign.charity
+
+        if not charity.can_receive_donations:
+            return Response(
+                {
+                    "message": "Campaign cannot be approved because charity is not approved or is blocked."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        campaign.status = CharityCampaign.CampaignStatus.ACTIVE
+        campaign.is_public = True
+        campaign.save(update_fields=["status", "is_public", "updated_at"])
+
+        return Response(
+            {
+                "message": "Campaign approved successfully and is now public.",
+                "campaign": CharityCampaignSerializer(campaign).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class RejectCampaignAPIView(APIView):
+    """
+    SuperAdmin rejects campaign.
+    """
+
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        campaign = generics.get_object_or_404(CharityCampaign, pk=pk)
+
+        if campaign.status == CharityCampaign.CampaignStatus.REJECTED:
+            return Response(
+                {"message": "This campaign is already rejected."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        campaign.status = CharityCampaign.CampaignStatus.REJECTED
+        campaign.is_public = False
+        campaign.save(update_fields=["status", "is_public", "updated_at"])
+
+        return Response(
+            {
+                "message": "Campaign rejected successfully.",
+                "campaign": CharityCampaignSerializer(campaign).data,
+            },
+            status=status.HTTP_200_OK,
         )

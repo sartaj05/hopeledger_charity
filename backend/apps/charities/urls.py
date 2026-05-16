@@ -1,6 +1,7 @@
 from django.urls import path
 
 from .views import (
+    ApproveCampaignAPIView,
     ApproveCharityAPIView,
     CharityCampaignCreateListAPIView,
     CharityDashboardAPIView,
@@ -8,8 +9,12 @@ from .views import (
     CharityOrganizationDetailAPIView,
     CharityOrganizationListAPIView,
     MyCharityProfileAPIView,
+    PendingCampaignListAPIView,
     PendingCharityListAPIView,
+    PublicCampaignListAPIView,
+    RejectCampaignAPIView,
     RejectCharityAPIView,
+    SuperAdminCampaignListAPIView,
     SuperAdminCharityDetailAPIView,
 )
 
@@ -20,6 +25,11 @@ urlpatterns = [
     # Public APIs
     path("", CharityOrganizationListAPIView.as_view(), name="charity_list"),
     path("<int:pk>/", CharityOrganizationDetailAPIView.as_view(), name="charity_detail"),
+    path(
+        "campaigns/public/",
+        PublicCampaignListAPIView.as_view(),
+        name="public_campaign_list",
+    ),
 
     # Charity user APIs
     path("register/", CharityOrganizationCreateAPIView.as_view(), name="charity_register"),
@@ -27,9 +37,31 @@ urlpatterns = [
     path("dashboard/", CharityDashboardAPIView.as_view(), name="charity_dashboard"),
     path("campaigns/", CharityCampaignCreateListAPIView.as_view(), name="charity_campaigns"),
 
-    # SuperAdmin APIs
+    # SuperAdmin charity organization APIs
     path("admin/pending/", PendingCharityListAPIView.as_view(), name="pending_charities"),
     path("admin/<int:pk>/", SuperAdminCharityDetailAPIView.as_view(), name="admin_charity_detail"),
     path("admin/<int:pk>/approve/", ApproveCharityAPIView.as_view(), name="approve_charity"),
     path("admin/<int:pk>/reject/", RejectCharityAPIView.as_view(), name="reject_charity"),
+
+    # SuperAdmin campaign approval APIs
+    path(
+        "admin/campaigns/",
+        SuperAdminCampaignListAPIView.as_view(),
+        name="admin_campaign_list",
+    ),
+    path(
+        "admin/campaigns/pending/",
+        PendingCampaignListAPIView.as_view(),
+        name="admin_pending_campaigns",
+    ),
+    path(
+        "admin/campaigns/<int:pk>/approve/",
+        ApproveCampaignAPIView.as_view(),
+        name="admin_approve_campaign",
+    ),
+    path(
+        "admin/campaigns/<int:pk>/reject/",
+        RejectCampaignAPIView.as_view(),
+        name="admin_reject_campaign",
+    ),
 ]
