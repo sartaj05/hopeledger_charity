@@ -3,10 +3,12 @@ import {
   BadgeCheck,
   Building2,
   CheckCircle2,
-  Eye,
   Loader2,
-  MapPin,
+  Mail,
   Phone,
+  RefreshCw,
+  ShieldCheck,
+  User,
   XCircle,
 } from "lucide-react";
 import axiosInstance from "../../../api/axiosInstance";
@@ -14,8 +16,6 @@ import LoadingSpinner from "../../../components/common/LoadingSpinner";
 
 function PendingCharitiesPage() {
   const [charities, setCharities] = useState([]);
-  const [selectedCharity, setSelectedCharity] = useState(null);
-  const [rejectReason, setRejectReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [error, setError] = useState("");
@@ -25,16 +25,19 @@ function PendingCharitiesPage() {
     try {
       setLoading(true);
       setError("");
+      setSuccess("");
 
-      const response = await axiosInstance.get("/charities/admin/pending/");
-      setCharities(response.data || []);
+      const response = await axiosInstance.get(
+        "/accounts/admin/pending-charities/"
+      );
+
+      setCharities(response.data.results || []);
     } catch (err) {
-      const apiError =
+      setError(
         err.response?.data?.detail ||
-        err.response?.data?.message ||
-        "Unable to load pending charities.";
-
-      setError(apiError);
+          err.response?.data?.message ||
+          "Unable to load pending charity registrations."
+      );
     } finally {
       setLoading(false);
     }
@@ -44,64 +47,62 @@ function PendingCharitiesPage() {
     fetchPendingCharities();
   }, []);
 
-  async function handleApprove(charityId) {
+  async function handleApprove(userId) {
     try {
-      setActionLoadingId(charityId);
+      setActionLoadingId(userId);
       setError("");
       setSuccess("");
 
-      await axiosInstance.post(`/charities/admin/${charityId}/approve/`, {
-        note: "Approved from SuperAdmin dashboard.",
-      });
+      await axiosInstance.post(
+        `/accounts/admin/pending-charities/${userId}/approve/`
+      );
 
-      setSuccess("Charity approved successfully.");
-      setSelectedCharity(null);
+      setSuccess("Charity account approved successfully. Charity can login now.");
       await fetchPendingCharities();
     } catch (err) {
-      const apiError =
+      setError(
         err.response?.data?.detail ||
-        err.response?.data?.message ||
-        "Unable to approve charity.";
-
-      setError(apiError);
+          err.response?.data?.message ||
+          "Unable to approve charity account."
+      );
     } finally {
       setActionLoadingId(null);
     }
   }
 
-  async function handleReject(charityId) {
-    if (!rejectReason.trim()) {
-      setError("Please enter rejection reason.");
+  async function handleReject(userId) {
+    const confirmReject = window.confirm(
+      "Are you sure you want to reject and block this charity account?"
+    );
+
+    if (!confirmReject) {
       return;
     }
 
     try {
-      setActionLoadingId(charityId);
+      setActionLoadingId(userId);
       setError("");
       setSuccess("");
 
-      await axiosInstance.post(`/charities/admin/${charityId}/reject/`, {
-        rejection_reason: rejectReason,
-      });
+      await axiosInstance.post(
+        `/accounts/admin/pending-charities/${userId}/reject/`
+      );
 
-      setSuccess("Charity rejected successfully.");
-      setRejectReason("");
-      setSelectedCharity(null);
+      setSuccess("Charity account rejected successfully.");
       await fetchPendingCharities();
     } catch (err) {
-      const apiError =
+      setError(
         err.response?.data?.detail ||
-        err.response?.data?.message ||
-        "Unable to reject charity.";
-
-      setError(apiError);
+          err.response?.data?.message ||
+          "Unable to reject charity account."
+      );
     } finally {
       setActionLoadingId(null);
     }
   }
 
   if (loading) {
-    return <LoadingSpinner text="Loading pending charities..." />;
+    return <LoadingSpinner text="Loading pending charity registrations..." />;
   }
 
   return (
@@ -111,19 +112,23 @@ function PendingCharitiesPage() {
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             SuperAdmin
           </p>
+
           <h1 className="mt-2 text-3xl font-bold text-slate-950">
-            Pending Charity Approvals
+            Pending Charity Registrations
           </h1>
+
           <p className="mt-2 text-sm text-slate-500">
-            Review charity registrations before they can receive donations.
+            Approve charity accounts before they can login to the charity
+            dashboard.
           </p>
         </div>
 
         <button
           type="button"
           onClick={fetchPendingCharities}
-          className="rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
         >
+          <RefreshCw size={17} />
           Refresh
         </button>
       </div>
@@ -143,11 +148,13 @@ function PendingCharitiesPage() {
       {charities.length === 0 ? (
         <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center shadow-sm">
           <Building2 className="mx-auto text-slate-300" size={48} />
+
           <h2 className="mt-4 text-xl font-bold text-slate-950">
-            No pending charities
+            No pending charity registrations
           </h2>
+
           <p className="mt-2 text-sm text-slate-500">
-            Charity approval queue is empty. A rare administrative miracle.
+            Every pending charity account has been handled. Suspiciously tidy.
           </p>
         </div>
       ) : (
@@ -164,51 +171,68 @@ function PendingCharitiesPage() {
                   </div>
 
                   <h2 className="text-xl font-bold text-slate-950">
-                    {charity.organization_name}
+                    {charity.username}
                   </h2>
 
                   <p className="mt-1 text-sm font-medium text-slate-500">
-                    Reg. No: {charity.registration_number}
+                    Charity account registration
                   </p>
                 </div>
 
                 <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-700">
-                  {charity.verification_status}
+                  {charity.status}
                 </span>
               </div>
 
-              <div className="mt-5 grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
-                <div className="flex items-center gap-2">
-                  <MapPin size={16} className="text-slate-400" />
-                  {charity.city}, {charity.state}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Phone size={16} className="text-slate-400" />
-                  {charity.contact_phone}
-                </div>
-              </div>
-
-              <div className="mt-5 rounded-2xl bg-slate-50 p-4">
+              <div className="mt-5 rounded-2xl border border-blue-100 bg-blue-50 p-4">
                 <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-                  Contact Person
+                  Charity Registration Number
                 </p>
-                <p className="mt-1 text-sm font-bold text-slate-800">
-                  {charity.contact_person_name}
-                </p>
-                <p className="mt-1 text-sm text-slate-500">
-                  {charity.contact_email}
+
+                <p className="mt-1 break-words text-lg font-bold text-blue-700">
+                  {charity.charity_registration_number || "N/A"}
                 </p>
               </div>
 
-              <div className="mt-5 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-5 grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
+                <div className="flex items-center gap-2 rounded-2xl bg-slate-50 p-4">
+                  <Mail size={16} className="text-slate-400" />
+                  <span className="break-all">{charity.email}</span>
+                </div>
+
+                <div className="flex items-center gap-2 rounded-2xl bg-slate-50 p-4">
+                  <Phone size={16} className="text-slate-400" />
+                  <span>{charity.phone_number || "N/A"}</span>
+                </div>
+              </div>
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <Info
+                  icon={User}
+                  label="Username"
+                  value={charity.username}
+                />
+
+                <Info
+                  icon={ShieldCheck}
+                  label="Created At"
+                  value={formatDate(charity.created_at)}
+                />
+              </div>
+
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
-                  onClick={() => setSelectedCharity(charity)}
-                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+                  onClick={() => handleReject(charity.id)}
+                  disabled={actionLoadingId === charity.id}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-5 py-3 text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-60"
                 >
-                  <Eye size={17} />
-                  Review
+                  {actionLoadingId === charity.id ? (
+                    <Loader2 size={17} className="animate-spin" />
+                  ) : (
+                    <XCircle size={17} />
+                  )}
+                  Reject
                 </button>
 
                 <button
@@ -222,117 +246,44 @@ function PendingCharitiesPage() {
                   ) : (
                     <CheckCircle2 size={17} />
                   )}
-                  Approve
+                  Approve Login
                 </button>
               </div>
             </div>
           ))}
         </div>
       )}
-
-      {selectedCharity && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 px-4">
-          <div className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-3xl bg-white p-6 shadow-2xl">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-5">
-              <div>
-                <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-600">
-                  Charity Review
-                </p>
-                <h2 className="mt-2 text-2xl font-bold text-slate-950">
-                  {selectedCharity.organization_name}
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedCharity(null);
-                  setRejectReason("");
-                }}
-                className="rounded-full p-2 text-slate-500 hover:bg-slate-100"
-              >
-                <XCircle size={24} />
-              </button>
-            </div>
-
-            <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <Info label="Registration No." value={selectedCharity.registration_number} />
-              <Info label="Contact Person" value={selectedCharity.contact_person_name} />
-              <Info label="Email" value={selectedCharity.contact_email} />
-              <Info label="Phone" value={selectedCharity.contact_phone} />
-              <Info
-                label="Location"
-                value={`${selectedCharity.city}, ${selectedCharity.state} - ${selectedCharity.pincode || ""}`}
-              />
-              <Info label="Created At" value={selectedCharity.created_at} />
-            </div>
-
-            <div className="mt-5 rounded-2xl bg-slate-50 p-4">
-              <p className="text-sm font-bold text-slate-950">Address</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                {selectedCharity.address || "Not available in list API."}
-              </p>
-            </div>
-
-            <div className="mt-5 rounded-2xl bg-slate-50 p-4">
-              <p className="text-sm font-bold text-slate-950">Mission</p>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                {selectedCharity.mission || "Open detail API later for full mission."}
-              </p>
-            </div>
-
-            <div className="mt-6">
-              <label className="mb-2 block text-sm font-bold text-slate-700">
-                Rejection Reason
-              </label>
-              <textarea
-                value={rejectReason}
-                onChange={(event) => setRejectReason(event.target.value)}
-                rows={4}
-                placeholder="Write reason before rejecting..."
-                className="w-full rounded-2xl border border-slate-300 p-4 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
-              />
-            </div>
-
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <button
-                type="button"
-                onClick={() => handleReject(selectedCharity.id)}
-                disabled={actionLoadingId === selectedCharity.id}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-5 py-3 text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-60"
-              >
-                <XCircle size={17} />
-                Reject
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleApprove(selectedCharity.id)}
-                disabled={actionLoadingId === selectedCharity.id}
-                className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
-              >
-                <BadgeCheck size={17} />
-                Approve Charity
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
 
-function Info({ label, value }) {
+function Info({ icon: Icon, label, value }) {
   return (
     <div className="rounded-2xl bg-slate-50 p-4">
-      <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
-        {label}
-      </p>
-      <p className="mt-1 break-words text-sm font-bold text-slate-900">
+      <div className="flex items-center gap-2">
+        <Icon size={16} className="text-slate-400" />
+
+        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
+          {label}
+        </p>
+      </div>
+
+      <p className="mt-2 break-words text-sm font-bold text-slate-900">
         {value || "N/A"}
       </p>
     </div>
   );
+}
+
+function formatDate(value) {
+  if (!value) {
+    return "N/A";
+  }
+
+  return new Date(value).toLocaleString("en-IN", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
 }
 
 export default PendingCharitiesPage;

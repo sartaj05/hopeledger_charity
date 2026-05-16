@@ -129,3 +129,109 @@ class CharityRegistrationTrackAPIView(generics.GenericAPIView):
             },
             status=status.HTTP_200_OK,
         )
+from django.shortcuts import get_object_or_404
+from rest_framework.views import APIView
+
+from apps.common.permissions import IsSuperAdmin      
+        
+class PendingCharityAccountsAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        pending_users = User.objects.filter(
+            role=User.UserRole.CHARITY,
+            is_verified=False,
+            is_active=False,
+            is_blocked=False,
+        ).order_by("-created_at")
+
+        data = []
+
+        for user in pending_users:
+            data.append(
+                {
+                    "id": user.id,
+                    "username": user.username,
+                    "email": user.email,
+                    "phone_number": user.phone_number,
+                    "role": user.role,
+                    "charity_registration_number": user.charity_registration_number,
+                    "is_verified": user.is_verified,
+                    "is_active": user.is_active,
+                    "is_blocked": user.is_blocked,
+                    "created_at": user.created_at,
+                    "status": "PENDING",
+                }
+            )
+
+        return Response(
+            {
+                "message": "Pending charity accounts loaded successfully.",
+                "results": data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class ApproveCharityAccountAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, user_id):
+        user = get_object_or_404(
+            User,
+            id=user_id,
+            role=User.UserRole.CHARITY,
+        )
+
+        if user.is_blocked:
+            return Response(
+                {
+                    "message": "This charity account is blocked and cannot be approved.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user.is_verified = True
+        user.is_active = True
+        user.save(update_fields=["is_verified", "is_active", "updated_at"])
+
+        return Response(
+            {
+                "message": "Charity account approved successfully.",
+                "user": UserProfileSerializer(user).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+from django.shortcuts import get_object_or_404
+from rest_framework.views import APIView
+
+from apps.common.permissions import IsSuperAdmin
+class RejectCharityAccountAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, user_id):
+        user = get_object_or_404(
+            User,
+            id=user_id,
+            role=User.UserRole.CHARITY,
+        )
+
+        user.is_verified = False
+        user.is_active = False
+        user.is_blocked = True
+        user.save(
+            update_fields=[
+                "is_verified",
+                "is_active",
+                "is_blocked",
+                "updated_at",
+            ]
+        )
+
+        return Response(
+            {
+                "message": "Charity account rejected and blocked successfully.",
+            },
+            status=status.HTTP_200_OK,
+        )
