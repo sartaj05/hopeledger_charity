@@ -18,6 +18,10 @@ class DonationCreateAPIView(generics.CreateAPIView):
     """
     Mock donation create API.
     Real payment gateway will come later.
+    Supports:
+    - Help request donation
+    - Charity donation
+    - Public campaign donation
     """
 
     serializer_class = DonationCreateSerializer
@@ -57,6 +61,8 @@ class MyDonationHistoryAPIView(generics.ListAPIView):
             "donor",
             "help_request",
             "charity",
+            "campaign",
+            "campaign__charity",
         )
 
 
@@ -75,6 +81,8 @@ class MyDonationDetailAPIView(generics.RetrieveAPIView):
             "donor",
             "help_request",
             "charity",
+            "campaign",
+            "campaign__charity",
         )
 
 
@@ -99,7 +107,9 @@ class PublicLedgerListAPIView(generics.ListAPIView):
             queryset = queryset.filter(donation_type=donation_type)
 
         if search:
-            queryset = queryset.filter(transaction_id__icontains=search) | queryset.filter(
+            queryset = queryset.filter(
+                transaction_id__icontains=search
+            ) | queryset.filter(
                 receiver_display_name__icontains=search
             )
 
@@ -136,6 +146,8 @@ class SuperAdminDonationListAPIView(generics.ListAPIView):
             "donor",
             "help_request",
             "charity",
+            "campaign",
+            "campaign__charity",
         )
 
         status_filter = self.request.query_params.get("status")
@@ -170,12 +182,17 @@ class SuperAdminDonationSummaryAPIView(APIView):
             donation_type=Donation.DonationType.CHARITY
         ).aggregate(total=Sum("amount"))["total"] or 0
 
+        campaign_total = all_success.filter(
+            donation_type=Donation.DonationType.CAMPAIGN
+        ).aggregate(total=Sum("amount"))["total"] or 0
+
         return Response(
             {
                 "total_donations": all_success.count(),
                 "total_amount": total_amount,
                 "total_help_request_donations": help_request_total,
                 "total_charity_donations": charity_total,
+                "total_campaign_donations": campaign_total,
             },
             status=status.HTTP_200_OK,
         )

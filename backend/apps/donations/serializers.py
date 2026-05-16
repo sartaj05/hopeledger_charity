@@ -5,7 +5,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.accounts.models import User
-from apps.charities.models import CharityOrganization
+from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.help_requests.models import HelpRequest
 
 from .models import Donation, DonationTransaction, PublicLedgerEntry
@@ -18,6 +18,7 @@ class DonationCreateSerializer(serializers.Serializer):
 
     help_request_id = serializers.IntegerField(required=False)
     charity_id = serializers.IntegerField(required=False)
+    campaign_id = serializers.IntegerField(required=False)
 
     amount = serializers.DecimalField(
         max_digits=12,
@@ -52,6 +53,7 @@ class DonationCreateSerializer(serializers.Serializer):
         donation_type = attrs.get("donation_type")
         help_request_id = attrs.get("help_request_id")
         charity_id = attrs.get("charity_id")
+        campaign_id = attrs.get("campaign_id")
 
         if donation_type == Donation.DonationType.HELP_REQUEST:
             if not help_request_id:
@@ -71,6 +73,7 @@ class DonationCreateSerializer(serializers.Serializer):
 
             attrs["help_request"] = help_request
             attrs["charity"] = None
+            attrs["campaign"] = None
 
         elif donation_type == Donation.DonationType.CHARITY:
             if not charity_id:
@@ -90,6 +93,37 @@ class DonationCreateSerializer(serializers.Serializer):
 
             attrs["charity"] = charity
             attrs["help_request"] = None
+            attrs["campaign"] = None
+
+        elif donation_type == Donation.DonationType.CAMPAIGN:
+            if not campaign_id:
+                raise serializers.ValidationError(
+                    {"campaign_id": "Campaign ID is required."}
+                )
+
+            campaign = (
+                CharityCampaign.objects.filter(id=campaign_id)
+                .select_related("charity")
+                .first()
+            )
+
+            if not campaign:
+                raise serializers.ValidationError("Campaign not found.")
+
+            if campaign.status != CharityCampaign.CampaignStatus.ACTIVE:
+                raise serializers.ValidationError("This campaign is not active.")
+
+            if not campaign.is_public:
+                raise serializers.ValidationError("This campaign is not public.")
+
+            if not campaign.charity.can_receive_donations:
+                raise serializers.ValidationError(
+                    "This campaign charity cannot receive donations."
+                )
+
+            attrs["campaign"] = campaign
+            attrs["charity"] = campaign.charity
+            attrs["help_request"] = None
 
         return attrs
 
@@ -98,15 +132,18 @@ class DonationCreateSerializer(serializers.Serializer):
 
         help_request = validated_data.pop("help_request", None)
         charity = validated_data.pop("charity", None)
+        campaign = validated_data.pop("campaign", None)
 
         validated_data.pop("help_request_id", None)
         validated_data.pop("charity_id", None)
+        validated_data.pop("campaign_id", None)
 
         with transaction.atomic():
             donation = Donation.objects.create(
                 donor=request.user,
                 help_request=help_request,
                 charity=charity,
+                campaign=campaign,
                 status=Donation.DonationStatus.SUCCESS,
                 donated_at=timezone.now(),
                 **validated_data,
@@ -127,7 +164,16 @@ class DonationCreateSerializer(serializers.Serializer):
                 help_request.received_amount += donation.amount
                 help_request.save(update_fields=["received_amount", "updated_at"])
 
-            if charity:
+            if campaign:
+                campaign.collected_amount += donation.amount
+                campaign.save(update_fields=["collected_amount", "updated_at"])
+
+                campaign.charity.total_received_amount += donation.amount
+                campaign.charity.save(
+                    update_fields=["total_received_amount", "updated_at"]
+                )
+
+            elif charity:
                 charity.total_received_amount += donation.amount
                 charity.save(update_fields=["total_received_amount", "updated_at"])
 
@@ -158,6 +204,15 @@ class DonationListSerializer(serializers.ModelSerializer):
     receiver_name = serializers.CharField(read_only=True)
     receiver_type = serializers.CharField(read_only=True)
 
+    campaign_id = serializers.IntegerField(source="campaign.id", read_only=True)
+    campaign_title = serializers.CharField(source="campaign.title", read_only=True)
+
+    charity_id = serializers.IntegerField(source="charity.id", read_only=True)
+    charity_name = serializers.CharField(
+        source="charity.organization_name",
+        read_only=True,
+    )
+
     class Meta:
         model = Donation
         fields = (
@@ -173,6 +228,10 @@ class DonationListSerializer(serializers.ModelSerializer):
             "donated_at",
             "is_anonymous",
             "is_public",
+            "campaign_id",
+            "campaign_title",
+            "charity_id",
+            "charity_name",
             "created_at",
         )
 
@@ -181,6 +240,15 @@ class DonationDetailSerializer(serializers.ModelSerializer):
     donor_email = serializers.EmailField(source="donor.email", read_only=True)
     receiver_name = serializers.CharField(read_only=True)
     receiver_type = serializers.CharField(read_only=True)
+
+    campaign_id = serializers.IntegerField(source="campaign.id", read_only=True)
+    campaign_title = serializers.CharField(source="campaign.title", read_only=True)
+
+    charity_id = serializers.IntegerField(source="charity.id", read_only=True)
+    charity_name = serializers.CharField(
+        source="charity.organization_name",
+        read_only=True,
+    )
 
     class Meta:
         model = Donation
@@ -192,6 +260,11 @@ class DonationDetailSerializer(serializers.ModelSerializer):
             "donation_type",
             "help_request",
             "charity",
+            "charity_id",
+            "charity_name",
+            "campaign",
+            "campaign_id",
+            "campaign_title",
             "receiver_name",
             "receiver_type",
             "amount",
@@ -223,5 +296,15 @@ class PublicLedgerEntrySerializer(serializers.ModelSerializer):
 class DonationSummarySerializer(serializers.Serializer):
     total_donations = serializers.IntegerField()
     total_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
-    total_help_request_donations = serializers.DecimalField(max_digits=12, decimal_places=2)
-    total_charity_donations = serializers.DecimalField(max_digits=12, decimal_places=2)
+    total_help_request_donations = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+    total_charity_donations = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )
+    total_campaign_donations = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+    )

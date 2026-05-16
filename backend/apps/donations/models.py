@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
-from apps.charities.models import CharityOrganization
+from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.common.models import TimeStampedModel
 from apps.help_requests.models import HelpRequest
 
@@ -13,6 +13,7 @@ class Donation(TimeStampedModel):
     class DonationType(models.TextChoices):
         HELP_REQUEST = "HELP_REQUEST", "Help Request"
         CHARITY = "CHARITY", "Charity"
+        CAMPAIGN = "CAMPAIGN", "Campaign"
 
     class DonationStatus(models.TextChoices):
         PENDING = "PENDING", "Pending"
@@ -42,6 +43,14 @@ class Donation(TimeStampedModel):
 
     charity = models.ForeignKey(
         CharityOrganization,
+        on_delete=models.SET_NULL,
+        related_name="donations",
+        blank=True,
+        null=True,
+    )
+
+    campaign = models.ForeignKey(
+        CharityCampaign,
         on_delete=models.SET_NULL,
         related_name="donations",
         blank=True,
@@ -97,6 +106,9 @@ class Donation(TimeStampedModel):
         if self.donation_type == self.DonationType.CHARITY and self.charity:
             return self.charity.organization_name
 
+        if self.donation_type == self.DonationType.CAMPAIGN and self.campaign:
+            return self.campaign.title
+
         return "Unknown Receiver"
 
     @property
@@ -106,6 +118,9 @@ class Donation(TimeStampedModel):
 
         if self.donation_type == self.DonationType.CHARITY:
             return "Charity Organization"
+
+        if self.donation_type == self.DonationType.CAMPAIGN:
+            return "Charity Campaign"
 
         return "Unknown"
 
