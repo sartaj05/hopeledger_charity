@@ -29,7 +29,11 @@ import DonationRecordsPage from "../features/superadmin/donations/DonationRecord
 import PendingHelpRequestsPage from "../features/superadmin/helpRequests/PendingHelpRequestsPage";
 import AnalyticsPage from "../features/superadmin/analytics/AnalyticsPage";
 import ProtectedRoute from "./ProtectedRoute";
+
+import NotificationsPage from "../features/notifications/NotificationsPage";
 import DonateCharitiesPage from "../features/normalUser/charities/DonateCharitiesPage";
+
+
 function UnauthorizedPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4">
@@ -62,28 +66,36 @@ function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
-
+      <Route
+        element={
+          <ProtectedRoute
+            allowedRoles={["NORMAL_USER", "CHARITY", "SUPERADMIN"]}
+          />
+        }
+      >
+        <Route path="/notifications" element={<NotificationsPage />} />
+      </Route>
       <Route element={<ProtectedRoute allowedRoles={["NORMAL_USER"]} />}>
-  <Route path="/user" element={<UserLayout />}>
-    <Route index element={<Navigate to="/user/dashboard" replace />} />
+        <Route path="/user" element={<UserLayout />}>
+          <Route index element={<Navigate to="/user/dashboard" replace />} />
 
-    <Route path="dashboard" element={<UserDashboardPage />} />
+          <Route path="dashboard" element={<UserDashboardPage />} />
 
-    <Route path="campaigns" element={<UserCampaignsPage />} />
-    <Route path="charities/donate" element={<DonateCharitiesPage />} />
-    <Route path="help-requests/donate" element={<DonateHelpRequestsPage />} />
+          <Route path="campaigns" element={<UserCampaignsPage />} />
+          <Route path="charities/donate" element={<DonateCharitiesPage />} />
+          <Route path="help-requests/donate" element={<DonateHelpRequestsPage />} />
 
-    <Route path="help-requests" element={<MyHelpRequestsPage />} />
-    <Route path="help-requests/create" element={<CreateHelpRequestPage />} />
+          <Route path="help-requests" element={<MyHelpRequestsPage />} />
+          <Route path="help-requests/create" element={<CreateHelpRequestPage />} />
 
-    <Route
-      path="help-requests/:requestId/documents"
-      element={<UploadHelpRequestDocumentsPage />}
-    />
+          <Route
+            path="help-requests/:requestId/documents"
+            element={<UploadHelpRequestDocumentsPage />}
+          />
 
-    <Route path="donations" element={<MyDonationHistoryPage />} />
-  </Route>
-</Route>
+          <Route path="donations" element={<MyDonationHistoryPage />} />
+        </Route>
+      </Route>
       <Route element={<ProtectedRoute allowedRoles={["CHARITY"]} />}>
         <Route path="/charity" element={<CharityLayout />}>
           <Route index element={<Navigate to="/charity/dashboard" replace />} />

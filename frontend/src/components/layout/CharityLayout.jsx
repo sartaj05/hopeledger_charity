@@ -1,7 +1,7 @@
 import { Menu } from "lucide-react";
 import { Outlet } from "react-router-dom";
 import CharitySidebar from "./CharitySidebar";
-
+import NotificationBell from "../common/NotificationBell";
 function CharityLayout() {
   return (
     <div className="min-h-screen bg-[#f8fbff]">
@@ -18,16 +18,13 @@ function CharityLayout() {
 
           <div>
             <h2 className="text-lg font-bold text-slate-950">
-              Charity Dashboard
+              Charity Dashboard( Charity Organization)
             </h2>
             <p className="text-xs text-slate-500">
               Manage registration, campaigns, and received donations.
             </p>
           </div>
-
-          <div className="hidden rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 sm:block">
-            Charity Organization
-          </div>
+          <NotificationBell />
         </div>
       </header>
 

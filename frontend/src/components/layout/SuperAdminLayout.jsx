@@ -1,7 +1,7 @@
 import { Menu } from "lucide-react";
 import { Outlet } from "react-router-dom";
 import SuperAdminSidebar from "./SuperAdminSidebar";
-
+import NotificationBell from "../common/NotificationBell";
 function SuperAdminLayout() {
   return (
     <div className="min-h-screen bg-slate-100">
@@ -21,10 +21,8 @@ function SuperAdminLayout() {
               Manage approvals, donations, users, and transparency.
             </p>
           </div>
+          <NotificationBell />
 
-          <div className="hidden rounded-full bg-green-50 px-3 py-1 text-xs font-semibold text-green-700 sm:block">
-            System Online
-          </div>
         </div>
       </header>
 

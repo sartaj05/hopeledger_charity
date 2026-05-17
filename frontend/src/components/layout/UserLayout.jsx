@@ -1,7 +1,7 @@
 import { Menu } from "lucide-react";
 import { Outlet } from "react-router-dom";
 import UserSidebar from "./UserSidebar";
-
+import NotificationBell from "../common/NotificationBell";
 function UserLayout() {
   return (
     <div className="min-h-screen bg-[#f8fbff]">
@@ -21,10 +21,7 @@ function UserLayout() {
               Create help requests, upload proof, and track donations.
             </p>
           </div>
-
-          <div className="hidden rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700 sm:block">
-            Normal User
-          </div>
+          <NotificationBell />
         </div>
       </header>
 
