@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axiosInstance from "../../api/axiosInstance";
 import { getCurrentUser } from "../../utils/authStorage";
+import { startRazorpayDonation } from "../payments/startRazorpayDonation";
 import {
   getPublicCharities,
   getPublicHelpRequests,
@@ -747,9 +748,7 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
     const data = err.response?.data;
 
     if (!data) return "Unable to complete donation.";
-
     if (typeof data === "string") return data;
-
     if (data.detail) return data.detail;
     if (data.message) return data.message;
 
@@ -766,7 +765,15 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
     return "Unable to complete donation. Please check details.";
   }
 
-  async function handleSubmit(event) {
+  function getCurrentUserInfo() {
+    return {
+      donorName: currentUser?.username || currentUser?.email || "",
+      donorEmail: currentUser?.email || "",
+      donorPhone: currentUser?.phone_number || "",
+    };
+  }
+
+  async function handleMockDonation(event) {
     event.preventDefault();
 
     if (!currentUser) {
@@ -800,6 +807,54 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
     }
   }
 
+  async function handleRazorpayDonation() {
+    if (!currentUser) {
+      setError("Please login as normal user before donating.");
+      return;
+    }
+
+    if (!isNormalUser) {
+      setError("Only normal users can donate from public campaign flow.");
+      return;
+    }
+
+    if (!formData.amount) {
+      setError("Please enter donation amount.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const userInfo = getCurrentUserInfo();
+
+      await startRazorpayDonation({
+        payload: {
+          donation_type: "CAMPAIGN",
+          campaign_id: campaign.id,
+          amount: formData.amount,
+          message: formData.message,
+          is_anonymous: formData.is_anonymous,
+          is_public: formData.is_public,
+        },
+        donorName: userInfo.donorName,
+        donorEmail: userInfo.donorEmail,
+        donorPhone: userInfo.donorPhone,
+        onSuccess: (data) => {
+          onSuccess(data?.donation);
+        },
+        onError: (message) => {
+          setError(message);
+        },
+      });
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm">
       <div className="w-full max-w-xl rounded-[2rem] bg-white p-6 shadow-2xl">
@@ -808,9 +863,11 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
             <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
               Campaign Donation
             </p>
+
             <h2 className="mt-2 text-2xl font-bold text-slate-950">
               Donate to campaign
             </h2>
+
             <p className="mt-2 text-sm text-slate-500">{campaign.title}</p>
           </div>
 
@@ -828,6 +885,7 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
             <p className="text-sm font-bold text-amber-800">
               Login required before donation.
             </p>
+
             <p className="mt-2 text-sm leading-6 text-amber-700">
               Create or login as a normal user to donate. Charity and
               SuperAdmin accounts cannot donate from this public flow.
@@ -840,6 +898,7 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
               >
                 Login
               </Link>
+
               <Link
                 to="/register"
                 className="rounded-full border border-slate-300 bg-white px-5 py-3 text-center text-sm font-bold text-slate-700 hover:bg-slate-50"
@@ -854,7 +913,7 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
             {currentUser.role}
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          <form onSubmit={handleMockDonation} className="mt-6 space-y-5">
             {error && (
               <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                 {error}
@@ -928,28 +987,48 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
               </label>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
-            >
-              {loading ? (
-                <>
-                  <Loader2 size={17} className="animate-spin" />
-                  Processing Mock Donation...
-                </>
-              ) : (
-                <>
-                  Complete Mock Donation
-                  <HandCoins size={17} />
-                </>
-              )}
-            </button>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-4 text-sm font-bold text-white hover:bg-slate-800 disabled:bg-slate-400"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    Mock Donation
+                    <HandCoins size={17} />
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                disabled={loading || !formData.amount}
+                onClick={handleRazorpayDonation}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    Starting...
+                  </>
+                ) : (
+                  <>
+                    Pay with Razorpay
+                    <IndianRupee size={17} />
+                  </>
+                )}
+              </button>
+            </div>
 
             <p className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-800">
-              This is a mock donation for development. Real Razorpay/payment
-              gateway integration comes later, because real money deserves more
-              than a button and hope.
+              Use Mock Donation for development testing, or Razorpay for test
+              gateway payment.
             </p>
           </form>
         )}
