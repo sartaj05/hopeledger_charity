@@ -14,6 +14,8 @@ from apps.fraud.serializers import (
     FraudResolveSerializer,
 )
 from apps.fraud.services import get_fraud_summary, scan_recent_successful_donations
+from apps.notifications.models import Notification
+from apps.notifications.services import notify_superadmins
 
 
 class FraudAlertListAPIView(generics.ListAPIView):
@@ -85,6 +87,7 @@ class FraudScanAPIView(APIView):
 
     def post(self, request):
         created_count = scan_recent_successful_donations()
+        summary = get_fraud_summary()
 
         create_audit_log(
             request=request,
@@ -95,15 +98,27 @@ class FraudScanAPIView(APIView):
             message="SuperAdmin manually ran fraud scan.",
             metadata={
                 "created_alerts": created_count,
-                "summary": get_fraud_summary(),
+                "summary": summary,
             },
         )
+
+        if created_count > 0:
+            notify_superadmins(
+                notification_type=Notification.NotificationType.FRAUD_ALERT_CREATED,
+                title="Fraud alerts created",
+                message=f"{created_count} new fraud alert(s) were created by manual fraud scan.",
+                target_url="/superadmin/fraud",
+                metadata={
+                    "created_alerts": created_count,
+                    "summary": summary,
+                },
+            )
 
         return Response(
             {
                 "message": "Fraud scan completed successfully.",
                 "created_alerts": created_count,
-                "summary": get_fraud_summary(),
+                "summary": summary,
             },
             status=status.HTTP_200_OK,
         )
@@ -113,7 +128,10 @@ class FraudMarkReviewedAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
-        alert = generics.get_object_or_404(FraudAlert, pk=pk)
+        alert = generics.get_object_or_404(
+            FraudAlert.objects.select_related("user", "donation"),
+            pk=pk,
+        )
 
         if alert.status in [
             FraudAlert.Status.RESOLVED,
@@ -137,6 +155,7 @@ class FraudMarkReviewedAPIView(APIView):
                 "alert_type": alert.alert_type,
                 "risk_score": alert.risk_score,
                 "status": alert.status,
+                "reviewed_by": request.user.email,
             },
         )
 
@@ -153,16 +172,20 @@ class FraudResolveAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
-        alert = generics.get_object_or_404(FraudAlert, pk=pk)
+        alert = generics.get_object_or_404(
+            FraudAlert.objects.select_related("user", "donation"),
+            pk=pk,
+        )
 
         serializer = FraudResolveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         false_positive = serializer.validated_data.get("false_positive", False)
+        resolution_note = serializer.validated_data.get("resolution_note", "")
 
         alert.resolve(
             resolved_by=request.user,
-            note=serializer.validated_data.get("resolution_note", ""),
+            note=resolution_note,
             false_positive=false_positive,
         )
 
@@ -186,13 +209,18 @@ class FraudResolveAPIView(APIView):
                 "risk_score": alert.risk_score,
                 "status": alert.status,
                 "false_positive": false_positive,
-                "resolution_note": serializer.validated_data.get("resolution_note", ""),
+                "resolution_note": resolution_note,
+                "resolved_by": request.user.email,
             },
         )
 
         return Response(
             {
-                "message": "Fraud alert resolved successfully.",
+                "message": (
+                    "Fraud alert marked as false positive successfully."
+                    if false_positive
+                    else "Fraud alert resolved successfully."
+                ),
                 "alert": FraudAlertDetailSerializer(alert).data,
             },
             status=status.HTTP_200_OK,

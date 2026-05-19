@@ -6,33 +6,35 @@ import UserLayout from "../components/layout/UserLayout";
 import LoginPage from "../features/auth/LoginPage";
 import RegisterPage from "../features/auth/RegisterPage";
 import PublicLedgerPage from "../features/public/PublicLedgerPage";
+
 import CreateCharityCampaignPage from "../features/charity/campaigns/CreateCharityCampaignPage";
 import CharityCampaignsPage from "../features/charity/campaigns/CharityCampaignsPage";
 import CharityDashboardPage from "../features/charity/dashboard/CharityDashboardPage";
 import CharityDonationHistoryPage from "../features/charity/donations/CharityDonationHistoryPage";
 import CharityProfilePage from "../features/charity/profile/CharityProfilePage";
+
 import DonateHelpRequestsPage from "../features/normalUser/helpRequests/DonateHelpRequestsPage";
-import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
-import UserManagementPage from "../features/superadmin/users/UserManagementPage";
+import DonateCharitiesPage from "../features/normalUser/charities/DonateCharitiesPage";
 import UserCampaignsPage from "../features/normalUser/campaigns/UserCampaignsPage";
 import UserDashboardPage from "../features/normalUser/dashboard/UserDashboardPage";
 import MyDonationHistoryPage from "../features/normalUser/donations/MyDonationHistoryPage";
 import CreateHelpRequestPage from "../features/normalUser/helpRequests/CreateHelpRequestPage";
 import MyHelpRequestsPage from "../features/normalUser/helpRequests/MyHelpRequestsPage";
 import UploadHelpRequestDocumentsPage from "../features/normalUser/helpRequests/UploadHelpRequestDocumentsPage";
+
+import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
+import UserManagementPage from "../features/superadmin/users/UserManagementPage";
 import FraudAlertsPage from "../features/superadmin/fraud/FraudAlertsPage";
-import LandingPage from "../features/public/LandingPage";
 import AuditLogsPage from "../features/superadmin/audit/AuditLogsPage";
 import CampaignApprovalsPage from "../features/superadmin/campaigns/CampaignApprovalsPage";
 import PendingCharitiesPage from "../features/superadmin/charities/PendingCharitiesPage";
 import DonationRecordsPage from "../features/superadmin/donations/DonationRecordsPage";
 import PendingHelpRequestsPage from "../features/superadmin/helpRequests/PendingHelpRequestsPage";
 import AnalyticsPage from "../features/superadmin/analytics/AnalyticsPage";
-import ProtectedRoute from "./ProtectedRoute";
 
+import LandingPage from "../features/public/LandingPage";
 import NotificationsPage from "../features/notifications/NotificationsPage";
-import DonateCharitiesPage from "../features/normalUser/charities/DonateCharitiesPage";
-
+import ProtectedRoute from "./ProtectedRoute";
 
 function UnauthorizedPage() {
   return (
@@ -47,17 +49,6 @@ function UnauthorizedPage() {
   );
 }
 
-function PlaceholderPage({ title }) {
-  return (
-    <div className="rounded-2xl bg-white p-8 shadow-sm ring-1 ring-slate-200">
-      <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-      <p className="mt-2 text-sm text-slate-500">
-        This page will be developed in upcoming steps.
-      </p>
-    </div>
-  );
-}
-
 function AppRoutes() {
   return (
     <Routes>
@@ -66,28 +57,25 @@ function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/unauthorized" element={<UnauthorizedPage />} />
-      <Route
-        element={
-          <ProtectedRoute
-            allowedRoles={["NORMAL_USER", "CHARITY", "SUPERADMIN"]}
-          />
-        }
-      >
-        <Route path="/notifications" element={<NotificationsPage />} />
-      </Route>
+
       <Route element={<ProtectedRoute allowedRoles={["NORMAL_USER"]} />}>
         <Route path="/user" element={<UserLayout />}>
           <Route index element={<Navigate to="/user/dashboard" replace />} />
-
           <Route path="dashboard" element={<UserDashboardPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
 
           <Route path="campaigns" element={<UserCampaignsPage />} />
           <Route path="charities/donate" element={<DonateCharitiesPage />} />
-          <Route path="help-requests/donate" element={<DonateHelpRequestsPage />} />
+          <Route
+            path="help-requests/donate"
+            element={<DonateHelpRequestsPage />}
+          />
 
           <Route path="help-requests" element={<MyHelpRequestsPage />} />
-          <Route path="help-requests/create" element={<CreateHelpRequestPage />} />
-
+          <Route
+            path="help-requests/create"
+            element={<CreateHelpRequestPage />}
+          />
           <Route
             path="help-requests/:requestId/documents"
             element={<UploadHelpRequestDocumentsPage />}
@@ -96,19 +84,19 @@ function AppRoutes() {
           <Route path="donations" element={<MyDonationHistoryPage />} />
         </Route>
       </Route>
+
       <Route element={<ProtectedRoute allowedRoles={["CHARITY"]} />}>
         <Route path="/charity" element={<CharityLayout />}>
           <Route index element={<Navigate to="/charity/dashboard" replace />} />
-
           <Route path="dashboard" element={<CharityDashboardPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+
           <Route path="profile" element={<CharityProfilePage />} />
           <Route path="campaigns" element={<CharityCampaignsPage />} />
-
           <Route
             path="campaigns/create"
             element={<CreateCharityCampaignPage />}
           />
-
           <Route path="donations" element={<CharityDonationHistoryPage />} />
         </Route>
       </Route>
@@ -120,6 +108,8 @@ function AppRoutes() {
             element={<Navigate to="/superadmin/dashboard" replace />}
           />
           <Route path="dashboard" element={<SuperAdminDashboardPage />} />
+          <Route path="notifications" element={<NotificationsPage />} />
+
           <Route path="users" element={<UserManagementPage />} />
           <Route path="charities" element={<PendingCharitiesPage />} />
           <Route path="campaigns" element={<CampaignApprovalsPage />} />
@@ -131,6 +121,7 @@ function AppRoutes() {
         </Route>
       </Route>
 
+      <Route path="/notifications" element={<Navigate to="/user/notifications" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

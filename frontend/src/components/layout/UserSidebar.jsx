@@ -1,4 +1,5 @@
 import {
+  Bell,
   Building2,
   ClipboardList,
   HandCoins,
@@ -11,12 +12,17 @@ import {
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
 
-
 const menuItems = [
   {
     label: "Dashboard",
     path: "/user/dashboard",
     icon: Home,
+    end: true,
+  },
+  {
+    label: "Notifications",
+    path: "/user/notifications",
+    icon: Bell,
     end: true,
   },
   {
@@ -56,6 +62,7 @@ const menuItems = [
     end: true,
   },
 ];
+
 function UserSidebar() {
   const navigate = useNavigate();
   const user = getCurrentUser();

@@ -10,6 +10,7 @@ from .views import (
     PublicVerifiedHelpRequestListAPIView,
     RejectHelpRequestAPIView,
     SuperAdminHelpRequestDetailAPIView,
+    SuperAdminHelpRequestListAPIView,
     VerifyHelpRequestAPIView,
 )
 
@@ -18,8 +19,16 @@ app_name = "help_requests"
 
 urlpatterns = [
     # Normal user APIs
-    path("my/", HelpRequestCreateListAPIView.as_view(), name="my_help_requests"),
-    path("my/<int:pk>/", MyHelpRequestDetailAPIView.as_view(), name="my_help_request_detail"),
+    path(
+        "my/",
+        HelpRequestCreateListAPIView.as_view(),
+        name="my_help_requests",
+    ),
+    path(
+        "my/<int:pk>/",
+        MyHelpRequestDetailAPIView.as_view(),
+        name="my_help_request_detail",
+    ),
     path(
         "my/<int:pk>/documents/upload/",
         HelpRequestDocumentUploadAPIView.as_view(),
@@ -27,7 +36,11 @@ urlpatterns = [
     ),
 
     # Public APIs
-    path("public/", PublicVerifiedHelpRequestListAPIView.as_view(), name="public_help_requests"),
+    path(
+        "public/",
+        PublicVerifiedHelpRequestListAPIView.as_view(),
+        name="public_help_requests",
+    ),
     path(
         "public/<int:pk>/",
         PublicVerifiedHelpRequestDetailAPIView.as_view(),
@@ -35,7 +48,16 @@ urlpatterns = [
     ),
 
     # SuperAdmin APIs
-    path("admin/pending/", PendingHelpRequestListAPIView.as_view(), name="pending_help_requests"),
+    path(
+        "admin/",
+        SuperAdminHelpRequestListAPIView.as_view(),
+        name="admin_help_requests",
+    ),
+    path(
+        "admin/pending/",
+        PendingHelpRequestListAPIView.as_view(),
+        name="pending_help_requests",
+    ),
     path(
         "admin/<int:pk>/",
         SuperAdminHelpRequestDetailAPIView.as_view(),

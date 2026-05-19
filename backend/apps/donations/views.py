@@ -1,29 +1,24 @@
-from django.db.models import Sum
+from django.db.models import Q, Sum
+
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.permissions import IsSuperAdmin
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification, notify_superadmins
 
 from .models import Donation, PublicLedgerEntry
 from .serializers import (
     DonationCreateSerializer,
     DonationDetailSerializer,
     DonationListSerializer,
-    PublicLedgerEntrySerializer,
+    DonationRecordSerializer,
+    PublicLedgerSerializer,
 )
 
 
 class DonationCreateAPIView(generics.CreateAPIView):
-    """
-    Mock donation create API.
-    Real payment gateway will come later.
-    Supports:
-    - Help request donation
-    - Charity donation
-    - Public campaign donation
-    """
-
     serializer_class = DonationCreateSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -36,163 +31,349 @@ class DonationCreateAPIView(generics.CreateAPIView):
 
         donation = serializer.save()
 
+        create_notification(
+            recipient=request.user,
+            notification_type=Notification.NotificationType.DONATION_SUCCESSFUL,
+            title="Donation successful",
+            message=f"Your donation of ₹{donation.amount} was completed successfully.",
+            target=donation,
+            target_url="/user/donations",
+            metadata={
+                "donation_id": donation.id,
+                "transaction_id": donation.transaction_id,
+                "amount": str(donation.amount),
+                "donation_type": donation.donation_type,
+            },
+        )
+
+        if (
+            donation.donation_type == Donation.DonationType.HELP_REQUEST
+            and donation.help_request
+        ):
+            create_notification(
+                recipient=donation.help_request.requester,
+                notification_type=Notification.NotificationType.DONATION_RECEIVED,
+                title="Donation received for your help request",
+                message=f"Your help request received ₹{donation.amount}.",
+                target=donation,
+                target_url="/user/help-requests",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "amount": str(donation.amount),
+                    "help_request_id": donation.help_request_id,
+                },
+            )
+
+        if (
+            donation.donation_type == Donation.DonationType.CHARITY
+            and donation.charity
+        ):
+            create_notification(
+                recipient=donation.charity.user,
+                notification_type=Notification.NotificationType.DONATION_RECEIVED,
+                title="Donation received for your charity",
+                message=f"Your charity received ₹{donation.amount}.",
+                target=donation,
+                target_url="/charity/donations",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "amount": str(donation.amount),
+                    "charity_id": donation.charity_id,
+                },
+            )
+
+        if (
+            donation.donation_type == Donation.DonationType.CAMPAIGN
+            and donation.campaign
+            and donation.campaign.charity
+        ):
+            create_notification(
+                recipient=donation.campaign.charity.user,
+                notification_type=Notification.NotificationType.DONATION_RECEIVED,
+                title="Donation received for your campaign",
+                message=f"Campaign '{donation.campaign.title}' received ₹{donation.amount}.",
+                target=donation,
+                target_url="/charity/donations",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "amount": str(donation.amount),
+                    "campaign_id": donation.campaign_id,
+                    "campaign_title": donation.campaign.title,
+                },
+            )
+
+        notify_superadmins(
+            notification_type=Notification.NotificationType.DONATION_SUCCESSFUL,
+            title="New donation recorded",
+            message=f"Donation {donation.transaction_id} of ₹{donation.amount} was recorded.",
+            target=donation,
+            target_url="/superadmin/donations",
+            metadata={
+                "donation_id": donation.id,
+                "transaction_id": donation.transaction_id,
+                "amount": str(donation.amount),
+                "donation_type": donation.donation_type,
+            },
+        )
+
         return Response(
             {
                 "message": "Donation completed successfully.",
-                "note": "This is mock payment for development. Razorpay integration will come later.",
-                "donation": DonationDetailSerializer(donation).data,
+                "donation": DonationRecordSerializer(donation).data,
             },
             status=status.HTTP_201_CREATED,
         )
 
 
 class MyDonationHistoryAPIView(generics.ListAPIView):
-    """
-    Logged-in user sees own donation history.
-    """
-
     serializer_class = DonationListSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Donation.objects.filter(
-            donor=self.request.user,
-        ).select_related(
-            "donor",
-            "help_request",
-            "charity",
-            "campaign",
-            "campaign__charity",
+        return (
+            Donation.objects.filter(donor=self.request.user)
+            .select_related(
+                "donor",
+                "charity",
+                "campaign",
+                "campaign__charity",
+                "help_request",
+            )
+            .order_by("-created_at")
         )
 
 
 class MyDonationDetailAPIView(generics.RetrieveAPIView):
-    """
-    Logged-in user sees own donation detail.
-    """
-
     serializer_class = DonationDetailSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
-        return Donation.objects.filter(
-            donor=self.request.user,
-        ).select_related(
-            "donor",
-            "help_request",
-            "charity",
-            "campaign",
-            "campaign__charity",
+        return (
+            Donation.objects.filter(donor=self.request.user)
+            .select_related(
+                "donor",
+                "charity",
+                "campaign",
+                "campaign__charity",
+                "help_request",
+            )
         )
 
 
-class PublicLedgerListAPIView(generics.ListAPIView):
-    """
-    Public read-only donation transparency ledger.
-    """
+class CharityDonationListAPIView(generics.ListAPIView):
+    serializer_class = DonationListSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
-    serializer_class = PublicLedgerEntrySerializer
+    def get_queryset(self):
+        user = self.request.user
+        charity = getattr(user, "charity_profile", None)
+
+        if not charity:
+            return Donation.objects.none()
+
+        return (
+            Donation.objects.filter(
+                Q(charity=charity)
+                | Q(campaign__charity=charity)
+            )
+            .select_related(
+                "donor",
+                "charity",
+                "campaign",
+                "campaign__charity",
+                "help_request",
+            )
+            .order_by("-created_at")
+        )
+
+
+class SuperAdminDonationListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        donations = Donation.objects.select_related(
+            "donor",
+            "charity",
+            "campaign",
+            "campaign__charity",
+            "help_request",
+        ).order_by("-created_at")
+
+        search = request.query_params.get("search", "").strip()
+        donation_type = request.query_params.get("donation_type", "").strip()
+        status_filter = request.query_params.get("status", "").strip()
+
+        if search:
+            donations = donations.filter(
+                Q(transaction_id__icontains=search)
+                | Q(donor__email__icontains=search)
+                | Q(donor__username__icontains=search)
+                | Q(message__icontains=search)
+                | Q(charity__organization_name__icontains=search)
+                | Q(campaign__title__icontains=search)
+                | Q(help_request__title__icontains=search)
+                | Q(help_request__full_name__icontains=search)
+            )
+
+        if donation_type:
+            donations = donations.filter(donation_type=donation_type)
+
+        if status_filter:
+            donations = donations.filter(status=status_filter)
+
+        successful_donations = donations.filter(
+            status=Donation.DonationStatus.SUCCESS
+        )
+
+        pending_donations = donations.filter(
+            status=Donation.DonationStatus.PENDING
+        )
+
+        failed_donations = donations.filter(
+            status=Donation.DonationStatus.FAILED
+        )
+
+        total_amount = (
+            successful_donations.aggregate(total=Sum("amount"))["total"] or 0
+        )
+
+        help_request_amount = (
+            successful_donations.filter(
+                donation_type=Donation.DonationType.HELP_REQUEST
+            ).aggregate(total=Sum("amount"))["total"]
+            or 0
+        )
+
+        charity_amount = (
+            successful_donations.filter(
+                donation_type=Donation.DonationType.CHARITY
+            ).aggregate(total=Sum("amount"))["total"]
+            or 0
+        )
+
+        campaign_queryset = successful_donations.filter(
+            donation_type=Donation.DonationType.CAMPAIGN
+        )
+        campaign_amount = (
+            campaign_queryset.aggregate(total=Sum("amount"))["total"] or 0
+        )
+        campaign_donations = campaign_queryset.count()
+
+        return Response(
+            {
+                "message": "Donation records loaded successfully.",
+                "summary": {
+                    "total_count": donations.count(),
+                    "successful_count": successful_donations.count(),
+                    "pending_count": pending_donations.count(),
+                    "failed_count": failed_donations.count(),
+                    "total_amount": total_amount,
+                    "help_request_amount": help_request_amount,
+                    "charity_amount": charity_amount,
+                    "campaign_amount": campaign_amount,
+                    "campaign_donations": campaign_donations,
+                },
+                "results": DonationRecordSerializer(donations, many=True).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class SuperAdminDonationSummaryAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        donations = Donation.objects.all()
+        successful_donations = donations.filter(
+            status=Donation.DonationStatus.SUCCESS
+        )
+
+        total_amount = (
+            successful_donations.aggregate(total=Sum("amount"))["total"] or 0
+        )
+
+        help_request_amount = (
+            successful_donations.filter(
+                donation_type=Donation.DonationType.HELP_REQUEST
+            ).aggregate(total=Sum("amount"))["total"]
+            or 0
+        )
+
+        charity_amount = (
+            successful_donations.filter(
+                donation_type=Donation.DonationType.CHARITY
+            ).aggregate(total=Sum("amount"))["total"]
+            or 0
+        )
+
+        campaign_amount = (
+            successful_donations.filter(
+                donation_type=Donation.DonationType.CAMPAIGN
+            ).aggregate(total=Sum("amount"))["total"]
+            or 0
+        )
+
+        return Response(
+            {
+                "message": "Donation summary loaded successfully.",
+                "summary": {
+                    "total_donations": donations.count(),
+                    "successful_donations": successful_donations.count(),
+                    "pending_donations": donations.filter(
+                        status=Donation.DonationStatus.PENDING
+                    ).count(),
+                    "failed_donations": donations.filter(
+                        status=Donation.DonationStatus.FAILED
+                    ).count(),
+                    "total_amount": total_amount,
+                    "total_help_request_donations": help_request_amount,
+                    "total_charity_donations": charity_amount,
+                    "total_campaign_donations": campaign_amount,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class DonationStatsAPIView(SuperAdminDonationSummaryAPIView):
+    pass
+
+
+class PublicLedgerListAPIView(generics.ListAPIView):
+    serializer_class = PublicLedgerSerializer
     permission_classes = [permissions.AllowAny]
 
     def get_queryset(self):
         queryset = PublicLedgerEntry.objects.filter(
-            is_public=True,
-            donation__status=Donation.DonationStatus.SUCCESS,
-        ).select_related("donation")
+            is_public=True
+        ).select_related("donation").order_by("-donated_at")
 
-        donation_type = self.request.query_params.get("donation_type")
-        search = self.request.query_params.get("search")
-
-        if donation_type:
-            queryset = queryset.filter(donation_type=donation_type)
+        search = self.request.query_params.get("search", "").strip()
+        donation_type = self.request.query_params.get("donation_type", "").strip()
 
         if search:
             queryset = queryset.filter(
-                transaction_id__icontains=search
-            ) | queryset.filter(
-                receiver_display_name__icontains=search
+                Q(transaction_id__icontains=search)
+                | Q(donor_display_name__icontains=search)
+                | Q(receiver_display_name__icontains=search)
+                | Q(donation__message__icontains=search)
             )
+
+        if donation_type:
+            queryset = queryset.filter(donation_type=donation_type)
 
         return queryset
 
 
 class PublicLedgerDetailAPIView(generics.RetrieveAPIView):
-    """
-    Public can trace donation by transaction id.
-    """
-
-    serializer_class = PublicLedgerEntrySerializer
+    serializer_class = PublicLedgerSerializer
     permission_classes = [permissions.AllowAny]
     lookup_field = "transaction_id"
 
     def get_queryset(self):
         return PublicLedgerEntry.objects.filter(
-            is_public=True,
-            donation__status=Donation.DonationStatus.SUCCESS,
+            is_public=True
         ).select_related("donation")
-
-
-class SuperAdminDonationListAPIView(generics.ListAPIView):
-    """
-    Custom SuperAdmin dashboard donation list.
-    Not Django admin.
-    """
-
-    serializer_class = DonationListSerializer
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
-
-    def get_queryset(self):
-        queryset = Donation.objects.select_related(
-            "donor",
-            "help_request",
-            "charity",
-            "campaign",
-            "campaign__charity",
-        )
-
-        status_filter = self.request.query_params.get("status")
-        donation_type = self.request.query_params.get("donation_type")
-
-        if status_filter:
-            queryset = queryset.filter(status=status_filter)
-
-        if donation_type:
-            queryset = queryset.filter(donation_type=donation_type)
-
-        return queryset
-
-
-class SuperAdminDonationSummaryAPIView(APIView):
-    """
-    Donation summary for custom SuperAdmin dashboard.
-    """
-
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
-
-    def get(self, request):
-        all_success = Donation.objects.filter(status=Donation.DonationStatus.SUCCESS)
-
-        total_amount = all_success.aggregate(total=Sum("amount"))["total"] or 0
-
-        help_request_total = all_success.filter(
-            donation_type=Donation.DonationType.HELP_REQUEST
-        ).aggregate(total=Sum("amount"))["total"] or 0
-
-        charity_total = all_success.filter(
-            donation_type=Donation.DonationType.CHARITY
-        ).aggregate(total=Sum("amount"))["total"] or 0
-
-        campaign_total = all_success.filter(
-            donation_type=Donation.DonationType.CAMPAIGN
-        ).aggregate(total=Sum("amount"))["total"] or 0
-
-        return Response(
-            {
-                "total_donations": all_success.count(),
-                "total_amount": total_amount,
-                "total_help_request_donations": help_request_total,
-                "total_charity_donations": charity_total,
-                "total_campaign_donations": campaign_total,
-            },
-            status=status.HTTP_200_OK,
-        )

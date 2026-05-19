@@ -11,6 +11,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.common.permissions import IsSuperAdmin
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification, notify_superadmins
 
 from .models import User
 from .serializers import (
@@ -47,6 +49,22 @@ class RegisterAPIView(generics.CreateAPIView):
         user = serializer.save()
 
         if user.role == User.UserRole.CHARITY:
+            notify_superadmins(
+                notification_type=Notification.NotificationType.GENERAL,
+                title="New charity registration pending",
+                message=(
+                    f"{user.email} registered as a charity account. "
+                    f"Registration No: {user.charity_registration_number}."
+                ),
+                target=user,
+                target_url="/superadmin/charities",
+                metadata={
+                    "user_id": user.id,
+                    "email": user.email,
+                    "charity_registration_number": user.charity_registration_number,
+                },
+            )
+
             return Response(
                 {
                     "message": "Charity registration submitted successfully. Please wait for SuperAdmin approval.",
@@ -279,6 +297,25 @@ class ApproveCharityAccountAPIView(APIView):
             },
         )
 
+        create_notification(
+            recipient=user,
+            notification_type=Notification.NotificationType.CHARITY_ACCOUNT_APPROVED,
+            title="Charity account approved",
+            message=(
+                "Your charity account and organization profile have been approved. "
+                "You can now login and use the charity dashboard."
+            ),
+            target=user,
+            target_url="/charity/dashboard",
+            metadata={
+                "user_id": user.id,
+                "email": user.email,
+                "charity_id": charity.id,
+                "organization_name": charity.organization_name,
+                "charity_registration_number": user.charity_registration_number,
+            },
+        )
+
         return Response(
             {
                 "message": "Charity account and organization profile approved successfully.",
@@ -363,6 +400,21 @@ class RejectCharityAccountAPIView(APIView):
                     "rejection_reason": charity.rejection_reason,
                 },
             )
+
+        create_notification(
+            recipient=user,
+            notification_type=Notification.NotificationType.CHARITY_ACCOUNT_REJECTED,
+            title="Charity account rejected",
+            message=rejection_reason or "Your charity account was rejected by SuperAdmin.",
+            target=user,
+            target_url="/login",
+            metadata={
+                "user_id": user.id,
+                "email": user.email,
+                "charity_registration_number": user.charity_registration_number,
+                "rejection_reason": rejection_reason or "Rejected by SuperAdmin.",
+            },
+        )
 
         return Response(
             {
@@ -589,6 +641,20 @@ class SuperAdminBlockUserAPIView(APIView):
             },
         )
 
+        create_notification(
+            recipient=user,
+            notification_type=Notification.NotificationType.SYSTEM_ALERT,
+            title="Account blocked",
+            message="Your account has been blocked by SuperAdmin.",
+            target=user,
+            target_url="/login",
+            metadata={
+                "user_id": user.id,
+                "email": user.email,
+                "role": user.role,
+            },
+        )
+
         return Response(
             {
                 "message": "User blocked successfully.",
@@ -635,6 +701,20 @@ class SuperAdminUnblockUserAPIView(APIView):
             severity=AuditLog.Severity.MEDIUM,
             target=user,
             message=f"User {user.email} was unblocked by SuperAdmin.",
+            metadata={
+                "user_id": user.id,
+                "email": user.email,
+                "role": user.role,
+            },
+        )
+
+        create_notification(
+            recipient=user,
+            notification_type=Notification.NotificationType.SYSTEM_ALERT,
+            title="Account unblocked",
+            message="Your account has been unblocked by SuperAdmin.",
+            target=user,
+            target_url="/login",
             metadata={
                 "user_id": user.id,
                 "email": user.email,

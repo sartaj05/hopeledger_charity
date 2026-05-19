@@ -74,10 +74,14 @@ class HelpRequestCreateSerializer(serializers.ModelSerializer):
 
     def validate_required_amount(self, value):
         if value <= 0:
-            raise serializers.ValidationError("Required amount must be greater than zero.")
+            raise serializers.ValidationError(
+                "Required amount must be greater than zero."
+            )
 
         if value > 10000000:
-            raise serializers.ValidationError("Required amount is too high for one request.")
+            raise serializers.ValidationError(
+                "Required amount is too high for one request."
+            )
 
         return value
 
@@ -94,7 +98,9 @@ class HelpRequestCreateSerializer(serializers.ModelSerializer):
             )
 
         if user.is_blocked:
-            raise serializers.ValidationError("Blocked users cannot create help requests.")
+            raise serializers.ValidationError(
+                "Blocked users cannot create help requests."
+            )
 
         return attrs
 
@@ -130,6 +136,7 @@ class HelpRequestListSerializer(serializers.ModelSerializer):
             "state",
             "category",
             "title",
+            "reason",
             "required_amount",
             "received_amount",
             "remaining_amount",
@@ -140,6 +147,7 @@ class HelpRequestListSerializer(serializers.ModelSerializer):
             "is_blocked",
             "can_receive_donations",
             "created_at",
+            "updated_at",
         )
 
 
@@ -238,7 +246,6 @@ class HelpRequestDocumentUploadSerializer(serializers.ModelSerializer):
             )
 
         allowed_extensions = [".pdf", ".jpg", ".jpeg", ".png"]
-
         file_name = value.name.lower()
 
         if not any(file_name.endswith(ext) for ext in allowed_extensions):
@@ -250,6 +257,14 @@ class HelpRequestDocumentUploadSerializer(serializers.ModelSerializer):
 
 
 class HelpRequestApprovalSerializer(serializers.Serializer):
+    note = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=500,
+    )
+
+
+class HelpRequestVerificationSerializer(serializers.Serializer):
     note = serializers.CharField(
         required=False,
         allow_blank=True,

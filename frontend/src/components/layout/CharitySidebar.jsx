@@ -1,5 +1,6 @@
 import {
   BadgeCheck,
+  Bell,
   Building2,
   ClipboardList,
   HandCoins,
@@ -16,6 +17,11 @@ const menuItems = [
     label: "Dashboard",
     path: "/charity/dashboard",
     icon: Home,
+  },
+  {
+    label: "Notifications",
+    path: "/charity/notifications",
+    icon: Bell,
   },
   {
     label: "Registration Status",
@@ -85,7 +91,7 @@ function CharitySidebar() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-4">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-4 pb-4">
           {menuItems.map((item) => {
             const Icon = item.icon;
 

@@ -1,8 +1,10 @@
 import {
   BarChart3,
+  Bell,
   Building2,
   ClipboardCheck,
   ClipboardList,
+  FileClock,
   HandCoins,
   Home,
   LogOut,
@@ -11,12 +13,17 @@ import {
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
-import { FileClock } from "lucide-react";
+
 const menuItems = [
   {
     label: "Dashboard",
     path: "/superadmin/dashboard",
     icon: Home,
+  },
+  {
+    label: "Notifications",
+    path: "/superadmin/notifications",
+    icon: Bell,
   },
   {
     label: "Users",
@@ -57,7 +64,7 @@ const menuItems = [
     label: "Audit Logs",
     path: "/superadmin/audit-logs",
     icon: FileClock,
-  }
+  },
 ];
 
 function SuperAdminSidebar() {

@@ -1,7 +1,7 @@
 import {
+  ArrowLeft,
   Bell,
   CheckCheck,
-  CheckCircle2,
   Clock,
   Eye,
   Loader2,
@@ -9,15 +9,17 @@ import {
   RefreshCw,
   Search,
   Trash2,
-  XCircle,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
 import axiosInstance from "../../api/axiosInstance";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 
 function NotificationsPage() {
-  const [notifications, setNotifications] = useState([]);
+  const navigate = useNavigate();
 
+  const [notifications, setNotifications] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
 
@@ -125,9 +127,7 @@ function NotificationsPage() {
   }
 
   async function deleteNotification(notificationId) {
-    const confirmDelete = window.confirm(
-      "Delete this notification? Tiny digital paperwork, gone forever."
-    );
+    const confirmDelete = window.confirm("Delete this notification?");
 
     if (!confirmDelete) return;
 
@@ -144,7 +144,7 @@ function NotificationsPage() {
       setError(
         err.response?.data?.detail ||
           err.response?.data?.message ||
-          "Delete failed. If your backend does not support DELETE, ignore this button or add the API later."
+          "Unable to delete notification."
       );
     } finally {
       setActionLoadingKey("");
@@ -156,11 +156,7 @@ function NotificationsPage() {
     const unread = notifications.filter((item) => !item.is_read).length;
     const read = notifications.filter((item) => item.is_read).length;
 
-    return {
-      total,
-      unread,
-      read,
-    };
+    return { total, unread, read };
   }, [notifications]);
 
   if (loading) {
@@ -168,14 +164,23 @@ function NotificationsPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-7xl space-y-5">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="mb-4 inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeft size={17} />
+            Back
+          </button>
+
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             Notifications
           </p>
 
-          <h1 className="mt-2 text-3xl font-bold text-slate-950">
+          <h1 className="mt-1 text-3xl font-bold text-slate-950">
             Notification Center
           </h1>
 
@@ -223,7 +228,7 @@ function NotificationsPage() {
         </div>
       )}
 
-      <section className="grid gap-5 md:grid-cols-3">
+      <section className="grid gap-4 md:grid-cols-3">
         <SummaryCard
           title="Total Notifications"
           value={summary.total}
@@ -233,10 +238,10 @@ function NotificationsPage() {
         <SummaryCard title="Read" value={summary.read} icon={MailOpen} />
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
         <form
           onSubmit={handleSearch}
-          className="grid gap-4 lg:grid-cols-[1fr_auto_auto]"
+          className="grid gap-4 lg:grid-cols-[1fr_220px_140px]"
         >
           <div className="relative">
             <Search
@@ -273,7 +278,7 @@ function NotificationsPage() {
         </form>
       </section>
 
-      <section className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="border-b border-slate-200 bg-slate-50 px-6 py-4">
           <h2 className="text-lg font-bold text-slate-950">
             Notifications List
@@ -293,7 +298,7 @@ function NotificationsPage() {
 
             <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
               When approvals, donations, or system events happen, notifications
-              will appear here. The silence is suspicious, but acceptable.
+              will appear here.
             </p>
           </div>
         ) : (
@@ -323,11 +328,7 @@ function NotificationItem({
   const isUnread = !notification.is_read;
 
   return (
-    <div
-      className={`p-5 transition ${
-        isUnread ? "bg-blue-50/50" : "bg-white hover:bg-slate-50"
-      }`}
-    >
+    <div className={isUnread ? "bg-blue-50/50 p-5" : "bg-white p-5"}>
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex gap-4">
           <div
@@ -420,9 +421,9 @@ function NotificationItem({
 
 function SummaryCard({ title, value, icon: Icon }) {
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
-        <Icon size={24} />
+    <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+        <Icon size={22} />
       </div>
 
       <p className="text-sm font-bold text-slate-500">{title}</p>

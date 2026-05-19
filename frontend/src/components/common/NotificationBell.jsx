@@ -1,10 +1,27 @@
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+
 import axiosInstance from "../../api/axiosInstance";
+import { getCurrentUser } from "../../utils/authStorage";
+
+function getNotificationPath() {
+  const user = getCurrentUser();
+
+  if (user?.role === "SUPERADMIN") {
+    return "/superadmin/notifications";
+  }
+
+  if (user?.role === "CHARITY") {
+    return "/charity/notifications";
+  }
+
+  return "/user/notifications";
+}
 
 function NotificationBell() {
   const dropdownRef = useRef(null);
+  const notificationPath = getNotificationPath();
 
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -51,7 +68,7 @@ function NotificationBell() {
       await axiosInstance.post("/notifications/read-all/");
       await fetchNotifications();
     } catch (err) {
-      // Bell should not explode the layout because one API had a bad morning.
+      // Header should not explode because notifications had a bad morning.
     } finally {
       setActionLoading(false);
     }
@@ -143,7 +160,7 @@ function NotificationBell() {
                 {notifications.map((item) => (
                   <Link
                     key={item.id}
-                    to="/notifications"
+                    to={notificationPath}
                     onClick={() => setOpen(false)}
                     className={`block px-5 py-4 hover:bg-slate-50 ${
                       !item.is_read ? "bg-blue-50/60" : "bg-white"
@@ -178,7 +195,7 @@ function NotificationBell() {
 
           <div className="border-t border-slate-200 bg-white p-3">
             <Link
-              to="/notifications"
+              to={notificationPath}
               onClick={() => setOpen(false)}
               className="flex w-full items-center justify-center rounded-full bg-slate-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
             >

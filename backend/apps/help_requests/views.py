@@ -1,28 +1,102 @@
+from django.db.models import Q, Sum
 from django.utils import timezone
+
 from rest_framework import generics, permissions, status
-from rest_framework.parsers import FormParser, MultiPartParser
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.common.permissions import IsNormalUser, IsOwnerOrSuperAdmin, IsSuperAdmin
+from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
+from apps.common.permissions import IsSuperAdmin
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification, notify_superadmins
 
 from .models import HelpRequest, HelpRequestDocument
 from .serializers import (
-    HelpRequestApprovalSerializer,
     HelpRequestCreateSerializer,
     HelpRequestDetailSerializer,
-    HelpRequestDocumentUploadSerializer,
+    HelpRequestDocumentSerializer,
     HelpRequestListSerializer,
     HelpRequestRejectionSerializer,
+    HelpRequestVerificationSerializer,
 )
 
 
-class HelpRequestCreateListAPIView(generics.ListCreateAPIView):
-    """
-    Normal user can create and list own help requests.
-    """
+def get_help_request_pending_queryset():
+    return HelpRequest.objects.filter(
+        verification_status=HelpRequest.VerificationStatus.PENDING,
+        is_blocked=False,
+    )
 
-    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+
+def get_help_request_verified_queryset():
+    return HelpRequest.objects.filter(
+        verification_status=HelpRequest.VerificationStatus.VERIFIED,
+        is_public=True,
+        is_blocked=False,
+    )
+
+
+def get_help_request_rejected_queryset():
+    return HelpRequest.objects.filter(
+        verification_status=HelpRequest.VerificationStatus.REJECTED,
+    )
+
+
+def set_help_request_verified(help_request, request):
+    help_request.verification_status = HelpRequest.VerificationStatus.VERIFIED
+    help_request.is_public = True
+    help_request.is_blocked = False
+    help_request.verified_by = request.user
+    help_request.verified_at = timezone.now()
+    help_request.rejection_reason = ""
+
+    help_request.save(
+        update_fields=[
+            "verification_status",
+            "is_public",
+            "is_blocked",
+            "verified_by",
+            "verified_at",
+            "rejection_reason",
+            "updated_at",
+        ]
+    )
+
+
+def set_help_request_rejected(help_request, rejection_reason):
+    help_request.verification_status = HelpRequest.VerificationStatus.REJECTED
+    help_request.is_public = False
+    help_request.is_blocked = False
+    help_request.rejection_reason = rejection_reason
+
+    help_request.save(
+        update_fields=[
+            "verification_status",
+            "is_public",
+            "is_blocked",
+            "rejection_reason",
+            "updated_at",
+        ]
+    )
+
+
+def set_help_request_blocked(help_request):
+    help_request.is_blocked = True
+    help_request.is_public = False
+
+    help_request.save(
+        update_fields=[
+            "is_blocked",
+            "is_public",
+            "updated_at",
+        ]
+    )
+
+
+class HelpRequestCreateListAPIView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAuthenticated]
 
     def get_serializer_class(self):
         if self.request.method == "POST":
@@ -33,171 +107,203 @@ class HelpRequestCreateListAPIView(generics.ListCreateAPIView):
     def get_queryset(self):
         return HelpRequest.objects.filter(
             requester=self.request.user
-        ).select_related("requester")
+        ).order_by("-created_at")
+
+    def perform_create(self, serializer):
+        help_request = serializer.save()
+
+        notify_superadmins(
+            notification_type=Notification.NotificationType.GENERAL,
+            title="New help request pending verification",
+            message=(
+                f"{help_request.full_name} submitted help request "
+                f"'{help_request.title}'."
+            ),
+            target=help_request,
+            target_url="/superadmin/help-requests",
+            metadata={
+                "help_request_id": help_request.id,
+                "requester_id": self.request.user.id,
+                "requester_email": self.request.user.email,
+                "required_amount": str(help_request.required_amount),
+            },
+        )
 
 
-class MyHelpRequestDetailAPIView(generics.RetrieveUpdateAPIView):
-    """
-    Normal user can view/update own help request only while it is still pending.
-    """
-
-    serializer_class = HelpRequestDetailSerializer
-    permission_classes = [permissions.IsAuthenticated, IsNormalUser, IsOwnerOrSuperAdmin]
+class MyHelpRequestListAPIView(generics.ListAPIView):
+    serializer_class = HelpRequestListSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
         return HelpRequest.objects.filter(
             requester=self.request.user
-        ).prefetch_related("documents").select_related("requester", "verified_by")
+        ).order_by("-created_at")
 
-    def update(self, request, *args, **kwargs):
-        help_request = self.get_object()
 
-        if help_request.verification_status != HelpRequest.VerificationStatus.PENDING:
-            return Response(
-                {
-                    "message": "Only pending help requests can be updated."
-                },
-                status=status.HTTP_400_BAD_REQUEST,
+class MyHelpRequestDetailAPIView(generics.RetrieveAPIView):
+    serializer_class = HelpRequestDetailSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return HelpRequest.objects.filter(requester=self.request.user)
+
+
+class PublicVerifiedHelpRequestListAPIView(generics.ListAPIView):
+    serializer_class = HelpRequestListSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        queryset = get_help_request_verified_queryset()
+
+        search = self.request.query_params.get("search", "").strip()
+        category = self.request.query_params.get("category", "").strip()
+
+        if search:
+            queryset = queryset.filter(
+                Q(title__icontains=search)
+                | Q(full_name__icontains=search)
+                | Q(reason__icontains=search)
+                | Q(city__icontains=search)
+                | Q(state__icontains=search)
             )
 
-        return super().update(request, *args, **kwargs)
+        if category:
+            queryset = queryset.filter(category=category)
+
+        return queryset.order_by("-created_at")
+
+
+class PublicVerifiedHelpRequestDetailAPIView(generics.RetrieveAPIView):
+    serializer_class = HelpRequestDetailSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        return get_help_request_verified_queryset()
+
+
+# Backward-compatible aliases, because route names already changed once.
+PublicHelpRequestListAPIView = PublicVerifiedHelpRequestListAPIView
+PublicHelpRequestDetailAPIView = PublicVerifiedHelpRequestDetailAPIView
 
 
 class HelpRequestDocumentUploadAPIView(generics.CreateAPIView):
-    """
-    Normal user uploads document for own pending help request.
-    """
-
-    serializer_class = HelpRequestDocumentUploadSerializer
-    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
-    parser_classes = [MultiPartParser, FormParser]
+    serializer_class = HelpRequestDocumentSerializer
+    permission_classes = [permissions.IsAuthenticated]
 
     def perform_create(self, serializer):
+        help_request_id = self.kwargs.get("pk")
+
         help_request = generics.get_object_or_404(
             HelpRequest,
-            pk=self.kwargs["pk"],
+            id=help_request_id,
             requester=self.request.user,
         )
-
-        if help_request.verification_status != HelpRequest.VerificationStatus.PENDING:
-            raise ValueError("Documents can be uploaded only for pending help requests.")
 
         serializer.save(
             help_request=help_request,
             uploaded_by=self.request.user,
         )
 
-    def create(self, request, *args, **kwargs):
+
+class HelpRequestDocumentListAPIView(generics.ListAPIView):
+    serializer_class = HelpRequestDocumentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        help_request_id = self.kwargs.get("pk") or self.kwargs.get("request_id")
+
         help_request = generics.get_object_or_404(
             HelpRequest,
-            pk=self.kwargs["pk"],
-            requester=request.user,
+            id=help_request_id,
         )
 
-        if help_request.verification_status != HelpRequest.VerificationStatus.PENDING:
-            return Response(
-                {
-                    "message": "Documents can be uploaded only for pending help requests."
+        is_owner = help_request.requester == self.request.user
+        is_superadmin = (
+            self.request.user.is_authenticated
+            and getattr(self.request.user, "role", None) == "SUPERADMIN"
+        )
+
+        if not is_owner and not is_superadmin:
+            raise PermissionDenied(
+                "You do not have permission to view these documents."
+            )
+
+        return HelpRequestDocument.objects.filter(
+            help_request=help_request
+        ).order_by("-created_at")
+
+
+class SuperAdminHelpRequestListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        help_requests = HelpRequest.objects.select_related("requester").order_by(
+            "-created_at"
+        )
+
+        pending = get_help_request_pending_queryset().select_related(
+            "requester"
+        ).order_by("-created_at")
+
+        verified = HelpRequest.objects.filter(
+            verification_status=HelpRequest.VerificationStatus.VERIFIED
+        ).select_related("requester").order_by("-updated_at")
+
+        rejected = get_help_request_rejected_queryset().select_related(
+            "requester"
+        ).order_by("-updated_at")
+
+        blocked_count = HelpRequest.objects.filter(is_blocked=True).count()
+
+        return Response(
+            {
+                "message": "Help request records loaded successfully.",
+                "summary": {
+                    "total_count": help_requests.count(),
+                    "pending_count": pending.count(),
+                    "verified_count": verified.count(),
+                    "rejected_count": rejected.count(),
+                    "blocked_count": blocked_count,
                 },
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-
-        return super().create(request, *args, **kwargs)
-
-
-class PublicVerifiedHelpRequestListAPIView(generics.ListAPIView):
-    """
-    Public can see only verified and public help requests.
-    """
-
-    serializer_class = HelpRequestListSerializer
-    permission_classes = [permissions.AllowAny]
-
-    def get_queryset(self):
-        queryset = HelpRequest.objects.filter(
-            verification_status=HelpRequest.VerificationStatus.VERIFIED,
-            is_public=True,
-            is_blocked=False,
-        ).select_related("requester")
-
-        category = self.request.query_params.get("category")
-        state = self.request.query_params.get("state")
-        city = self.request.query_params.get("city")
-        search = self.request.query_params.get("search")
-
-        if category:
-            queryset = queryset.filter(category=category)
-
-        if state:
-            queryset = queryset.filter(state__icontains=state)
-
-        if city:
-            queryset = queryset.filter(city__icontains=city)
-
-        if search:
-            queryset = queryset.filter(title__icontains=search) | queryset.filter(
-                reason__icontains=search
-            )
-
-        return queryset
-
-
-class PublicVerifiedHelpRequestDetailAPIView(generics.RetrieveAPIView):
-    """
-    Public can see detail of verified help request.
-    """
-
-    serializer_class = HelpRequestDetailSerializer
-    permission_classes = [permissions.AllowAny]
-
-    def get_queryset(self):
-        return HelpRequest.objects.filter(
-            verification_status=HelpRequest.VerificationStatus.VERIFIED,
-            is_public=True,
-            is_blocked=False,
-        ).prefetch_related("documents").select_related("requester", "verified_by")
+                "pending": HelpRequestListSerializer(pending, many=True).data,
+                "verified": HelpRequestListSerializer(verified, many=True).data,
+                "rejected": HelpRequestListSerializer(rejected, many=True).data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class PendingHelpRequestListAPIView(generics.ListAPIView):
-    """
-    SuperAdmin sees pending help requests.
-    """
-
     serializer_class = HelpRequestListSerializer
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get_queryset(self):
-        return HelpRequest.objects.filter(
-            verification_status=HelpRequest.VerificationStatus.PENDING
-        ).select_related("requester")
+        return get_help_request_pending_queryset().select_related(
+            "requester"
+        ).order_by("-created_at")
 
 
 class SuperAdminHelpRequestDetailAPIView(generics.RetrieveAPIView):
-    """
-    SuperAdmin sees any help request detail.
-    """
-
     serializer_class = HelpRequestDetailSerializer
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
-    queryset = HelpRequest.objects.prefetch_related("documents").select_related(
+    queryset = HelpRequest.objects.select_related(
         "requester",
         "verified_by",
-    )
+    ).prefetch_related("documents").all()
 
 
 class VerifyHelpRequestAPIView(APIView):
-    """
-    SuperAdmin verifies help request and makes it public.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
-        serializer = HelpRequestApprovalSerializer(data=request.data)
+        serializer = HelpRequestVerificationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        help_request = generics.get_object_or_404(HelpRequest, pk=pk)
+        help_request = generics.get_object_or_404(
+            HelpRequest.objects.select_related("requester"),
+            pk=pk,
+        )
 
         if help_request.verification_status == HelpRequest.VerificationStatus.VERIFIED:
             return Response(
@@ -205,22 +311,37 @@ class VerifyHelpRequestAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        help_request.verification_status = HelpRequest.VerificationStatus.VERIFIED
-        help_request.is_public = True
-        help_request.is_blocked = False
-        help_request.verified_by = request.user
-        help_request.verified_at = timezone.now()
-        help_request.rejection_reason = ""
-        help_request.save(
-            update_fields=[
-                "verification_status",
-                "is_public",
-                "is_blocked",
-                "verified_by",
-                "verified_at",
-                "rejection_reason",
-                "updated_at",
-            ]
+        set_help_request_verified(help_request, request)
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_APPROVED,
+            severity=AuditLog.Severity.MEDIUM,
+            target=help_request,
+            message=f"Help request '{help_request.title}' was verified.",
+            metadata={
+                "help_request_id": help_request.id,
+                "requester_id": help_request.requester_id,
+                "required_amount": str(help_request.required_amount),
+                "note": serializer.validated_data.get("note", ""),
+            },
+        )
+
+        create_notification(
+            recipient=help_request.requester,
+            notification_type=Notification.NotificationType.HELP_REQUEST_APPROVED,
+            title="Help request verified",
+            message=(
+                f"Your help request '{help_request.title}' has been verified "
+                "and is now public."
+            ),
+            target=help_request,
+            target_url="/user/help-requests",
+            metadata={
+                "help_request_id": help_request.id,
+                "required_amount": str(help_request.required_amount),
+                "note": serializer.validated_data.get("note", ""),
+            },
         )
 
         return Response(
@@ -233,38 +354,45 @@ class VerifyHelpRequestAPIView(APIView):
 
 
 class RejectHelpRequestAPIView(APIView):
-    """
-    SuperAdmin rejects help request.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
         serializer = HelpRequestRejectionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        help_request = generics.get_object_or_404(HelpRequest, pk=pk)
+        help_request = generics.get_object_or_404(
+            HelpRequest.objects.select_related("requester"),
+            pk=pk,
+        )
 
-        if help_request.verification_status == HelpRequest.VerificationStatus.REJECTED:
-            return Response(
-                {"message": "This help request is already rejected."},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        rejection_reason = serializer.validated_data["rejection_reason"]
 
-        help_request.verification_status = HelpRequest.VerificationStatus.REJECTED
-        help_request.is_public = False
-        help_request.verified_by = None
-        help_request.verified_at = None
-        help_request.rejection_reason = serializer.validated_data["rejection_reason"]
-        help_request.save(
-            update_fields=[
-                "verification_status",
-                "is_public",
-                "verified_by",
-                "verified_at",
-                "rejection_reason",
-                "updated_at",
-            ]
+        set_help_request_rejected(help_request, rejection_reason)
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_REJECTED,
+            severity=AuditLog.Severity.HIGH,
+            target=help_request,
+            message=f"Help request '{help_request.title}' was rejected.",
+            metadata={
+                "help_request_id": help_request.id,
+                "requester_id": help_request.requester_id,
+                "rejection_reason": rejection_reason,
+            },
+        )
+
+        create_notification(
+            recipient=help_request.requester,
+            notification_type=Notification.NotificationType.HELP_REQUEST_REJECTED,
+            title="Help request rejected",
+            message=rejection_reason,
+            target=help_request,
+            target_url="/user/help-requests",
+            metadata={
+                "help_request_id": help_request.id,
+                "rejection_reason": rejection_reason,
+            },
         )
 
         return Response(
@@ -277,20 +405,79 @@ class RejectHelpRequestAPIView(APIView):
 
 
 class BlockHelpRequestAPIView(APIView):
-    """
-    SuperAdmin blocks verified/help request from public donation.
-    """
-
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
-        help_request = generics.get_object_or_404(HelpRequest, pk=pk)
+        help_request = generics.get_object_or_404(
+            HelpRequest.objects.select_related("requester"),
+            pk=pk,
+        )
 
-        help_request.is_blocked = True
-        help_request.is_public = False
-        help_request.save(update_fields=["is_blocked", "is_public", "updated_at"])
+        set_help_request_blocked(help_request)
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_REJECTED,
+            severity=AuditLog.Severity.HIGH,
+            target=help_request,
+            message=f"Help request '{help_request.title}' was blocked.",
+            metadata={
+                "help_request_id": help_request.id,
+                "requester_id": help_request.requester_id,
+            },
+        )
+
+        create_notification(
+            recipient=help_request.requester,
+            notification_type=Notification.NotificationType.SYSTEM_ALERT,
+            title="Help request blocked",
+            message=f"Your help request '{help_request.title}' has been blocked.",
+            target=help_request,
+            target_url="/user/help-requests",
+            metadata={
+                "help_request_id": help_request.id,
+            },
+        )
 
         return Response(
-            {"message": "Help request blocked successfully."},
+            {
+                "message": "Help request blocked successfully.",
+                "help_request": HelpRequestDetailSerializer(help_request).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class HelpRequestStatsAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        total_required = HelpRequest.objects.aggregate(
+            total=Sum("required_amount")
+        )["total"] or 0
+
+        total_received = HelpRequest.objects.aggregate(
+            total=Sum("received_amount")
+        )["total"] or 0
+
+        data = {
+            "total_help_requests": HelpRequest.objects.count(),
+            "pending_help_requests": get_help_request_pending_queryset().count(),
+            "verified_help_requests": HelpRequest.objects.filter(
+                verification_status=HelpRequest.VerificationStatus.VERIFIED
+            ).count(),
+            "rejected_help_requests": get_help_request_rejected_queryset().count(),
+            "blocked_help_requests": HelpRequest.objects.filter(
+                is_blocked=True
+            ).count(),
+            "total_required_amount": total_required,
+            "total_received_amount": total_received,
+        }
+
+        return Response(
+            {
+                "message": "Help request stats loaded successfully.",
+                "stats": data,
+            },
             status=status.HTTP_200_OK,
         )

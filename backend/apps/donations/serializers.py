@@ -213,6 +213,9 @@ class DonationListSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    help_request_id = serializers.IntegerField(source="help_request.id", read_only=True)
+    help_request_title = serializers.CharField(source="help_request.title", read_only=True)
+
     class Meta:
         model = Donation
         fields = (
@@ -232,6 +235,8 @@ class DonationListSerializer(serializers.ModelSerializer):
             "campaign_title",
             "charity_id",
             "charity_name",
+            "help_request_id",
+            "help_request_title",
             "created_at",
         )
 
@@ -250,6 +255,9 @@ class DonationDetailSerializer(serializers.ModelSerializer):
         read_only=True,
     )
 
+    help_request_id = serializers.IntegerField(source="help_request.id", read_only=True)
+    help_request_title = serializers.CharField(source="help_request.title", read_only=True)
+
     class Meta:
         model = Donation
         fields = (
@@ -259,6 +267,8 @@ class DonationDetailSerializer(serializers.ModelSerializer):
             "donor_email",
             "donation_type",
             "help_request",
+            "help_request_id",
+            "help_request_title",
             "charity",
             "charity_id",
             "charity_name",
@@ -278,6 +288,10 @@ class DonationDetailSerializer(serializers.ModelSerializer):
         )
 
 
+class DonationRecordSerializer(DonationDetailSerializer):
+    pass
+
+
 class PublicLedgerEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = PublicLedgerEntry
@@ -289,12 +303,21 @@ class PublicLedgerEntrySerializer(serializers.ModelSerializer):
             "donation_type",
             "amount",
             "donated_at",
+            "is_public",
             "created_at",
         )
 
 
+class PublicLedgerSerializer(PublicLedgerEntrySerializer):
+    pass
+
+
 class DonationSummarySerializer(serializers.Serializer):
     total_donations = serializers.IntegerField()
+    successful_donations = serializers.IntegerField(required=False)
+    pending_donations = serializers.IntegerField(required=False)
+    failed_donations = serializers.IntegerField(required=False)
+
     total_amount = serializers.DecimalField(max_digits=12, decimal_places=2)
     total_help_request_donations = serializers.DecimalField(
         max_digits=12,

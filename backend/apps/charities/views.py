@@ -9,6 +9,8 @@ from rest_framework.views import APIView
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.common.permissions import IsCharityUser, IsSuperAdmin
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification, notify_superadmins
 
 from .models import CharityCampaign, CharityOrganization
 from .serializers import (
@@ -32,6 +34,22 @@ def get_user_charity_profile(user):
 class CharityOrganizationCreateAPIView(generics.CreateAPIView):
     serializer_class = CharityOrganizationCreateSerializer
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def perform_create(self, serializer):
+        charity = serializer.save(user=self.request.user)
+
+        notify_superadmins(
+            notification_type=Notification.NotificationType.GENERAL,
+            title="New charity profile submitted",
+            message=f"{charity.organization_name} submitted an organization profile for approval.",
+            target=charity,
+            target_url="/superadmin/charities",
+            metadata={
+                "charity_id": charity.id,
+                "organization_name": charity.organization_name,
+                "user_id": charity.user_id,
+            },
+        )
 
 
 class CharityOrganizationListAPIView(generics.ListAPIView):
@@ -151,6 +169,19 @@ class ApproveCharityAPIView(APIView):
             },
         )
 
+        create_notification(
+            recipient=charity.user,
+            notification_type=Notification.NotificationType.CHARITY_PROFILE_APPROVED,
+            title="Charity profile approved",
+            message=f"Your charity profile '{charity.organization_name}' has been approved.",
+            target=charity,
+            target_url="/charity/dashboard",
+            metadata={
+                "charity_id": charity.id,
+                "organization_name": charity.organization_name,
+            },
+        )
+
         return Response(
             {
                 "message": "Charity approved successfully.",
@@ -215,6 +246,20 @@ class RejectCharityAPIView(APIView):
                 "charity_id": charity.id,
                 "user_id": charity.user_id,
                 "verification_status": charity.verification_status,
+                "rejection_reason": charity.rejection_reason,
+            },
+        )
+
+        create_notification(
+            recipient=charity.user,
+            notification_type=Notification.NotificationType.CHARITY_PROFILE_REJECTED,
+            title="Charity profile rejected",
+            message=charity.rejection_reason or "Your charity profile was rejected by SuperAdmin.",
+            target=charity,
+            target_url="/charity/profile",
+            metadata={
+                "charity_id": charity.id,
+                "organization_name": charity.organization_name,
                 "rejection_reason": charity.rejection_reason,
             },
         )
@@ -323,10 +368,24 @@ class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
                 }
             )
 
-        serializer.save(
+        campaign = serializer.save(
             charity=charity,
             status=CharityCampaign.CampaignStatus.PENDING,
             is_public=False,
+        )
+
+        notify_superadmins(
+            notification_type=Notification.NotificationType.GENERAL,
+            title="New campaign pending approval",
+            message=f"{charity.organization_name} created campaign '{campaign.title}'.",
+            target=campaign,
+            target_url="/superadmin/campaigns",
+            metadata={
+                "campaign_id": campaign.id,
+                "campaign_title": campaign.title,
+                "charity_id": charity.id,
+                "organization_name": charity.organization_name,
+            },
         )
 
 
@@ -391,7 +450,7 @@ class ApproveCampaignAPIView(APIView):
 
     def post(self, request, pk):
         campaign = generics.get_object_or_404(
-            CharityCampaign.objects.select_related("charity"),
+            CharityCampaign.objects.select_related("charity", "charity__user"),
             pk=pk,
         )
 
@@ -429,6 +488,20 @@ class ApproveCampaignAPIView(APIView):
             },
         )
 
+        create_notification(
+            recipient=campaign.charity.user,
+            notification_type=Notification.NotificationType.CAMPAIGN_APPROVED,
+            title="Campaign approved",
+            message=f"Your campaign '{campaign.title}' has been approved and is now public.",
+            target=campaign,
+            target_url="/charity/campaigns",
+            metadata={
+                "campaign_id": campaign.id,
+                "campaign_title": campaign.title,
+                "charity_id": campaign.charity_id,
+            },
+        )
+
         return Response(
             {
                 "message": "Campaign approved successfully and is now public.",
@@ -443,7 +516,7 @@ class RejectCampaignAPIView(APIView):
 
     def post(self, request, pk):
         campaign = generics.get_object_or_404(
-            CharityCampaign.objects.select_related("charity"),
+            CharityCampaign.objects.select_related("charity", "charity__user"),
             pk=pk,
         )
 
@@ -468,6 +541,20 @@ class RejectCampaignAPIView(APIView):
                 "charity_id": campaign.charity_id,
                 "status": campaign.status,
                 "is_public": campaign.is_public,
+            },
+        )
+
+        create_notification(
+            recipient=campaign.charity.user,
+            notification_type=Notification.NotificationType.CAMPAIGN_REJECTED,
+            title="Campaign rejected",
+            message=f"Your campaign '{campaign.title}' was rejected by SuperAdmin.",
+            target=campaign,
+            target_url="/charity/campaigns",
+            metadata={
+                "campaign_id": campaign.id,
+                "campaign_title": campaign.title,
+                "charity_id": campaign.charity_id,
             },
         )
 
