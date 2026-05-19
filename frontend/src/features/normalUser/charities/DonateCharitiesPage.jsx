@@ -3,7 +3,6 @@ import {
   BadgeCheck,
   Building2,
   HandCoins,
-  HeartHandshake,
   IndianRupee,
   Loader2,
   MapPin,
@@ -13,8 +12,11 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+
 import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
+import { getCurrentUser } from "../../../utils/authStorage";
+import { startRazorpayDonation } from "../../payments/startRazorpayDonation";
 
 function DonateCharitiesPage() {
   const [charities, setCharities] = useState([]);
@@ -109,9 +111,8 @@ function DonateCharitiesPage() {
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Donate directly to SuperAdmin-approved charity organizations. Mock
-            payment only for now, because real payment gateways deserve better
-            than “let us see what happens.” Sadly.
+            Donate directly to SuperAdmin-approved charity organizations using
+            mock payment or Razorpay test payment.
           </p>
         </div>
 
@@ -177,8 +178,7 @@ function DonateCharitiesPage() {
           </h2>
 
           <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-500">
-            Charities appear here only after SuperAdmin approves them. The
-            approval machine is strict, as it should be.
+            Charities appear here only after SuperAdmin approves them.
           </p>
         </section>
       ) : (
@@ -307,6 +307,16 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
     }));
   }
 
+  function getCurrentUserInfo() {
+    const user = getCurrentUser();
+
+    return {
+      donorName: user?.username || user?.email || "",
+      donorEmail: user?.email || "",
+      donorPhone: user?.phone_number || "",
+    };
+  }
+
   function getApiError(err) {
     const data = err.response?.data;
 
@@ -328,7 +338,7 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
     return "Unable to complete donation. Please check details.";
   }
 
-  async function handleSubmit(event) {
+  async function handleMockDonation(event) {
     event.preventDefault();
 
     setLoading(true);
@@ -352,13 +362,51 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
     }
   }
 
+  async function handleRazorpayDonation() {
+    if (!formData.amount) {
+      setError("Please enter donation amount.");
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const userInfo = getCurrentUserInfo();
+
+      await startRazorpayDonation({
+        payload: {
+          donation_type: "CHARITY",
+          charity_id: charity.id,
+          amount: formData.amount,
+          message: formData.message,
+          is_anonymous: formData.is_anonymous,
+          is_public: formData.is_public,
+        },
+        donorName: userInfo.donorName,
+        donorEmail: userInfo.donorEmail,
+        donorPhone: userInfo.donorPhone,
+        onSuccess: (data) => {
+          onSuccess(data?.donation);
+        },
+        onError: (message) => {
+          setError(message);
+        },
+      });
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 px-4 py-6 backdrop-blur-sm">
       <div className="w-full max-w-xl rounded-[2rem] bg-white p-6 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
-              Mock Donation
+              Donation Payment
             </p>
 
             <h2 className="mt-2 text-2xl font-bold text-slate-950">
@@ -379,7 +427,7 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <form onSubmit={handleMockDonation} className="mt-6 space-y-5">
           {error && (
             <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
               {error}
@@ -453,27 +501,48 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
             </label>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
-          >
-            {loading ? (
-              <>
-                <Loader2 size={17} className="animate-spin" />
-                Processing Mock Donation...
-              </>
-            ) : (
-              <>
-                Complete Mock Donation
-                <HandCoins size={17} />
-              </>
-            )}
-          </button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button
+              type="submit"
+              disabled={loading}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-4 text-sm font-bold text-white hover:bg-slate-800 disabled:bg-slate-400"
+            >
+              {loading ? (
+                <>
+                  <Loader2 size={17} className="animate-spin" />
+                  Processing...
+                </>
+              ) : (
+                <>
+                  Mock Donation
+                  <HandCoins size={17} />
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={loading || !formData.amount}
+              onClick={handleRazorpayDonation}
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
+            >
+              {loading ? (
+                <>
+                  <Loader2 size={17} className="animate-spin" />
+                  Starting...
+                </>
+              ) : (
+                <>
+                  Pay with Razorpay
+                  <IndianRupee size={17} />
+                </>
+              )}
+            </button>
+          </div>
 
           <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-800">
-            This is a mock donation for development. Payment gateway integration
-            comes later, because real money and unfinished UI are not friends.
+            Use Mock Donation for development testing, or Razorpay for test
+            gateway payment.
           </div>
         </form>
       </div>
@@ -487,6 +556,7 @@ function AmountBox({ label, value }) {
       <p className="text-xs font-bold uppercase tracking-wide text-slate-500">
         {label}
       </p>
+
       <p className="mt-1 text-sm font-bold text-slate-950">
         {formatMoney(value)}
       </p>
