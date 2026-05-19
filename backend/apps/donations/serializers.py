@@ -7,7 +7,7 @@ from rest_framework import serializers
 from apps.accounts.models import User
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.help_requests.models import HelpRequest
-
+from .services import create_pending_donation
 from .models import Donation, DonationTransaction, PublicLedgerEntry
 
 
@@ -331,3 +331,40 @@ class DonationSummarySerializer(serializers.Serializer):
         max_digits=12,
         decimal_places=2,
     )
+    
+    
+class RazorpayOrderCreateSerializer(DonationCreateSerializer):
+    def create(self, validated_data):
+        request = self.context["request"]
+
+        donation = create_pending_donation(
+            user=request.user,
+            validated_data=validated_data,
+        )
+
+        return donation
+
+
+class RazorpayPaymentVerifySerializer(serializers.Serializer):
+    donation_id = serializers.IntegerField()
+    razorpay_order_id = serializers.CharField(max_length=255)
+    razorpay_payment_id = serializers.CharField(max_length=255)
+    razorpay_signature = serializers.CharField(max_length=500)
+
+    def validate_donation_id(self, value):
+        request = self.context.get("request")
+
+        donation = Donation.objects.filter(
+            id=value,
+            donor=request.user,
+        ).first()
+
+        if not donation:
+            raise serializers.ValidationError("Donation not found.")
+
+        if donation.status == Donation.DonationStatus.SUCCESS:
+            raise serializers.ValidationError("Donation is already successful.")
+
+        self.context["donation"] = donation
+
+        return value

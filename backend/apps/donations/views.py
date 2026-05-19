@@ -17,7 +17,23 @@ from .serializers import (
     PublicLedgerSerializer,
 )
 
+from django.conf import settings
 
+from .serializers import (
+    DonationCreateSerializer,
+    DonationDetailSerializer,
+    DonationListSerializer,
+    DonationRecordSerializer,
+    PublicLedgerSerializer,
+    RazorpayOrderCreateSerializer,
+    RazorpayPaymentVerifySerializer,
+)
+
+from .services import (
+    create_razorpay_order_for_donation,
+    mark_donation_successful_after_payment,
+    verify_razorpay_signature,
+)
 class DonationCreateAPIView(generics.CreateAPIView):
     serializer_class = DonationCreateSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -377,3 +393,180 @@ class PublicLedgerDetailAPIView(generics.RetrieveAPIView):
         return PublicLedgerEntry.objects.filter(
             is_public=True
         ).select_related("donation")
+        
+        
+        
+class RazorpayOrderCreateAPIView(generics.CreateAPIView):
+    serializer_class = RazorpayOrderCreateSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+
+        donation = serializer.save()
+        order = create_razorpay_order_for_donation(donation)
+
+        return Response(
+            {
+                "message": "Razorpay order created successfully.",
+                "key_id": settings.RAZORPAY_KEY_ID,
+                "order": {
+                    "id": order.get("id"),
+                    "amount": order.get("amount"),
+                    "currency": order.get("currency"),
+                    "receipt": order.get("receipt"),
+                    "status": order.get("status"),
+                },
+                "donation": DonationRecordSerializer(donation).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class RazorpayPaymentVerifyAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = RazorpayPaymentVerifySerializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+
+        donation = serializer.context["donation"]
+
+        razorpay_order_id = serializer.validated_data["razorpay_order_id"]
+        razorpay_payment_id = serializer.validated_data["razorpay_payment_id"]
+        razorpay_signature = serializer.validated_data["razorpay_signature"]
+
+        transaction_obj = getattr(donation, "transaction", None)
+
+        if not transaction_obj:
+            return Response(
+                {
+                    "message": "Payment transaction not found for this donation.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if transaction_obj.gateway_order_id != razorpay_order_id:
+            return Response(
+                {
+                    "message": "Razorpay order ID does not match donation transaction.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        is_valid_signature = verify_razorpay_signature(
+            order_id=razorpay_order_id,
+            payment_id=razorpay_payment_id,
+            signature=razorpay_signature,
+        )
+
+        if not is_valid_signature:
+            donation.status = Donation.DonationStatus.FAILED
+            donation.save(update_fields=["status", "updated_at"])
+
+            return Response(
+                {
+                    "message": "Payment verification failed. Invalid signature.",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        donation = mark_donation_successful_after_payment(
+            donation=donation,
+            gateway_payment_id=razorpay_payment_id,
+            gateway_signature=razorpay_signature,
+            raw_response=request.data,
+        )
+
+        create_notification(
+            recipient=request.user,
+            notification_type=Notification.NotificationType.DONATION_SUCCESSFUL,
+            title="Donation successful",
+            message=f"Your donation of ₹{donation.amount} was completed successfully.",
+            target=donation,
+            target_url="/user/donations",
+            metadata={
+                "donation_id": donation.id,
+                "transaction_id": donation.transaction_id,
+                "amount": str(donation.amount),
+                "donation_type": donation.donation_type,
+            },
+        )
+
+        if donation.help_request:
+            create_notification(
+                recipient=donation.help_request.requester,
+                notification_type=Notification.NotificationType.DONATION_RECEIVED,
+                title="Donation received for your help request",
+                message=f"Your help request received ₹{donation.amount}.",
+                target=donation,
+                target_url="/user/help-requests",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "amount": str(donation.amount),
+                    "help_request_id": donation.help_request_id,
+                },
+            )
+
+        if donation.donation_type == Donation.DonationType.CHARITY and donation.charity:
+            create_notification(
+                recipient=donation.charity.user,
+                notification_type=Notification.NotificationType.DONATION_RECEIVED,
+                title="Donation received for your charity",
+                message=f"Your charity received ₹{donation.amount}.",
+                target=donation,
+                target_url="/charity/donations",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "amount": str(donation.amount),
+                    "charity_id": donation.charity_id,
+                },
+            )
+
+        if donation.donation_type == Donation.DonationType.CAMPAIGN and donation.campaign:
+            create_notification(
+                recipient=donation.campaign.charity.user,
+                notification_type=Notification.NotificationType.DONATION_RECEIVED,
+                title="Donation received for your campaign",
+                message=f"Campaign '{donation.campaign.title}' received ₹{donation.amount}.",
+                target=donation,
+                target_url="/charity/donations",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "amount": str(donation.amount),
+                    "campaign_id": donation.campaign_id,
+                },
+            )
+
+        notify_superadmins(
+            notification_type=Notification.NotificationType.DONATION_SUCCESSFUL,
+            title="New Razorpay donation recorded",
+            message=f"Donation {donation.transaction_id} of ₹{donation.amount} was verified through Razorpay.",
+            target=donation,
+            target_url="/superadmin/donations",
+            metadata={
+                "donation_id": donation.id,
+                "transaction_id": donation.transaction_id,
+                "amount": str(donation.amount),
+                "donation_type": donation.donation_type,
+                "gateway": "RAZORPAY",
+            },
+        )
+
+        return Response(
+            {
+                "message": "Payment verified successfully.",
+                "donation": DonationRecordSerializer(donation).data,
+            },
+            status=status.HTTP_200_OK,
+        )

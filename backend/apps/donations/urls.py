@@ -7,6 +7,8 @@ from .views import (
     MyDonationHistoryAPIView,
     PublicLedgerDetailAPIView,
     PublicLedgerListAPIView,
+    RazorpayOrderCreateAPIView,
+    RazorpayPaymentVerifyAPIView,
     SuperAdminDonationListAPIView,
     SuperAdminDonationSummaryAPIView,
 )
@@ -15,8 +17,22 @@ from .views import (
 app_name = "donations"
 
 urlpatterns = [
-    # User donation APIs
+    # Mock donation API
     path("create/", DonationCreateAPIView.as_view(), name="donation_create"),
+
+    # Razorpay payment APIs
+    path(
+        "razorpay/order/",
+        RazorpayOrderCreateAPIView.as_view(),
+        name="razorpay_order_create",
+    ),
+    path(
+        "razorpay/verify/",
+        RazorpayPaymentVerifyAPIView.as_view(),
+        name="razorpay_payment_verify",
+    ),
+
+    # User donation APIs
     path("my/", MyDonationHistoryAPIView.as_view(), name="my_donations"),
     path("my/<int:pk>/", MyDonationDetailAPIView.as_view(), name="my_donation_detail"),
 
@@ -35,7 +51,7 @@ urlpatterns = [
         name="public_ledger_detail",
     ),
 
-    # Custom SuperAdmin dashboard APIs
+    # SuperAdmin dashboard APIs
     path("admin/", SuperAdminDonationListAPIView.as_view(), name="admin_donations"),
     path(
         "admin/summary/",
