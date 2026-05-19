@@ -528,4 +528,4 @@ function formatMoney(value) {
   }).format(amount);
 }
 
-export default DonateHelpRequestsPage;
+export default UserCampaignsPage;
