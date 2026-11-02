@@ -495,7 +495,15 @@ class SuperAdminAnalyticsAPIView(APIView):
 
     def get(self, request):
         today = timezone.now().date()
-        last_7_days = today - timedelta(days=6)
+        try:
+            period_days = int(request.query_params.get("days", 7))
+        except (TypeError, ValueError):
+            period_days = 7
+
+        if period_days not in {7, 30, 90}:
+            period_days = 7
+
+        period_start = today - timedelta(days=period_days - 1)
         last_30_days = today - timedelta(days=29)
 
         users = User.objects.all()
@@ -507,6 +515,13 @@ class SuperAdminAnalyticsAPIView(APIView):
         successful_donations = donations.filter(
             status=Donation.DonationStatus.SUCCESS
         )
+        total_donations_count = donations.count()
+        pending_donations_count = donations.filter(
+            status=Donation.DonationStatus.PENDING
+        ).count()
+        failed_donations_count = donations.filter(
+            status=Donation.DonationStatus.FAILED
+        ).count()
 
         total_donation_amount = safe_decimal(
             successful_donations.aggregate(total=Sum("amount"))["total"]
@@ -528,7 +543,7 @@ class SuperAdminAnalyticsAPIView(APIView):
         ]
 
         daily_donation_rows = (
-            successful_donations.filter(donated_at__date__gte=last_7_days)
+            successful_donations.filter(donated_at__date__gte=period_start)
             .annotate(day=TruncDate("donated_at"))
             .values("day")
             .annotate(count=Count("id"), amount=Sum("amount"))
@@ -545,8 +560,8 @@ class SuperAdminAnalyticsAPIView(APIView):
 
         daily_donation_trend = []
 
-        for index in range(7):
-            day = last_7_days + timedelta(days=index)
+        for index in range(period_days):
+            day = period_start + timedelta(days=index)
             row = daily_map.get(day, {"count": 0, "amount": Decimal("0.00")})
 
             daily_donation_trend.append(
@@ -711,6 +726,21 @@ class SuperAdminAnalyticsAPIView(APIView):
 
                 "total_donations": successful_donations.count(),
                 "total_donation_amount": total_donation_amount,
+                "all_donations": total_donations_count,
+                "pending_donations": pending_donations_count,
+                "failed_donations": failed_donations_count,
+                "donation_success_rate": round(
+                    (successful_donations.count() / total_donations_count) * 100,
+                    2,
+                )
+                if total_donations_count
+                else 0,
+                "campaign_goal_amount": safe_decimal(
+                    campaigns.aggregate(total=Sum("goal_amount"))["total"]
+                ),
+                "campaign_collected_amount": safe_decimal(
+                    campaigns.aggregate(total=Sum("collected_amount"))["total"]
+                ),
 
                 "open_fraud_alerts": open_fraud_alerts,
             },
@@ -724,6 +754,9 @@ class SuperAdminAnalyticsAPIView(APIView):
             },
             "trends": {
                 "daily_donations": daily_donation_trend,
+                "period_days": period_days,
+                "period_start": period_start.isoformat(),
+                "period_end": today.isoformat(),
             },
             "audit": audit_summary,
         }

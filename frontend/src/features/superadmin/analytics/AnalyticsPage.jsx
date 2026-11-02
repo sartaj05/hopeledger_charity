@@ -21,13 +21,16 @@ function AnalyticsPage() {
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [periodDays, setPeriodDays] = useState(7);
 
   async function fetchAnalytics() {
     try {
       setLoading(true);
       setError("");
 
-      const response = await axiosInstance.get("/dashboard/analytics/");
+      const response = await axiosInstance.get(
+        `/dashboard/analytics/?days=${periodDays}`
+      );
       setAnalytics(response.data);
     } catch (err) {
       setError(
@@ -42,7 +45,8 @@ function AnalyticsPage() {
 
   useEffect(() => {
     fetchAnalytics();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [periodDays]);
 
   const overview = analytics?.overview || {};
   const breakdowns = analytics?.breakdowns || {};
@@ -55,6 +59,18 @@ function AnalyticsPage() {
       0
     );
   }, [trends.daily_donations]);
+
+  const successfulDonationCount = Number(overview.total_donations || 0);
+  const averageDonation = successfulDonationCount
+    ? Number(overview.total_donation_amount || 0) / successfulDonationCount
+    : 0;
+  const campaignGoalAmount = Number(overview.campaign_goal_amount || 0);
+  const campaignCollectedAmount = Number(
+    overview.campaign_collected_amount || 0
+  );
+  const campaignFundingPercentage = campaignGoalAmount
+    ? Math.min((campaignCollectedAmount / campaignGoalAmount) * 100, 100)
+    : 0;
 
   if (loading) {
     return <LoadingSpinner text="Loading analytics..." />;
@@ -78,14 +94,29 @@ function AnalyticsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchAnalytics}
-          className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
-        >
-          <RefreshCw size={17} />
-          Refresh
-        </button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <label className="flex items-center gap-3 rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-700">
+            <span className="text-xs uppercase tracking-wide text-slate-500">Period</span>
+            <select
+              value={periodDays}
+              onChange={(event) => setPeriodDays(Number(event.target.value))}
+              className="bg-transparent outline-none"
+            >
+              <option value={7}>Last 7 days</option>
+              <option value={30}>Last 30 days</option>
+              <option value={90}>Last 90 days</option>
+            </select>
+          </label>
+
+          <button
+            type="button"
+            onClick={fetchAnalytics}
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw size={17} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -94,7 +125,7 @@ function AnalyticsPage() {
         </div>
       )}
 
-      <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-5">
         <SummaryCard
           title="Total Users"
           value={overview.total_users || 0}
@@ -102,6 +133,37 @@ function AnalyticsPage() {
           icon={Users}
         />
 
+        <SummaryCard
+          title="Successful Donations"
+          value={successfulDonationCount}
+          subtitle="Verified payment records"
+          icon={HandCoins}
+        />
+
+        <SummaryCard
+          title="Average Donation"
+          value={formatMoney(averageDonation)}
+          subtitle="Per successful donation"
+          icon={IndianRupee}
+        />
+
+        <SummaryCard
+          title="Donation Success"
+          value={formatPercent(overview.donation_success_rate)}
+          subtitle={`${overview.pending_donations || 0} pending · ${overview.failed_donations || 0} failed`}
+          icon={Target}
+        />
+
+        <SummaryCard
+          title="Open Fraud Alerts"
+          value={overview.open_fraud_alerts || 0}
+          subtitle="Needs review"
+          icon={AlertTriangle}
+          tone="red"
+        />
+      </section>
+
+      <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
           title="Approved Charities"
           value={overview.approved_charities || 0}
@@ -122,22 +184,12 @@ function AnalyticsPage() {
           subtitle={`${overview.total_donations || 0} successful donations`}
           icon={IndianRupee}
         />
-      </section>
 
-      <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         <SummaryCard
           title="Help Requests"
           value={overview.total_help_requests || 0}
           subtitle={`${overview.pending_help_requests || 0} pending`}
           icon={HeartHandshake}
-        />
-
-        <SummaryCard
-          title="Open Fraud Alerts"
-          value={overview.open_fraud_alerts || 0}
-          subtitle="Needs review"
-          icon={AlertTriangle}
-          tone="red"
         />
 
         <SummaryCard
@@ -158,7 +210,7 @@ function AnalyticsPage() {
 
       <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
         <Panel
-          title="Last 7 Days Donation Trend"
+          title={`Donation Trend · Last ${trends.period_days || periodDays} Days`}
           description={`Total in chart: ${formatMoney(totalDailyDonationAmount)}`}
           icon={BarChart3}
         >
@@ -181,6 +233,30 @@ function AnalyticsPage() {
             valueKey="amount"
             valueFormatter={formatMoney}
           />
+        </Panel>
+
+        <Panel
+          title="Campaign Funding"
+          description="Collected amount against total campaign goals."
+          icon={Target}
+        >
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-3xl font-bold text-slate-950">
+                {formatPercent(campaignFundingPercentage)}
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                {formatMoney(campaignCollectedAmount)} of {formatMoney(campaignGoalAmount)}
+              </p>
+            </div>
+            <Target className="text-blue-700" size={34} />
+          </div>
+          <div className="mt-6 h-4 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className="h-full rounded-full bg-blue-700 transition-all"
+              style={{ width: `${campaignFundingPercentage}%` }}
+            />
+          </div>
         </Panel>
       </section>
 
@@ -386,32 +462,34 @@ function VerticalBarChart({
   }
 
   return (
-    <div className="flex h-72 items-end gap-3 rounded-3xl bg-slate-50 p-5">
-      {data.map((item) => {
+    <div className="overflow-x-auto rounded-3xl bg-slate-50">
+      <div className="flex h-72 min-w-[680px] items-end gap-3 p-5">
+        {data.map((item) => {
         const value = Number(item[valueKey] || 0);
         const height = Math.max((value / maxValue) * 100, value > 0 ? 6 : 2);
 
-        return (
-          <div
-            key={item[labelKey]}
-            className="flex h-full flex-1 flex-col items-center justify-end"
-            title={valueFormatter(value)}
-          >
-            <div className="mb-2 text-center text-[11px] font-bold text-slate-500">
-              {valueFormatter(value)}
-            </div>
-
+          return (
             <div
-              className="w-full rounded-t-2xl bg-blue-700"
-              style={{ height: `${height}%` }}
-            />
+              key={item[labelKey]}
+              className="flex h-full flex-1 flex-col items-center justify-end"
+              title={valueFormatter(value)}
+            >
+              <div className="mb-2 text-center text-[11px] font-bold text-slate-500">
+                {valueFormatter(value)}
+              </div>
 
-            <div className="mt-3 text-center text-xs font-bold text-slate-500">
-              {item[labelKey]}
+              <div
+                className="w-full rounded-t-2xl bg-blue-700"
+                style={{ height: `${height}%` }}
+              />
+
+              <div className="mt-3 text-center text-xs font-bold text-slate-500">
+                {item[labelKey]}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -439,6 +517,12 @@ function formatMoney(value) {
 
 function defaultFormatter(value) {
   return Number(value || 0).toLocaleString("en-IN");
+}
+
+function formatPercent(value) {
+  return `${Number(value || 0).toLocaleString("en-IN", {
+    maximumFractionDigits: 1,
+  })}%`;
 }
 
 function formatLabel(value) {
