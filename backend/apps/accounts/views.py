@@ -509,7 +509,10 @@ class SuperAdminUserListAPIView(generics.ListAPIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get_queryset(self):
-        queryset = User.objects.all().order_by("-created_at")
+        # The current SuperAdmin is intentionally not part of the manageable
+        # user list. This prevents self-management actions and keeps the list
+        # focused on other platform accounts.
+        queryset = User.objects.exclude(pk=self.request.user.pk).order_by("-created_at")
 
         search = self.request.query_params.get("search", "").strip()
         role = self.request.query_params.get("role", "").strip()
@@ -552,20 +555,21 @@ class SuperAdminUserListAPIView(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset()
 
-        total_users = User.objects.count()
-        normal_users = User.objects.filter(role=User.UserRole.NORMAL_USER).count()
-        charity_users = User.objects.filter(role=User.UserRole.CHARITY).count()
-        superadmins = User.objects.filter(role=User.UserRole.SUPERADMIN).count()
-        active_users = User.objects.filter(
+        visible_users = User.objects.exclude(pk=request.user.pk)
+        total_users = visible_users.count()
+        normal_users = visible_users.filter(role=User.UserRole.NORMAL_USER).count()
+        charity_users = visible_users.filter(role=User.UserRole.CHARITY).count()
+        superadmins = visible_users.filter(role=User.UserRole.SUPERADMIN).count()
+        active_users = visible_users.filter(
             is_active=True,
             is_verified=True,
             is_blocked=False,
         ).count()
-        pending_users = User.objects.filter(
+        pending_users = visible_users.filter(
             is_verified=False,
             is_blocked=False,
         ).count()
-        blocked_users = User.objects.filter(is_blocked=True).count()
+        blocked_users = visible_users.filter(is_blocked=True).count()
 
         serializer = self.get_serializer(queryset, many=True)
 

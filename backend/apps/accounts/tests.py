@@ -58,3 +58,26 @@ class AccountApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("phone_number", response.data)
+
+    def test_superadmin_is_excluded_from_user_management_list(self):
+        admin = User.objects.create_superuser(
+            email="admin-list@example.com",
+            username="admin-list",
+            password="StrongPass123!",
+        )
+        other_user = User.objects.create_user(
+            email="visible-user@example.com",
+            username="visible-user",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=admin)
+
+        response = self.client.get(reverse("accounts:admin_user_list"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        listed_ids = {item["id"] for item in response.data["results"]}
+        self.assertNotIn(admin.id, listed_ids)
+        self.assertIn(other_user.id, listed_ids)
+        self.assertEqual(response.data["summary"]["total_users"], 1)
