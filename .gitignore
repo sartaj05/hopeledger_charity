@@ -56,9 +56,7 @@ __pycache__/
 .pytest_cache/
 **/.pytest_cache/
 
-# Ignore Django migration files during early development
-backend/apps/**/migrations/*.py
-!backend/apps/**/migrations/__init__.py
+# Commit Django schema migrations so fresh environments can reproduce the database.
 backend/apps/**/migrations/*.pyc
 
 
