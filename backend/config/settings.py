@@ -38,9 +38,12 @@ if not DEBUG and SECRET_KEY == "django-insecure-dev-only-secret-key":
 
 ALLOWED_HOSTS = config(
     "ALLOWED_HOSTS",
-    default="127.0.0.1,localhost",
+    default="127.0.0.1,localhost" if DEBUG else "",
     cast=Csv(),
 )
+
+if not DEBUG and not ALLOWED_HOSTS:
+    raise ImproperlyConfigured("ALLOWED_HOSTS must be set when DEBUG=False.")
 
 
 # Application definition
@@ -120,13 +123,28 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": config("DB_NAME", default="charity_platform_db"),
-        "USER": config("DB_USER", default="postgres"),
-        "PASSWORD": config("DB_PASSWORD", default="postgres"),
-        "HOST": config("DB_HOST", default="localhost"),
+        "NAME": config(
+            "DB_NAME",
+            default="charity_platform_db" if DEBUG else "",
+        ),
+        "USER": config("DB_USER", default="postgres" if DEBUG else ""),
+        "PASSWORD": config("DB_PASSWORD", default="postgres" if DEBUG else ""),
+        "HOST": config("DB_HOST", default="localhost" if DEBUG else ""),
         "PORT": config("DB_PORT", default="5432"),
     }
 }
+
+if not DEBUG:
+    missing_database_settings = [
+        name
+        for name, value in DATABASES["default"].items()
+        if name in {"NAME", "USER", "PASSWORD", "HOST"} and not value
+    ]
+    if missing_database_settings:
+        raise ImproperlyConfigured(
+            "Missing production database settings: "
+            + ", ".join(f"DB_{name}" for name in missing_database_settings)
+        )
 
 
 # Custom user model
@@ -209,9 +227,14 @@ SIMPLE_JWT = {
 
 CORS_ALLOWED_ORIGINS = config(
     "CORS_ALLOWED_ORIGINS",
-    default="http://localhost:5173",
+    default="http://localhost:5173" if DEBUG else "",
     cast=Csv(),
 )
+
+if not DEBUG and not CORS_ALLOWED_ORIGINS:
+    raise ImproperlyConfigured(
+        "CORS_ALLOWED_ORIGINS must be set when DEBUG=False."
+    )
 
 CORS_ALLOW_CREDENTIALS = True
 
@@ -230,9 +253,18 @@ X_FRAME_OPTIONS = "DENY"
 
 CSRF_TRUSTED_ORIGINS = config(
     "CSRF_TRUSTED_ORIGINS",
-    default="http://localhost:5173,http://127.0.0.1:5173",
+    default=(
+        "http://localhost:5173,http://127.0.0.1:5173"
+        if DEBUG
+        else ""
+    ),
     cast=Csv(),
 )
+
+if not DEBUG and not CSRF_TRUSTED_ORIGINS:
+    raise ImproperlyConfigured(
+        "CSRF_TRUSTED_ORIGINS must be set when DEBUG=False."
+    )
 
 
 # API docs
@@ -251,3 +283,13 @@ import os
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
 RAZORPAY_CURRENCY = os.getenv("RAZORPAY_CURRENCY", "INR")
+
+if not DEBUG and (not RAZORPAY_KEY_ID or not RAZORPAY_KEY_SECRET):
+    raise ImproperlyConfigured(
+        "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be set when DEBUG=False."
+    )
+
+if not DEBUG:
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
