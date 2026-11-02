@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import axiosInstance from "../../api/axiosInstance";
 import { getCurrentUser } from "../../utils/authStorage";
 import { startRazorpayDonation } from "../payments/startRazorpayDonation";
@@ -136,6 +136,10 @@ function getFundingPercentage(item) {
 
 function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const location = useLocation();
+  const [activeSection, setActiveSection] = useState(
+    () => window.location.hash.slice(1) || "home"
+  );
 
   const navLinks = [
     { label: "Home", href: "#home" },
@@ -145,6 +149,24 @@ function Header() {
     { label: "Campaigns", href: "#campaigns" },
     { label: "Ledger", href: "#ledger" },
   ];
+
+  useEffect(() => {
+    function handleHashChange() {
+      setActiveSection(window.location.hash.slice(1) || "home");
+    }
+
+    window.addEventListener("hashchange", handleHashChange);
+
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
+
+  function getSectionClass(section) {
+    const isActive = activeSection === section;
+
+    return isActive
+      ? "rounded-full bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 shadow-sm ring-1 ring-blue-100 transition"
+      : "rounded-full px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-50 hover:text-blue-700";
+  }
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur-xl">
@@ -169,7 +191,8 @@ function Header() {
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-bold text-slate-600 transition hover:text-blue-700"
+              onClick={() => setActiveSection(link.href.slice(1))}
+              className={getSectionClass(link.href.slice(1))}
             >
               {link.label}
             </a>
@@ -177,7 +200,11 @@ function Header() {
 
           <Link
             to="/ledger"
-            className="text-sm font-bold text-blue-700 transition hover:text-blue-800"
+            className={
+              location.pathname === "/ledger"
+                ? "rounded-full bg-blue-50 px-3 py-2 text-sm font-bold text-blue-700 shadow-sm ring-1 ring-blue-100 transition"
+                : "rounded-full px-3 py-2 text-sm font-bold text-slate-600 transition hover:bg-slate-50 hover:text-blue-700"
+            }
           >
             Full Ledger
           </Link>
@@ -215,8 +242,11 @@ function Header() {
               <a
                 key={link.href}
                 href={link.href}
-                onClick={() => setMobileOpen(false)}
-                className="block rounded-xl px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-100"
+                onClick={() => {
+                  setActiveSection(link.href.slice(1));
+                  setMobileOpen(false);
+                }}
+                className={`${getSectionClass(link.href.slice(1))} block`}
               >
                 {link.label}
               </a>
@@ -225,7 +255,11 @@ function Header() {
             <Link
               to="/ledger"
               onClick={() => setMobileOpen(false)}
-              className="block rounded-xl px-4 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50"
+              className={`${
+                location.pathname === "/ledger"
+                  ? "bg-blue-50 text-blue-700 ring-1 ring-blue-100"
+                  : "text-slate-700 hover:bg-slate-100"
+              } block rounded-xl px-4 py-3 text-sm font-bold`}
             >
               Full Ledger
             </Link>
