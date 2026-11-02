@@ -54,7 +54,7 @@ function NotificationBell() {
       } else {
         setUnreadCount(list.filter((item) => !item.is_read).length);
       }
-    } catch (err) {
+    } catch {
       setNotifications([]);
       setUnreadCount(0);
     } finally {
@@ -67,7 +67,7 @@ function NotificationBell() {
       setActionLoading(true);
       await axiosInstance.post("/notifications/read-all/");
       await fetchNotifications();
-    } catch (err) {
+    } catch {
       // Header should not explode because notifications had a bad morning.
     } finally {
       setActionLoading(false);

@@ -2,7 +2,6 @@ import {
   Activity,
   Building2,
   ClipboardList,
-  HandCoins,
   IndianRupee,
   RefreshCw,
   ShieldCheck,

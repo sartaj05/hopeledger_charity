@@ -1429,7 +1429,7 @@ function LandingPage() {
       setCharities(Array.isArray(charitiesData) ? charitiesData : []);
       setCampaigns(Array.isArray(campaignsData) ? campaignsData : []);
       setLedger(Array.isArray(ledgerData) ? ledgerData : []);
-    } catch (err) {
+    } catch {
       setError(
         "Public data could not be loaded. Check backend server and public APIs."
       );

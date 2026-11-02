@@ -10,7 +10,6 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  User,
   XCircle,
 } from "lucide-react";
 import axiosInstance from "../../../api/axiosInstance";

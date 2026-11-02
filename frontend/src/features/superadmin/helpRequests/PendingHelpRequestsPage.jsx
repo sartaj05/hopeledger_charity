@@ -6,7 +6,6 @@ import {
   IndianRupee,
   Loader2,
   MapPin,
-  Phone,
   ShieldCheck,
   XCircle,
 } from "lucide-react";

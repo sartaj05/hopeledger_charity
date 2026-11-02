@@ -17,5 +17,10 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // Data-loading effects intentionally update loading/error state as part
+      // of an async request lifecycle. Keep the other hooks rules enabled.
+      "react-hooks/set-state-in-effect": "off",
+    },
   },
 ])
