@@ -12,6 +12,7 @@ import {
   XCircle,
 } from "lucide-react";
 import axiosInstance from "../../../api/axiosInstance";
+import { ConfirmModal } from "../../../components/common/ActionModal";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 
 function CampaignApprovalsPage() {
@@ -28,6 +29,7 @@ function CampaignApprovalsPage() {
   const [actionLoadingKey, setActionLoadingKey] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [rejectTarget, setRejectTarget] = useState(null);
 
   async function fetchCampaigns() {
     try {
@@ -82,14 +84,6 @@ function CampaignApprovalsPage() {
   }
 
   async function handleReject(campaignId) {
-    const confirmReject = window.confirm(
-      "Are you sure you want to reject this campaign?"
-    );
-
-    if (!confirmReject) {
-      return;
-    }
-
     try {
       setActionLoadingKey(`reject-${campaignId}`);
       setError("");
@@ -352,7 +346,7 @@ function CampaignApprovalsPage() {
                         <div className="flex min-w-[240px] gap-2">
                           <button
                             type="button"
-                            onClick={() => handleReject(campaign.id)}
+                            onClick={() => setRejectTarget(campaign.id)}
                             disabled={Boolean(actionLoadingKey)}
                             className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-60"
                           >
@@ -391,6 +385,18 @@ function CampaignApprovalsPage() {
           </table>
         </div>
       </section>
+      <ConfirmModal
+        open={Boolean(rejectTarget)}
+        title="Reject this campaign?"
+        description="The campaign will be marked as rejected and will not be visible publicly."
+        confirmLabel="Reject Campaign"
+        onCancel={() => setRejectTarget(null)}
+        onConfirm={() => {
+          const campaignId = rejectTarget;
+          setRejectTarget(null);
+          handleReject(campaignId);
+        }}
+      />
     </div>
   );
 }

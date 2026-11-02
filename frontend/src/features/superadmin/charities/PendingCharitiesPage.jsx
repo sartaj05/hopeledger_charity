@@ -13,6 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 import axiosInstance from "../../../api/axiosInstance";
+import { PromptModal } from "../../../components/common/ActionModal";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 
 function PendingCharitiesPage() {
@@ -28,6 +29,7 @@ function PendingCharitiesPage() {
   const [actionLoadingKey, setActionLoadingKey] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [rejectTarget, setRejectTarget] = useState(null);
 
   async function fetchCharityAccounts() {
     try {
@@ -85,15 +87,7 @@ function PendingCharitiesPage() {
     }
   }
 
-  async function handleReject(userId) {
-    const rejectionReason = window.prompt(
-      "Enter rejection reason for this charity registration:"
-    );
-
-    if (!rejectionReason || !rejectionReason.trim()) {
-      return;
-    }
-
+  async function handleReject(userId, rejectionReason) {
     try {
       setActionLoadingKey(`reject-${userId}`);
       setError("");
@@ -393,7 +387,7 @@ function PendingCharitiesPage() {
                         <div className="flex min-w-[260px] gap-2">
                           <button
                             type="button"
-                            onClick={() => handleReject(item.id)}
+                            onClick={() => setRejectTarget(item.id)}
                             disabled={Boolean(actionLoadingKey)}
                             className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-60"
                           >
@@ -432,6 +426,19 @@ function PendingCharitiesPage() {
           </table>
         </div>
       </section>
+      <PromptModal
+        open={Boolean(rejectTarget)}
+        title="Reject charity registration"
+        description="Provide a clear reason. This reason will be saved with the rejected registration."
+        placeholder="Enter rejection reason..."
+        submitLabel="Reject Registration"
+        onCancel={() => setRejectTarget(null)}
+        onSubmit={(reason) => {
+          const userId = rejectTarget;
+          setRejectTarget(null);
+          handleReject(userId, reason);
+        }}
+      />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
+import { PromptModal } from "../../../components/common/ActionModal";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 
 function FraudAlertsPage() {
@@ -29,6 +30,7 @@ function FraudAlertsPage() {
   const [actionLoadingKey, setActionLoadingKey] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [resolveTarget, setResolveTarget] = useState(null);
 
   async function fetchAlerts() {
     try {
@@ -148,15 +150,7 @@ function FraudAlertsPage() {
     }
   }
 
-  async function resolveAlert(alertId, falsePositive = false) {
-    const note = window.prompt(
-      falsePositive
-        ? "Enter reason for marking as false positive:"
-        : "Enter resolution note:"
-    );
-
-    if (note === null) return;
-
+  async function resolveAlert(alertId, note, falsePositive = false) {
     try {
       setActionLoadingKey(`resolve-${alertId}`);
       setError("");
@@ -452,7 +446,25 @@ function FraudAlertsPage() {
         actionLoadingKey={actionLoadingKey}
         onClose={() => setSelectedAlert(null)}
         onReview={markReviewed}
-        onResolve={resolveAlert}
+        onResolveRequest={setResolveTarget}
+      />
+
+      <PromptModal
+        open={Boolean(resolveTarget)}
+        title={resolveTarget?.falsePositive ? "Mark as false positive" : "Resolve fraud alert"}
+        description={
+          resolveTarget?.falsePositive
+            ? "Explain why this alert is not suspicious."
+            : "Add a note describing how this alert was resolved."
+        }
+        placeholder={resolveTarget?.falsePositive ? "Enter false-positive reason..." : "Enter resolution note..."}
+        submitLabel={resolveTarget?.falsePositive ? "Mark False Positive" : "Resolve Alert"}
+        onCancel={() => setResolveTarget(null)}
+        onSubmit={(note) => {
+          const target = resolveTarget;
+          setResolveTarget(null);
+          resolveAlert(target.id, note, target.falsePositive);
+        }}
       />
     </div>
   );
@@ -464,7 +476,7 @@ function FraudAlertDetailModal({
   actionLoadingKey,
   onClose,
   onReview,
-  onResolve,
+  onResolveRequest,
 }) {
   if (!alert && !loading) return null;
 
@@ -556,7 +568,7 @@ function FraudAlertDetailModal({
                 <>
                   <button
                     type="button"
-                    onClick={() => onResolve(alert.id, false)}
+                    onClick={() => onResolveRequest({ id: alert.id, falsePositive: false })}
                     disabled={Boolean(actionLoadingKey)}
                     className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-green-700 px-5 py-3 text-sm font-bold text-white hover:bg-green-800 disabled:bg-green-300"
                   >
@@ -570,7 +582,7 @@ function FraudAlertDetailModal({
 
                   <button
                     type="button"
-                    onClick={() => onResolve(alert.id, true)}
+                    onClick={() => onResolveRequest({ id: alert.id, falsePositive: true })}
                     disabled={Boolean(actionLoadingKey)}
                     className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
                   >

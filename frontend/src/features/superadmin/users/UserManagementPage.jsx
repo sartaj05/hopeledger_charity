@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
+import { ConfirmModal } from "../../../components/common/ActionModal";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 
 function UserManagementPage() {
@@ -33,6 +34,7 @@ function UserManagementPage() {
   const [actionLoadingKey, setActionLoadingKey] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [blockTarget, setBlockTarget] = useState(null);
 
   async function fetchUsers() {
     try {
@@ -101,12 +103,6 @@ function UserManagementPage() {
   }
 
   async function blockUser(userId) {
-    const confirmBlock = window.confirm(
-      "Block this user? They will not be able to use the platform."
-    );
-
-    if (!confirmBlock) return;
-
     try {
       setActionLoadingKey(`block-${userId}`);
       setError("");
@@ -445,9 +441,22 @@ function UserManagementPage() {
         user={selectedUser}
         loading={detailLoading}
         onClose={() => setSelectedUser(null)}
-        onBlock={blockUser}
+        onBlock={(userId) => setBlockTarget(userId)}
         onUnblock={unblockUser}
         actionLoadingKey={actionLoadingKey}
+      />
+
+      <ConfirmModal
+        open={Boolean(blockTarget)}
+        title="Block this user?"
+        description="This user will not be able to use the platform until a SuperAdmin unblocks the account."
+        confirmLabel="Block User"
+        onCancel={() => setBlockTarget(null)}
+        onConfirm={() => {
+          const userId = blockTarget;
+          setBlockTarget(null);
+          blockUser(userId);
+        }}
       />
     </div>
   );

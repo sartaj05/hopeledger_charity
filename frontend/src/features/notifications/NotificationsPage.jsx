@@ -14,6 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import axiosInstance from "../../api/axiosInstance";
+import { ConfirmModal } from "../../components/common/ActionModal";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
 
 function NotificationsPage() {
@@ -27,6 +28,7 @@ function NotificationsPage() {
   const [actionLoadingKey, setActionLoadingKey] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   async function fetchNotifications() {
     try {
@@ -127,10 +129,6 @@ function NotificationsPage() {
   }
 
   async function deleteNotification(notificationId) {
-    const confirmDelete = window.confirm("Delete this notification?");
-
-    if (!confirmDelete) return;
-
     try {
       setActionLoadingKey(`delete-${notificationId}`);
       setError("");
@@ -309,12 +307,24 @@ function NotificationsPage() {
                 notification={notification}
                 actionLoadingKey={actionLoadingKey}
                 onMarkRead={markAsRead}
-                onDelete={deleteNotification}
+                onDelete={setDeleteTarget}
               />
             ))}
           </div>
         )}
       </section>
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete notification?"
+        description="This notification will be permanently removed from your notification center."
+        confirmLabel="Delete"
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => {
+          const notificationId = deleteTarget;
+          setDeleteTarget(null);
+          deleteNotification(notificationId);
+        }}
+      />
     </div>
   );
 }
