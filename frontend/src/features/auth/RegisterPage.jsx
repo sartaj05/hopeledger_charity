@@ -104,11 +104,47 @@ function RegisterPage() {
     return "Registration failed. Please check your details.";
   }
 
+  function normalizePhone(value) {
+    return value.replace(/[\s()-]/g, "").replace(/^\+91/, "").replace(/^91(?=\d{10}$)/, "");
+  }
+
+  function validateContactFields() {
+    const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const phonePattern = /^[6-9]\d{9}$/;
+    const email = formData.email.trim();
+    const phone = normalizePhone(formData.phone_number.trim());
+
+    if (!emailPattern.test(email)) {
+      return "Enter a valid email address, for example name@example.com.";
+    }
+
+    if (formData.phone_number && !phonePattern.test(phone)) {
+      return "Enter a valid 10-digit Indian mobile number starting from 6 to 9.";
+    }
+
+    if (isCharity) {
+      const contactPhone = normalizePhone(formData.contact_phone.trim());
+
+      if (!phonePattern.test(contactPhone)) {
+        return "Enter a valid charity contact mobile number starting from 6 to 9.";
+      }
+    }
+
+    return "";
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
 
     setError("");
     setCharitySuccess(null);
+
+    const contactError = validateContactFields();
+    if (contactError) {
+      setError(contactError);
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -359,9 +395,11 @@ function RegisterPage() {
                   label="Phone Number"
                   icon={Phone}
                   type="text"
+                  inputMode="numeric"
                   name="phone_number"
                   value={formData.phone_number}
                   onChange={handleChange}
+                  maxLength={16}
                   placeholder="9876543210"
                 />
               </div>
@@ -467,6 +505,8 @@ function RegisterPage() {
                       name="contact_phone"
                       value={formData.contact_phone}
                       onChange={handleChange}
+                      inputMode="numeric"
+                      maxLength={16}
                       required={isCharity}
                       placeholder="9876543210"
                     />

@@ -1,3 +1,5 @@
+import re
+
 from django.db.models import Q
 from rest_framework import serializers
 
@@ -62,6 +64,31 @@ class RegisterSerializer(serializers.ModelSerializer):
             "website",
         )
         read_only_fields = ("id",)
+
+    @staticmethod
+    def normalize_indian_phone(value):
+        normalized = re.sub(r"[\s()-]", "", value or "")
+
+        if normalized.startswith("+91"):
+            normalized = normalized[3:]
+        elif normalized.startswith("91") and len(normalized) == 12:
+            normalized = normalized[2:]
+
+        if not re.fullmatch(r"[6-9]\d{9}", normalized):
+            raise serializers.ValidationError(
+                "Enter a valid Indian mobile number with 10 digits starting from 6 to 9."
+            )
+
+        return normalized
+
+    def validate_phone_number(self, value):
+        if not value:
+            return value
+
+        return self.normalize_indian_phone(value)
+
+    def validate_contact_phone(self, value):
+        return self.normalize_indian_phone(value)
 
     def validate_role(self, value):
         if value == User.UserRole.SUPERADMIN:

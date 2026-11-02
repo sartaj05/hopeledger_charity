@@ -41,3 +41,20 @@ class AccountApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("message", response.data)
+
+    def test_registration_rejects_invalid_mobile_number(self):
+        response = self.client.post(
+            reverse("accounts:register"),
+            {
+                "username": "invalidphone",
+                "email": "invalidphone@example.com",
+                "phone_number": "1234567890",
+                "role": User.UserRole.NORMAL_USER,
+                "password": "StrongPass123!",
+                "confirm_password": "StrongPass123!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("phone_number", response.data)
