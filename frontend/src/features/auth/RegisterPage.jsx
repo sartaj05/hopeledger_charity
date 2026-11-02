@@ -288,7 +288,7 @@ function RegisterPage() {
       </header>
 
       <main className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:px-8 lg:py-16">
-        <section className="hidden lg:flex lg:flex-col lg:justify-center">
+        <section className="hidden lg:sticky lg:top-28 lg:flex lg:self-start lg:flex-col">
           <Link
             to="/"
             className="mb-8 inline-flex w-fit items-center gap-2 rounded-full bg-white px-4 py-2 text-sm font-bold text-slate-600 ring-1 ring-slate-200 transition hover:text-blue-700"
