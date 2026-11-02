@@ -2,6 +2,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from decouple import Csv, config
+from django.core.exceptions import ImproperlyConfigured
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -9,7 +10,31 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = config("SECRET_KEY", default="django-insecure-dev-only-secret-key")
 
-DEBUG = config("DEBUG", default=True, cast=bool)
+
+def env_bool(name, default=False):
+    """Parse deployment booleans with a useful error for invalid values."""
+    raw_value = config(name, default=default)
+
+    if isinstance(raw_value, bool):
+        return raw_value
+
+    normalized = str(raw_value).strip().lower()
+    if normalized in {"1", "true", "yes", "y", "on", "debug", "development"}:
+        return True
+    if normalized in {"0", "false", "no", "n", "off", "release", "production"}:
+        return False
+
+    raise ImproperlyConfigured(
+        f"{name} must be a boolean value (true/false), got {raw_value!r}."
+    )
+
+
+DEBUG = env_bool("DEBUG", default=True)
+
+if not DEBUG and SECRET_KEY == "django-insecure-dev-only-secret-key":
+    raise ImproperlyConfigured(
+        "SECRET_KEY must be set to a secure value when DEBUG=False."
+    )
 
 ALLOWED_HOSTS = config(
     "ALLOWED_HOSTS",
@@ -189,6 +214,16 @@ CORS_ALLOWED_ORIGINS = config(
 )
 
 CORS_ALLOW_CREDENTIALS = True
+
+
+# Production transport and browser hardening. These defaults stay permissive
+# for local HTTP development and become secure automatically in production.
+SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", default=not DEBUG)
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
 
 
 # CSRF trusted origins
