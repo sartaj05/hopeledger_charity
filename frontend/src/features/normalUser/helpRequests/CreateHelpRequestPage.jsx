@@ -10,8 +10,20 @@ const categories = [
   "EMERGENCY",
   "SHELTER",
   "BUSINESS",
+  "LIVELIHOOD",
   "OTHER",
 ];
+
+const categoryLabels = {
+  FOOD: "Food",
+  MEDICAL: "Medical",
+  EDUCATION: "Education",
+  EMERGENCY: "Emergency",
+  SHELTER: "Shelter",
+  BUSINESS: "Small Business",
+  LIVELIHOOD: "Livelihood & Self-Reliance",
+  OTHER: "Other",
+};
 
 function CreateHelpRequestPage() {
   const navigate = useNavigate();
@@ -169,7 +181,7 @@ function CreateHelpRequestPage() {
               >
                 {categories.map((category) => (
                   <option key={category} value={category}>
-                    {category}
+                    {categoryLabels[category] || category}
                   </option>
                 ))}
               </select>
@@ -193,6 +205,14 @@ function CreateHelpRequestPage() {
             onChange={handleChange}
             required
           />
+
+          {formData.category === "LIVELIHOOD" && (
+            <div className="rounded-2xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm leading-6 text-teal-800">
+              Describe the income plan clearly: shop or platform type, tools or
+              equipment needed, estimated costs, expected income, and how this
+              support will help the person become self-reliant.
+            </div>
+          )}
 
           <div>
             <label className="mb-2 block text-sm font-bold text-slate-700">

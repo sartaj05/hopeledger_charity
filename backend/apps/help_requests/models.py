@@ -12,6 +12,7 @@ class HelpRequest(TimeStampedModel):
         EMERGENCY = "EMERGENCY", "Emergency"
         SHELTER = "SHELTER", "Shelter"
         BUSINESS = "BUSINESS", "Small Business"
+        LIVELIHOOD = "LIVELIHOOD", "Livelihood & Self-Reliance"
         OTHER = "OTHER", "Other"
 
     class VerificationStatus(models.TextChoices):
