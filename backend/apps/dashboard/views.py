@@ -10,6 +10,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.models import User
+from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.common.permissions import IsSuperAdmin
 from apps.donations.models import Donation
@@ -111,6 +113,14 @@ class DashboardOverviewAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DASHBOARD_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Dashboard",
+            target_display="SuperAdmin overview",
+            message="SuperAdmin dashboard overview was viewed.",
+        )
         successful_donations = Donation.objects.filter(
             status=Donation.DonationStatus.SUCCESS
         )
@@ -202,6 +212,14 @@ class PendingApprovalsAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DASHBOARD_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Dashboard",
+            target_display="Pending approvals",
+            message="Dashboard pending approvals were viewed.",
+        )
         pending_charity_accounts = get_pending_charity_account_count()
         pending_charity_profiles = get_pending_charity_profile_count()
 
@@ -237,6 +255,14 @@ class UserStatsAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DASHBOARD_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Dashboard",
+            target_display="User statistics",
+            message="Dashboard user statistics were viewed.",
+        )
         data = {
             "total_users": User.objects.count(),
             "active_users": User.objects.filter(
@@ -265,6 +291,14 @@ class DonationStatsAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DASHBOARD_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Dashboard",
+            target_display="Donation statistics",
+            message="Dashboard donation statistics were viewed.",
+        )
         successful_donations = Donation.objects.filter(
             status=Donation.DonationStatus.SUCCESS
         )
@@ -326,6 +360,15 @@ class RecentActivityAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DASHBOARD_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Dashboard",
+            target_display="Recent activity",
+            message="Dashboard recent activity was viewed.",
+            metadata={"limit": request.query_params.get("limit", "10")},
+        )
         try:
             limit = int(request.query_params.get("limit", 10))
         except ValueError:
@@ -494,6 +537,15 @@ class SuperAdminAnalyticsAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.ANALYTICS_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Analytics",
+            target_display="SuperAdmin analytics",
+            message="SuperAdmin analytics were viewed.",
+            metadata={"days": request.query_params.get("days", "7")},
+        )
         today = timezone.now().date()
         try:
             period_days = int(request.query_params.get("days", 7))
