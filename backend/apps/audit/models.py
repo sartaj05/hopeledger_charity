@@ -50,6 +50,8 @@ class AuditLog(TimeStampedModel):
         HELP_REQUEST_LIST_VIEWED = "HELP_REQUEST_LIST_VIEWED", "Help Request List Viewed"
         HELP_REQUEST_DETAIL_VIEWED = "HELP_REQUEST_DETAIL_VIEWED", "Help Request Detail Viewed"
         DOCUMENT_LIST_VIEWED = "DOCUMENT_LIST_VIEWED", "Document List Viewed"
+        DONATION_LIST_VIEWED = "DONATION_LIST_VIEWED", "Donation List Viewed"
+        DONATION_HISTORY_VIEWED = "DONATION_HISTORY_VIEWED", "Donation History Viewed"
         LOGOUT = "LOGOUT", "Logout"
 
         OTHER = "OTHER", "Other"

@@ -177,6 +177,19 @@ class MyDonationHistoryAPIView(generics.ListAPIView):
             .order_by("-created_at")
         )
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_HISTORY_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Donation",
+            target_display="My donation history",
+            message="User donation history was viewed.",
+            metadata={"result_count": len(response.data.get("results", []))},
+        )
+        return response
+
 
 class MyDonationDetailAPIView(generics.RetrieveAPIView):
     serializer_class = DonationDetailSerializer
@@ -235,6 +248,19 @@ class CharityDonationListAPIView(generics.ListAPIView):
             )
             .order_by("-created_at")
         )
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Donation",
+            target_display="Charity donation list",
+            message="Charity donation list was viewed.",
+            metadata={"result_count": len(response.data.get("results", [])), "charity_view": True},
+        )
+        return response
 
 
 class SuperAdminDonationListAPIView(APIView):
@@ -309,7 +335,7 @@ class SuperAdminDonationListAPIView(APIView):
         )
         campaign_donations = campaign_queryset.count()
 
-        return Response(
+        response = Response(
             {
                 "message": "Donation records loaded successfully.",
                 "summary": {
@@ -327,6 +353,21 @@ class SuperAdminDonationListAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Donation",
+            target_display="SuperAdmin donation list",
+            message="SuperAdmin donation list was viewed.",
+            metadata={
+                "result_count": donations.count(),
+                "search_used": bool(search),
+                "donation_type": donation_type,
+                "status": status_filter,
+            },
+        )
+        return response
 
 
 class SuperAdminDonationSummaryAPIView(APIView):
@@ -413,6 +454,19 @@ class PublicLedgerListAPIView(generics.ListAPIView):
             queryset = queryset.filter(donation_type=donation_type)
 
         return queryset
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="PublicLedgerEntry",
+            target_display="Public donation ledger",
+            message="Public donation ledger list was viewed.",
+            metadata={"result_count": len(response.data.get("results", [])), "public_view": True},
+        )
+        return response
 
 
 class PublicLedgerDetailAPIView(generics.RetrieveAPIView):
