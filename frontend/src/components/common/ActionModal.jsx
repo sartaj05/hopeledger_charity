@@ -92,3 +92,5 @@ export function PromptModal({ open, title, description, placeholder, onCancel, o
     </ActionModal>
   );
 }
+
+export default ActionModal;
