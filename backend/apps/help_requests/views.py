@@ -593,6 +593,14 @@ class HelpRequestStatsAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_STATS_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="HelpRequest",
+            target_display="Help request statistics",
+            message="Help request statistics were viewed.",
+        )
         total_required = HelpRequest.objects.aggregate(
             total=Sum("required_amount")
         )["total"] or 0

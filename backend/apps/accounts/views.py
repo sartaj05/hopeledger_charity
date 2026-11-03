@@ -214,6 +214,15 @@ class CharityRegistrationTrackAPIView(generics.GenericAPIView):
         ).first()
 
         if not user:
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.REGISTRATION_STATUS_VIEWED,
+                severity=AuditLog.Severity.LOW,
+                target_model="User",
+                target_display=registration_number,
+                message="A charity registration status lookup returned no account.",
+                metadata={"found": False},
+            )
             return Response(
                 {
                     "message": "Charity registration number not found.",
@@ -235,7 +244,7 @@ class CharityRegistrationTrackAPIView(generics.GenericAPIView):
             message = "Your charity account is not approved by SuperAdmin yet."
             can_login = False
 
-        return Response(
+        response = Response(
             {
                 "message": message,
                 "found": True,
@@ -251,6 +260,15 @@ class CharityRegistrationTrackAPIView(generics.GenericAPIView):
             },
             status=status.HTTP_200_OK,
         )
+        create_audit_log(
+            request=request,
+            target=user,
+            action_type=AuditLog.ActionType.REGISTRATION_STATUS_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Charity registration status for {user.charity_registration_number} was viewed.",
+            metadata={"found": True, "approval_status": approval_status},
+        )
+        return response
 
 
 class PendingCharityAccountsAPIView(APIView):

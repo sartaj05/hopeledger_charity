@@ -259,4 +259,12 @@ class FraudSummaryAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.FRAUD_SUMMARY_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="FraudAlert",
+            target_display="Fraud summary",
+            message="Fraud summary was viewed.",
+        )
         return Response(get_fraud_summary(), status=status.HTTP_200_OK)

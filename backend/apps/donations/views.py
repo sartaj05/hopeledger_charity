@@ -374,6 +374,14 @@ class SuperAdminDonationSummaryAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_SUMMARY_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Donation",
+            target_display="Donation summary",
+            message="Donation summary was viewed.",
+        )
         donations = Donation.objects.all()
         successful_donations = donations.filter(
             status=Donation.DonationStatus.SUCCESS

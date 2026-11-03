@@ -372,6 +372,14 @@ class CharityDashboardAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]
 
     def get(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_DASHBOARD_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="CharityDashboard",
+            target_display="Charity dashboard",
+            message="Charity dashboard was viewed.",
+        )
         charity = get_user_charity_profile(request.user)
 
         if not charity:
