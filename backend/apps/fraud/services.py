@@ -5,6 +5,8 @@ from django.db.models import Count
 from django.utils import timezone
 
 from apps.donations.models import Donation
+from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
 from apps.fraud.models import FraudAlert
 
 
@@ -64,6 +66,22 @@ def create_alert_once(
         description=description,
         risk_score=risk_score,
         metadata=metadata,
+    )
+
+    create_audit_log(
+        target=alert,
+        action_type=AuditLog.ActionType.FRAUD_ALERT_CREATED,
+        severity=AuditLog.Severity.MEDIUM,
+        message=f"Automatic fraud alert #{alert.id} was created.",
+        metadata={
+            "alert_id": alert.id,
+            "alert_type": alert_type,
+            "severity": severity,
+            "donation_id": donation.id if donation else None,
+            "user_id": user.id if user else None,
+            "risk_score": risk_score,
+            "source": "automatic_fraud_scan",
+        },
     )
 
     return alert, True

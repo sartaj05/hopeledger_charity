@@ -54,6 +54,7 @@ class AuditLog(TimeStampedModel):
         DONATION_HISTORY_VIEWED = "DONATION_HISTORY_VIEWED", "Donation History Viewed"
         FRAUD_ALERT_LIST_VIEWED = "FRAUD_ALERT_LIST_VIEWED", "Fraud Alert List Viewed"
         FRAUD_ALERT_DETAIL_VIEWED = "FRAUD_ALERT_DETAIL_VIEWED", "Fraud Alert Detail Viewed"
+        FRAUD_ALERT_CREATED = "FRAUD_ALERT_CREATED", "Fraud Alert Created"
         LOGOUT = "LOGOUT", "Logout"
 
         OTHER = "OTHER", "Other"
