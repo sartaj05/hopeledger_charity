@@ -25,6 +25,10 @@ class AuditLog(TimeStampedModel):
         FRAUD_ALERT_FALSE_POSITIVE = "FRAUD_ALERT_FALSE_POSITIVE", "Fraud Alert False Positive"
 
         DONATION_VIEWED = "DONATION_VIEWED", "Donation Viewed"
+        DONATION_CREATED = "DONATION_CREATED", "Donation Created"
+        PAYMENT_ORDER_CREATED = "PAYMENT_ORDER_CREATED", "Payment Order Created"
+        PAYMENT_VERIFIED = "PAYMENT_VERIFIED", "Payment Verified"
+        PAYMENT_FAILED = "PAYMENT_FAILED", "Payment Failed"
         LOGIN = "LOGIN", "Login"
         LOGOUT = "LOGOUT", "Logout"
 

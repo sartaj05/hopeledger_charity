@@ -6,6 +6,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
+from apps.audit.models import AuditLog
 
 from .models import Donation, DonationTransaction, PublicLedgerEntry
 from .services import (
@@ -78,6 +79,12 @@ class RazorpayPaymentTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.donation.refresh_from_db()
         self.assertEqual(self.donation.status, Donation.DonationStatus.FAILED)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                target_id=str(self.donation.id),
+            ).exists()
+        )
 
     def test_successful_payment_updates_transaction_and_public_ledger(self):
         mark_donation_successful_after_payment(

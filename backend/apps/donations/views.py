@@ -5,6 +5,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.permissions import IsSuperAdmin
+from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
@@ -46,6 +48,20 @@ class DonationCreateAPIView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
 
         donation = serializer.save()
+
+        create_audit_log(
+            request=request,
+            target=donation,
+            action_type=AuditLog.ActionType.DONATION_CREATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Mock donation {donation.transaction_id} was created.",
+            metadata={
+                "donation_id": donation.id,
+                "amount": str(donation.amount),
+                "donation_type": donation.donation_type,
+                "gateway": "MOCK",
+            },
+        )
 
         create_notification(
             recipient=request.user,
@@ -410,6 +426,21 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
         donation = serializer.save()
         order = create_razorpay_order_for_donation(donation)
 
+        create_audit_log(
+            request=request,
+            target=donation,
+            action_type=AuditLog.ActionType.PAYMENT_ORDER_CREATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Razorpay order was created for donation {donation.transaction_id}.",
+            metadata={
+                "donation_id": donation.id,
+                "transaction_id": donation.transaction_id,
+                "gateway_order_id": order.get("id"),
+                "amount": str(donation.amount),
+                "gateway": "RAZORPAY",
+            },
+        )
+
         return Response(
             {
                 "message": "Razorpay order created successfully.",
@@ -446,6 +477,14 @@ class RazorpayPaymentVerifyAPIView(APIView):
         transaction_obj = getattr(donation, "transaction", None)
 
         if not transaction_obj:
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=f"Payment verification failed because transaction was missing for donation {donation.transaction_id}.",
+                metadata={"donation_id": donation.id, "gateway": "RAZORPAY"},
+            )
             return Response(
                 {
                     "message": "Payment transaction not found for this donation.",
@@ -454,6 +493,19 @@ class RazorpayPaymentVerifyAPIView(APIView):
             )
 
         if transaction_obj.gateway_order_id != razorpay_order_id:
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=f"Payment verification failed because the Razorpay order did not match donation {donation.transaction_id}.",
+                metadata={
+                    "donation_id": donation.id,
+                    "expected_order_id": transaction_obj.gateway_order_id,
+                    "received_order_id": razorpay_order_id,
+                    "gateway": "RAZORPAY",
+                },
+            )
             return Response(
                 {
                     "message": "Razorpay order ID does not match donation transaction.",
@@ -471,6 +523,20 @@ class RazorpayPaymentVerifyAPIView(APIView):
             donation.status = Donation.DonationStatus.FAILED
             donation.save(update_fields=["status", "updated_at"])
 
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=f"Razorpay signature verification failed for donation {donation.transaction_id}.",
+                metadata={
+                    "donation_id": donation.id,
+                    "gateway_order_id": razorpay_order_id,
+                    "gateway_payment_id": razorpay_payment_id,
+                    "gateway": "RAZORPAY",
+                },
+            )
+
             return Response(
                 {
                     "message": "Payment verification failed. Invalid signature.",
@@ -483,6 +549,22 @@ class RazorpayPaymentVerifyAPIView(APIView):
             gateway_payment_id=razorpay_payment_id,
             gateway_signature=razorpay_signature,
             raw_response=request.data,
+        )
+
+        create_audit_log(
+            request=request,
+            target=donation,
+            action_type=AuditLog.ActionType.PAYMENT_VERIFIED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Razorpay payment was verified for donation {donation.transaction_id}.",
+            metadata={
+                "donation_id": donation.id,
+                "transaction_id": donation.transaction_id,
+                "gateway_order_id": razorpay_order_id,
+                "gateway_payment_id": razorpay_payment_id,
+                "amount": str(donation.amount),
+                "gateway": "RAZORPAY",
+            },
         )
 
         create_notification(
