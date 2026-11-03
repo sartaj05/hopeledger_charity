@@ -1,3 +1,5 @@
+import json
+
 from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.utils.html import escape
@@ -12,7 +14,7 @@ from apps.audit.services import create_audit_log
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
-from .models import Donation, PublicLedgerEntry
+from .models import Donation, DonationTransaction, PublicLedgerEntry
 from .serializers import (
     DonationCreateSerializer,
     DonationDetailSerializer,
@@ -39,6 +41,7 @@ from .services import (
     verify_razorpay_signature,
     refund_donation,
     reconcile_razorpay_payment,
+    verify_razorpay_webhook_signature,
 )
 class DonationCreateAPIView(generics.CreateAPIView):
     serializer_class = DonationCreateSerializer
@@ -958,3 +961,78 @@ class RazorpayPaymentVerifyAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class RazorpayWebhookAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        raw_payload = request.body
+        signature = request.headers.get("X-Razorpay-Signature", "")
+
+        if not verify_razorpay_webhook_signature(
+            payload=raw_payload,
+            signature=signature,
+        ):
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                severity=AuditLog.Severity.CRITICAL,
+                target_model="DonationTransaction",
+                target_display="Razorpay webhook",
+                message="Razorpay webhook signature validation failed.",
+                metadata={"event_id": request.headers.get("X-Razorpay-Event-Id", "")},
+            )
+            return Response({"message": "Invalid webhook signature."}, status=400)
+
+        try:
+            event = json.loads(raw_payload.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            return Response({"message": "Invalid webhook payload."}, status=400)
+
+        event_id = request.headers.get("X-Razorpay-Event-Id", "")
+        if event_id and DonationTransaction.objects.filter(gateway_event_id=event_id).exists():
+            return Response({"message": "Webhook already processed."}, status=200)
+
+        event_name = event.get("event", "")
+        payment = event.get("payload", {}).get("payment", {}).get("entity", {})
+        payment_id = payment.get("id")
+        order_id = payment.get("order_id")
+        transaction_obj = DonationTransaction.objects.filter(
+            Q(gateway_payment_id=payment_id) | Q(gateway_order_id=order_id)
+        ).select_related("donation").first()
+
+        if not transaction_obj:
+            return Response({"message": "Webhook acknowledged."}, status=200)
+
+        donation = transaction_obj.donation
+        transaction_obj.gateway_payment_id = payment_id or transaction_obj.gateway_payment_id
+        transaction_obj.gateway_event_id = event_id or transaction_obj.gateway_event_id
+        transaction_obj.raw_response = {
+            **(transaction_obj.raw_response or {}),
+            "last_webhook": event,
+        }
+        transaction_obj.save(
+            update_fields=["gateway_payment_id", "gateway_event_id", "raw_response", "updated_at"]
+        )
+
+        if event_name == "payment.captured" and donation.status == Donation.DonationStatus.PENDING:
+            donation = mark_donation_successful_after_payment(
+                donation=donation,
+                gateway_payment_id=payment_id,
+                gateway_signature="webhook-verified",
+                raw_response=event,
+            )
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_VERIFIED,
+                severity=AuditLog.Severity.MEDIUM,
+                message=f"Razorpay webhook reconciled donation {donation.transaction_id}.",
+                metadata={"event_id": event_id, "gateway_payment_id": payment_id},
+            )
+        elif event_name == "payment.failed" and donation.status == Donation.DonationStatus.PENDING:
+            donation.status = Donation.DonationStatus.FAILED
+            donation.save(update_fields=["status", "updated_at"])
+
+        return Response({"message": "Webhook processed."}, status=200)

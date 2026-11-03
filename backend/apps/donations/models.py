@@ -146,6 +146,7 @@ class DonationTransaction(TimeStampedModel):
 
     gateway_order_id = models.CharField(max_length=255, blank=True, null=True)
     gateway_payment_id = models.CharField(max_length=255, blank=True, null=True)
+    gateway_event_id = models.CharField(max_length=255, blank=True, null=True, unique=True)
     gateway_signature = models.TextField(blank=True, null=True)
     refund_reference = models.CharField(max_length=255, blank=True, null=True)
     refunded_at = models.DateTimeField(blank=True, null=True)

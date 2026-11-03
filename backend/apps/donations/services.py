@@ -88,6 +88,19 @@ def verify_razorpay_signature(*, order_id, payment_id, signature):
     return hmac.compare_digest(generated_signature, signature)
 
 
+def verify_razorpay_webhook_signature(*, payload, signature):
+    secret = settings.RAZORPAY_WEBHOOK_SECRET
+    if not secret or not signature:
+        return False
+
+    generated_signature = hmac.new(
+        secret.encode("utf-8"),
+        payload,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(generated_signature, signature)
+
+
 def reconcile_razorpay_payment(*, payment_id, expected_order_id, expected_amount):
     payment = get_razorpay_client().payment.fetch(payment_id)
 

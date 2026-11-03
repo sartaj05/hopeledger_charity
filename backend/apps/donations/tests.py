@@ -3,6 +3,9 @@ from decimal import Decimal
 from django.urls import reverse
 from django.test import override_settings
 from unittest.mock import patch
+import hashlib
+import hmac
+import json
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -14,6 +17,7 @@ from .services import (
     mark_donation_successful_after_payment,
     refund_donation,
     reconcile_razorpay_payment,
+    verify_razorpay_webhook_signature,
     verify_razorpay_signature,
 )
 
@@ -83,6 +87,50 @@ class RazorpayPaymentTests(APITestCase):
         )
 
         self.assertEqual(payment["status"], "captured")
+
+    @override_settings(RAZORPAY_WEBHOOK_SECRET="webhook-secret")
+    def test_captured_webhook_reconciles_once_by_event_id(self):
+        payload = {
+            "event": "payment.captured",
+            "payload": {
+                "payment": {
+                    "entity": {
+                        "id": "pay_webhook_123",
+                        "order_id": "order_test_123",
+                        "amount": 25000,
+                        "status": "captured",
+                    }
+                }
+            },
+        }
+        raw_payload = json.dumps(payload).encode("utf-8")
+        signature = hmac.new(
+            b"webhook-secret",
+            raw_payload,
+            hashlib.sha256,
+        ).hexdigest()
+
+        response = self.client.post(
+            reverse("donations:razorpay_webhook"),
+            data=raw_payload,
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE=signature,
+            HTTP_X_RAZORPAY_EVENT_ID="evt_webhook_123",
+        )
+        duplicate = self.client.post(
+            reverse("donations:razorpay_webhook"),
+            data=raw_payload,
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE=signature,
+            HTTP_X_RAZORPAY_EVENT_ID="evt_webhook_123",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(duplicate.status_code, status.HTTP_200_OK)
+        self.donation.refresh_from_db()
+        self.transaction.refresh_from_db()
+        self.assertEqual(self.donation.status, Donation.DonationStatus.SUCCESS)
+        self.assertEqual(self.transaction.gateway_event_id, "evt_webhook_123")
 
     @override_settings(RAZORPAY_KEY_SECRET="test-secret")
     def test_invalid_payment_signature_marks_donation_failed(self):

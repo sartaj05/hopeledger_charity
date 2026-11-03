@@ -10,6 +10,7 @@ from .views import (
     PublicLedgerListAPIView,
     RazorpayOrderCreateAPIView,
     RazorpayPaymentVerifyAPIView,
+    RazorpayWebhookAPIView,
     RefundDonationAPIView,
     SuperAdminDonationListAPIView,
     SuperAdminDonationSummaryAPIView,
@@ -32,6 +33,11 @@ urlpatterns = [
         "razorpay/verify/",
         RazorpayPaymentVerifyAPIView.as_view(),
         name="razorpay_payment_verify",
+    ),
+    path(
+        "razorpay/webhook/",
+        RazorpayWebhookAPIView.as_view(),
+        name="razorpay_webhook",
     ),
 
     # User donation APIs

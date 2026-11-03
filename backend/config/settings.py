@@ -302,6 +302,7 @@ import os
 RAZORPAY_KEY_ID = os.getenv("RAZORPAY_KEY_ID", "")
 RAZORPAY_KEY_SECRET = os.getenv("RAZORPAY_KEY_SECRET", "")
 RAZORPAY_CURRENCY = os.getenv("RAZORPAY_CURRENCY", "INR")
+RAZORPAY_WEBHOOK_SECRET = os.getenv("RAZORPAY_WEBHOOK_SECRET", "")
 
 if not DEBUG and (not RAZORPAY_KEY_ID or not RAZORPAY_KEY_SECRET):
     raise ImproperlyConfigured(
