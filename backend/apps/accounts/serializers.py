@@ -31,6 +31,9 @@ class RegisterSerializer(serializers.ModelSerializer):
         required=False,
         allow_blank=True,
     )
+    organization_pan_number = serializers.CharField(required=False, allow_blank=True)
+    ngo_darpan_id = serializers.CharField(required=False, allow_blank=True)
+    tax_approval_number = serializers.CharField(required=False, allow_blank=True)
     contact_person_name = serializers.CharField(required=False, allow_blank=True)
     contact_email = serializers.EmailField(required=False, allow_blank=True)
     contact_phone = serializers.CharField(required=False, allow_blank=True)
@@ -53,6 +56,9 @@ class RegisterSerializer(serializers.ModelSerializer):
             "confirm_password",
             "organization_name",
             "organization_registration_number",
+            "organization_pan_number",
+            "ngo_darpan_id",
+            "tax_approval_number",
             "contact_person_name",
             "contact_email",
             "contact_phone",
@@ -89,6 +95,12 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def validate_contact_phone(self, value):
         return self.normalize_indian_phone(value)
+
+    def validate_organization_pan_number(self, value):
+        value = value.strip().upper()
+        if value and not re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", value):
+            raise serializers.ValidationError("Enter a valid 10-character PAN.")
+        return value
 
     def validate_role(self, value):
         if value == User.UserRole.SUPERADMIN:
@@ -158,6 +170,9 @@ class RegisterSerializer(serializers.ModelSerializer):
         organization_registration_number = validated_data.pop(
             "organization_registration_number", ""
         )
+        organization_pan_number = validated_data.pop("organization_pan_number", "")
+        ngo_darpan_id = validated_data.pop("ngo_darpan_id", "")
+        tax_approval_number = validated_data.pop("tax_approval_number", "")
         contact_person_name = validated_data.pop("contact_person_name", "")
         contact_email = validated_data.pop("contact_email", "")
         contact_phone = validated_data.pop("contact_phone", "")
@@ -187,6 +202,9 @@ class RegisterSerializer(serializers.ModelSerializer):
                 user=user,
                 organization_name=organization_name.strip(),
                 registration_number=organization_registration_number.strip(),
+                pan_number=organization_pan_number.strip().upper() or None,
+                ngo_darpan_id=ngo_darpan_id.strip() or None,
+                tax_approval_number=tax_approval_number.strip() or None,
                 contact_person_name=contact_person_name.strip(),
                 contact_email=contact_email.strip(),
                 contact_phone=contact_phone.strip(),

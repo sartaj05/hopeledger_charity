@@ -36,6 +36,43 @@ class AccountApiTests(APITestCase):
             ).exists()
         )
 
+    def test_charity_registration_stores_indian_kyc_references(self):
+        response = self.client.post(
+            reverse("accounts:register"),
+            {
+                "username": "verified-charity",
+                "email": "verified-charity@example.com",
+                "phone_number": "9876543210",
+                "role": User.UserRole.CHARITY,
+                "password": "StrongPass123!",
+                "confirm_password": "StrongPass123!",
+                "organization_name": "Seva Foundation",
+                "organization_registration_number": "NGO-UP-2026-001",
+                "organization_pan_number": "ABCDE1234F",
+                "ngo_darpan_id": "UP/2026/0012345",
+                "tax_approval_number": "12A-80G-2026-001",
+                "contact_person_name": "Meera Sharma",
+                "contact_email": "contact@seva.example",
+                "contact_phone": "9876543211",
+                "address": "12 Seva Marg",
+                "city": "Noida",
+                "state": "Uttar Pradesh",
+                "pincode": "201301",
+                "mission": "Supporting education and healthcare access.",
+                "website": "https://seva.example",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        user = User.objects.get(email="verified-charity@example.com")
+        self.assertEqual(user.charity_profile.pan_number, "ABCDE1234F")
+        self.assertEqual(user.charity_profile.ngo_darpan_id, "UP/2026/0012345")
+        self.assertEqual(
+            user.charity_profile.tax_approval_number,
+            "12A-80G-2026-001",
+        )
+
     def test_login_rejects_invalid_password(self):
         User.objects.create_user(
             email="donor2@example.com",

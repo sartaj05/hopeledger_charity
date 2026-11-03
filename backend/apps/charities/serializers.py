@@ -1,3 +1,5 @@
+import re
+
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -12,6 +14,9 @@ class CharityOrganizationCreateSerializer(serializers.ModelSerializer):
             "id",
             "organization_name",
             "registration_number",
+            "pan_number",
+            "ngo_darpan_id",
+            "tax_approval_number",
             "contact_person_name",
             "contact_email",
             "contact_phone",
@@ -68,6 +73,11 @@ class CharityOrganizationCreateSerializer(serializers.ModelSerializer):
 
         return value
 
+    def validate_pan_number(self, value):
+        if value and not re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", value.strip().upper()):
+            raise serializers.ValidationError("Enter a valid 10-character PAN.")
+        return value.strip().upper() if value else value
+
     def validate(self, attrs):
         request = self.context.get("request")
         user = request.user if request else None
@@ -103,6 +113,9 @@ class CharityOrganizationListSerializer(serializers.ModelSerializer):
             "id",
             "organization_name",
             "registration_number",
+            "pan_number",
+            "ngo_darpan_id",
+            "tax_approval_number",
             "contact_person_name",
             "contact_email",
             "contact_phone",
@@ -134,6 +147,9 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "user_email",
             "organization_name",
             "registration_number",
+            "pan_number",
+            "ngo_darpan_id",
+            "tax_approval_number",
             "contact_person_name",
             "contact_email",
             "contact_phone",

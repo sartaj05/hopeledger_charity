@@ -22,6 +22,9 @@ class CharityOrganization(TimeStampedModel):
         unique=True,
         help_text="Government/NGO registration number.",
     )
+    pan_number = models.CharField(max_length=10, blank=True, null=True)
+    ngo_darpan_id = models.CharField(max_length=50, blank=True, null=True)
+    tax_approval_number = models.CharField(max_length=100, blank=True, null=True)
 
     contact_person_name = models.CharField(max_length=150)
     contact_email = models.EmailField()

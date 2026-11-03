@@ -26,6 +26,9 @@ function RegisterPage() {
 
     organization_name: "",
     organization_registration_number: "",
+    organization_pan_number: "",
+    ngo_darpan_id: "",
+    tax_approval_number: "",
     contact_person_name: "",
     contact_email: "",
     contact_phone: "",
@@ -153,6 +156,9 @@ function RegisterPage() {
       if (!isCharity) {
         delete payload.organization_name;
         delete payload.organization_registration_number;
+        delete payload.organization_pan_number;
+        delete payload.ngo_darpan_id;
+        delete payload.tax_approval_number;
         delete payload.contact_person_name;
         delete payload.contact_email;
         delete payload.contact_phone;
@@ -472,6 +478,38 @@ function RegisterPage() {
                       onChange={handleChange}
                       required={isCharity}
                       placeholder="Government registration number"
+                    />
+                  </div>
+
+                  <div className="mt-5 grid gap-5 md:grid-cols-2">
+                    <InputWithIcon
+                      label="Organization PAN"
+                      icon={ShieldCheck}
+                      name="organization_pan_number"
+                      value={formData.organization_pan_number}
+                      onChange={handleChange}
+                      maxLength={10}
+                      placeholder="ABCDE1234F"
+                    />
+
+                    <InputWithIcon
+                      label="NGO Darpan ID"
+                      icon={ShieldCheck}
+                      name="ngo_darpan_id"
+                      value={formData.ngo_darpan_id}
+                      onChange={handleChange}
+                      placeholder="Optional NGO Darpan ID"
+                    />
+                  </div>
+
+                  <div className="mt-5">
+                    <InputWithIcon
+                      label="12A / 12AB / 80G Reference"
+                      icon={ShieldCheck}
+                      name="tax_approval_number"
+                      value={formData.tax_approval_number}
+                      onChange={handleChange}
+                      placeholder="Optional tax approval reference"
                     />
                   </div>
 
