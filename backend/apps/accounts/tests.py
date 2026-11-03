@@ -146,3 +146,47 @@ class AccountApiTests(APITestCase):
         self.assertNotIn(admin.id, listed_ids)
         self.assertIn(other_user.id, listed_ids)
         self.assertEqual(response.data["summary"]["total_users"], 1)
+
+    def test_normal_user_cannot_access_superadmin_user_management(self):
+        user = User.objects.create_user(
+            email="regular-user@example.com",
+            username="regular-user",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get(reverse("accounts:admin_user_list"))
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_rotated_refresh_token_cannot_be_reused(self):
+        user = User.objects.create_user(
+            email="refresh-user@example.com",
+            username="refresh-user",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+
+        login_response = self.client.post(
+            reverse("accounts:login"),
+            {"login": user.email, "password": "StrongPass123!"},
+            format="json",
+        )
+        refresh_token = login_response.data["tokens"]["refresh"]
+
+        first_refresh = self.client.post(
+            reverse("accounts:token_refresh"),
+            {"refresh": refresh_token},
+            format="json",
+        )
+        reused_refresh = self.client.post(
+            reverse("accounts:token_refresh"),
+            {"refresh": refresh_token},
+            format="json",
+        )
+
+        self.assertEqual(first_refresh.status_code, status.HTTP_200_OK)
+        self.assertEqual(reused_refresh.status_code, status.HTTP_401_UNAUTHORIZED)

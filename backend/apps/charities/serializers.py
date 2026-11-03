@@ -26,6 +26,36 @@ class CharityOrganizationCreateSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("id",)
 
+    @staticmethod
+    def validate_upload(value, allowed_extensions, max_size_mb):
+        if value.size > max_size_mb * 1024 * 1024:
+            raise serializers.ValidationError(
+                f"File size cannot be greater than {max_size_mb} MB."
+            )
+
+        filename = value.name.lower()
+        if not any(filename.endswith(extension) for extension in allowed_extensions):
+            allowed = ", ".join(allowed_extensions)
+            raise serializers.ValidationError(
+                f"Only these file types are allowed: {allowed}."
+            )
+
+        return value
+
+    def validate_certificate_document(self, value):
+        return self.validate_upload(
+            value,
+            allowed_extensions=(".pdf", ".jpg", ".jpeg", ".png"),
+            max_size_mb=10,
+        )
+
+    def validate_logo(self, value):
+        return self.validate_upload(
+            value,
+            allowed_extensions=(".jpg", ".jpeg", ".png", ".webp"),
+            max_size_mb=2,
+        )
+
     def validate_registration_number(self, value):
         value = value.strip()
 
@@ -234,6 +264,20 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
 
     def get_is_active(self, obj):
         return obj.status == CharityCampaign.CampaignStatus.ACTIVE
+
+    def validate_image(self, value):
+        if value.size > 5 * 1024 * 1024:
+            raise serializers.ValidationError(
+                "Campaign image cannot be greater than 5 MB."
+            )
+
+        filename = value.name.lower()
+        if not filename.endswith((".jpg", ".jpeg", ".png", ".webp")):
+            raise serializers.ValidationError(
+                "Campaign images must be JPG, JPEG, PNG, or WEBP files."
+            )
+
+        return value
 
     def get_progress_percentage(self, obj):
         goal_amount = obj.goal_amount or 0
