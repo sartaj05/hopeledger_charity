@@ -481,7 +481,7 @@ function VerticalBarChart({
               aria-label={`${item[labelKey]}: ${valueFormatter(value)}`}
             >
               {activeLabel === item[labelKey] && (
-                <div className="absolute bottom-full z-10 mb-2 whitespace-nowrap rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white shadow-lg">
+                <div className="absolute left-1/2 top-2 z-20 -translate-x-1/2 whitespace-nowrap rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white shadow-lg">
                   {item[labelKey]} · {valueFormatter(value)}
                 </div>
               )}
