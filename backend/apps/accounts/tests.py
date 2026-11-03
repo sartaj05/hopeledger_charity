@@ -1,8 +1,10 @@
 from django.urls import reverse
 from rest_framework import status
+from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 
 from .models import User
+from .serializers import UserProfileSerializer
 
 
 class AccountApiTests(APITestCase):
@@ -190,3 +192,24 @@ class AccountApiTests(APITestCase):
 
         self.assertEqual(first_refresh.status_code, status.HTTP_200_OK)
         self.assertEqual(reused_refresh.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_profile_image_rejects_unsupported_file_type(self):
+        user = User.objects.create_user(
+            email="profile-image@example.com",
+            username="profile-image",
+            password="StrongPass123!",
+        )
+        uploaded_file = SimpleUploadedFile(
+            "profile.svg",
+            b"<svg></svg>",
+            content_type="image/svg+xml",
+        )
+
+        serializer = UserProfileSerializer(
+            instance=user,
+            data={"profile_image": uploaded_file},
+            partial=True,
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("profile_image", serializer.errors)

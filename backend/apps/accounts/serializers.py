@@ -286,6 +286,20 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "is_blocked",
             "created_at",
         )
+
+    def validate_profile_image(self, value):
+        if value.size > 2 * 1024 * 1024:
+            raise serializers.ValidationError(
+                "Profile image cannot be greater than 2 MB."
+            )
+
+        filename = value.name.lower()
+        if not filename.endswith((".jpg", ".jpeg", ".png", ".webp")):
+            raise serializers.ValidationError(
+                "Profile images must be JPG, JPEG, PNG, or WEBP files."
+            )
+
+        return value
         
         
 from rest_framework import serializers
