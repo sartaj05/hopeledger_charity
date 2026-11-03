@@ -109,6 +109,19 @@ class HelpRequestCreateListAPIView(generics.ListCreateAPIView):
             requester=self.request.user
         ).order_by("-created_at")
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="HelpRequest",
+            target_display="My help request list",
+            message="User help request list was viewed.",
+            metadata={"result_count": len(response.data.get("results", []))},
+        )
+        return response
+
     def perform_create(self, serializer):
         help_request = serializer.save()
 
@@ -152,6 +165,19 @@ class MyHelpRequestListAPIView(generics.ListAPIView):
             requester=self.request.user
         ).order_by("-created_at")
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="HelpRequest",
+            target_display="My help request list",
+            message="User help request list was viewed.",
+            metadata={"result_count": len(response.data.get("results", []))},
+        )
+        return response
+
 
 class MyHelpRequestDetailAPIView(generics.RetrieveAPIView):
     serializer_class = HelpRequestDetailSerializer
@@ -159,6 +185,19 @@ class MyHelpRequestDetailAPIView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         return HelpRequest.objects.filter(requester=self.request.user)
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        help_request = self.get_object()
+        create_audit_log(
+            request=request,
+            target=help_request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_DETAIL_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Help request '{help_request.title}' was viewed.",
+            metadata={"help_request_id": help_request.id},
+        )
+        return response
 
 
 class PublicVerifiedHelpRequestListAPIView(generics.ListAPIView):
@@ -185,6 +224,19 @@ class PublicVerifiedHelpRequestListAPIView(generics.ListAPIView):
 
         return queryset.order_by("-created_at")
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="HelpRequest",
+            target_display="Public verified help request list",
+            message="Public verified help request list was viewed.",
+            metadata={"result_count": len(response.data.get("results", [])), "public_view": True},
+        )
+        return response
+
 
 class PublicVerifiedHelpRequestDetailAPIView(generics.RetrieveAPIView):
     serializer_class = HelpRequestDetailSerializer
@@ -192,6 +244,19 @@ class PublicVerifiedHelpRequestDetailAPIView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         return get_help_request_verified_queryset()
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        help_request = self.get_object()
+        create_audit_log(
+            request=request,
+            target=help_request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_DETAIL_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Public help request '{help_request.title}' was viewed.",
+            metadata={"help_request_id": help_request.id, "public_view": True},
+        )
+        return response
 
 
 # Backward-compatible aliases, because route names already changed once.
@@ -258,6 +323,20 @@ class HelpRequestDocumentListAPIView(generics.ListAPIView):
             help_request=help_request
         ).order_by("-created_at")
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        request_id = self.kwargs.get("pk") or self.kwargs.get("request_id")
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DOCUMENT_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="HelpRequestDocument",
+            target_display=f"Documents for help request {request_id}",
+            message="Help request document list was viewed.",
+            metadata={"help_request_id": request_id},
+        )
+        return response
+
 
 class SuperAdminHelpRequestListAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
@@ -281,7 +360,7 @@ class SuperAdminHelpRequestListAPIView(APIView):
 
         blocked_count = HelpRequest.objects.filter(is_blocked=True).count()
 
-        return Response(
+        response = Response(
             {
                 "message": "Help request records loaded successfully.",
                 "summary": {
@@ -297,6 +376,16 @@ class SuperAdminHelpRequestListAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="HelpRequest",
+            target_display="SuperAdmin help request list",
+            message="SuperAdmin help request list was viewed.",
+            metadata={"result_count": help_requests.count(), "admin_view": True},
+        )
+        return response
 
 
 class PendingHelpRequestListAPIView(generics.ListAPIView):
@@ -308,6 +397,19 @@ class PendingHelpRequestListAPIView(generics.ListAPIView):
             "requester"
         ).order_by("-created_at")
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="HelpRequest",
+            target_display="Pending help request list",
+            message="Pending help request list was viewed.",
+            metadata={"result_count": len(response.data.get("results", [])), "admin_view": True},
+        )
+        return response
+
 
 class SuperAdminHelpRequestDetailAPIView(generics.RetrieveAPIView):
     serializer_class = HelpRequestDetailSerializer
@@ -317,6 +419,19 @@ class SuperAdminHelpRequestDetailAPIView(generics.RetrieveAPIView):
         "requester",
         "verified_by",
     ).prefetch_related("documents").all()
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        help_request = self.get_object()
+        create_audit_log(
+            request=request,
+            target=help_request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_DETAIL_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"SuperAdmin viewed help request '{help_request.title}'.",
+            metadata={"help_request_id": help_request.id, "admin_view": True},
+        )
+        return response
 
 
 class VerifyHelpRequestAPIView(APIView):
