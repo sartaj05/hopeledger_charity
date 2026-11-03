@@ -42,6 +42,53 @@ class AccountApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("message", response.data)
 
+    def test_successful_login_creates_audit_log(self):
+        from apps.audit.models import AuditLog
+
+        user = User.objects.create_user(
+            email="login-audit@example.com",
+            username="login-audit",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+
+        response = self.client.post(
+            reverse("accounts:login"),
+            {"login": user.email, "password": "StrongPass123!"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                actor=user,
+                action_type=AuditLog.ActionType.LOGIN,
+            ).exists()
+        )
+
+    def test_logout_creates_audit_log(self):
+        from apps.audit.models import AuditLog
+
+        user = User.objects.create_user(
+            email="logout-audit@example.com",
+            username="logout-audit",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.post(reverse("accounts:logout"), {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            AuditLog.objects.filter(
+                actor=user,
+                action_type=AuditLog.ActionType.LOGOUT,
+            ).exists()
+        )
+
     def test_registration_rejects_invalid_mobile_number(self):
         response = self.client.post(
             reverse("accounts:register"),

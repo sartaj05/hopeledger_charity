@@ -103,12 +103,39 @@ class LoginAPIView(generics.GenericAPIView):
         user = serializer.validated_data["user"]
         tokens = get_tokens_for_user(user)
 
+        create_audit_log(
+            request=request,
+            actor=user,
+            action_type=AuditLog.ActionType.LOGIN,
+            severity=AuditLog.Severity.LOW,
+            message=f"User {user.email} logged in.",
+            metadata={"user_id": user.id, "login_method": "email_or_username"},
+        )
+
         return Response(
             {
                 "message": "Login successful.",
                 "user": UserProfileSerializer(user).data,
                 "tokens": tokens,
             },
+            status=status.HTTP_200_OK,
+        )
+
+
+class LogoutAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.LOGOUT,
+            severity=AuditLog.Severity.LOW,
+            message=f"User {request.user.email} logged out.",
+            metadata={"user_id": request.user.id},
+        )
+
+        return Response(
+            {"message": "Logout recorded successfully."},
             status=status.HTTP_200_OK,
         )
 

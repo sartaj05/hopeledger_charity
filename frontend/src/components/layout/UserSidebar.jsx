@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
+import axiosInstance from "../../api/axiosInstance";
 
 const menuItems = [
   {
@@ -68,9 +69,13 @@ function UserSidebar({ mobileOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const user = getCurrentUser();
 
-  function handleLogout() {
-    clearAuthData();
-    navigate("/login");
+  async function handleLogout() {
+    try {
+      await axiosInstance.post("/accounts/logout/");
+    } finally {
+      clearAuthData();
+      navigate("/login");
+    }
   }
 
   return (
