@@ -52,6 +52,14 @@ class AccountApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("message", response.data)
 
+        from apps.audit.models import AuditLog
+
+        self.assertTrue(
+            AuditLog.objects.filter(
+                action_type=AuditLog.ActionType.LOGIN_FAILED,
+            ).exists()
+        )
+
     def test_successful_login_creates_audit_log(self):
         from apps.audit.models import AuditLog
 

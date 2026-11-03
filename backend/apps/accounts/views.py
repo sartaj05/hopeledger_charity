@@ -2,7 +2,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -112,7 +112,25 @@ class LoginAPIView(generics.GenericAPIView):
             data=request.data,
             context={"request": request},
         )
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except serializers.ValidationError:
+            identifier = str(request.data.get("login", "")).strip()
+            attempted_user = User.objects.filter(
+                Q(email__iexact=identifier) | Q(username__iexact=identifier)
+            ).first()
+            create_audit_log(
+                request=request,
+                actor=attempted_user,
+                action_type=AuditLog.ActionType.LOGIN_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message="A login attempt failed.",
+                metadata={
+                    "login_identifier": identifier,
+                    "user_id": attempted_user.id if attempted_user else None,
+                },
+            )
+            raise
 
         user = serializer.validated_data["user"]
         tokens = get_tokens_for_user(user)

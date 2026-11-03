@@ -40,6 +40,7 @@ class AuditLog(TimeStampedModel):
         NOTIFICATIONS_MARKED_READ = "NOTIFICATIONS_MARKED_READ", "Notifications Marked Read"
         NOTIFICATION_DELETED = "NOTIFICATION_DELETED", "Notification Deleted"
         LOGIN = "LOGIN", "Login"
+        LOGIN_FAILED = "LOGIN_FAILED", "Login Failed"
         LOGOUT = "LOGOUT", "Logout"
 
         OTHER = "OTHER", "Other"
