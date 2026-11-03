@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   Users,
   X,
+  LifeBuoy,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
@@ -68,6 +69,11 @@ const menuItems = [
     label: "Audit Logs",
     path: "/superadmin/audit-logs",
     icon: FileClock,
+  },
+  {
+    label: "Support",
+    path: "/superadmin/support",
+    icon: LifeBuoy,
   },
 ];
 

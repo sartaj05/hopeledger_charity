@@ -7,6 +7,7 @@ import {
   Home,
   LogOut,
   PlusCircle,
+  LifeBuoy,
   Target,
   X,
 } from "lucide-react";
@@ -63,6 +64,12 @@ const menuItems = [
     label: "Donation History",
     path: "/user/donations",
     icon: HandCoins,
+    end: true,
+  },
+  {
+    label: "Support",
+    path: "/user/support",
+    icon: LifeBuoy,
     end: true,
   },
 ];

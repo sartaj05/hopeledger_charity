@@ -34,6 +34,8 @@ import AnalyticsPage from "../features/superadmin/analytics/AnalyticsPage";
 
 import LandingPage from "../features/public/LandingPage";
 import NotificationsPage from "../features/notifications/NotificationsPage";
+import UserSupportPage from "../features/support/UserSupportPage";
+import AdminSupportPage from "../features/superadmin/support/AdminSupportPage";
 import ProtectedRoute from "./ProtectedRoute";
 
 function UnauthorizedPage() {
@@ -82,6 +84,7 @@ function AppRoutes() {
           />
 
           <Route path="donations" element={<MyDonationHistoryPage />} />
+          <Route path="support" element={<UserSupportPage />} />
         </Route>
       </Route>
 
@@ -122,6 +125,7 @@ function AppRoutes() {
           <Route path="help-requests" element={<PendingHelpRequestsPage />} />
           <Route path="donations" element={<DonationRecordsPage />} />
           <Route path="audit-logs" element={<AuditLogsPage />} />
+          <Route path="support" element={<AdminSupportPage />} />
           <Route path="fraud" element={<FraudAlertsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
         </Route>
