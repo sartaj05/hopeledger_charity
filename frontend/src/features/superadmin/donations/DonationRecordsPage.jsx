@@ -7,12 +7,14 @@ import {
   Search,
   Target,
   User,
+  RotateCcw,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 import PaginationControls from "../../../components/common/PaginationControls";
 import { useClientPagination } from "../../../components/common/usePagination";
+import { ConfirmModal } from "../../../components/common/ActionModal";
 
 function DonationRecordsPage() {
   const [donations, setDonations] = useState([]);
@@ -24,6 +26,8 @@ function DonationRecordsPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [refundTarget, setRefundTarget] = useState(null);
+  const [refundLoading, setRefundLoading] = useState(false);
 
   async function fetchDonationRecords() {
     try {
@@ -70,6 +74,26 @@ function DonationRecordsPage() {
       );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleRefund() {
+    if (!refundTarget) return;
+
+    try {
+      setRefundLoading(true);
+      setError("");
+      await axiosInstance.post(`/donations/admin/${refundTarget.id}/refund/`);
+      setRefundTarget(null);
+      await fetchDonationRecords();
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
+          "Unable to refund donation."
+      );
+    } finally {
+      setRefundLoading(false);
     }
   }
 
@@ -253,7 +277,7 @@ function DonationRecordsPage() {
               {filteredDonations.length === 0 ? (
                 <tr>
                   <td
-                    colSpan="8"
+                    colSpan="9"
                     className="px-6 py-12 text-center text-sm font-medium text-slate-500"
                   >
                     No donation records found. The money trail is currently
@@ -330,6 +354,21 @@ function DonationRecordsPage() {
                         {formatDateTime(donation.donated_at)}
                       </div>
                     </TableCell>
+
+                    <TableCell>
+                      {donation.status === "SUCCESS" ? (
+                        <button
+                          type="button"
+                          onClick={() => setRefundTarget(donation)}
+                          className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
+                        >
+                          <RotateCcw size={15} />
+                          Refund
+                        </button>
+                      ) : (
+                        <span className="text-xs font-bold text-slate-400">No action</span>
+                      )}
+                    </TableCell>
                   </tr>
                 ))
               )}
@@ -340,6 +379,21 @@ function DonationRecordsPage() {
           <PaginationControls {...donationPage} totalItems={filteredDonations.length} onPageChange={donationPage.setPage} />
         </div>
       </section>
+
+      <ConfirmModal
+        open={Boolean(refundTarget)}
+        title="Refund this donation?"
+        description={
+          refundTarget
+            ? `This will refund ${formatMoney(refundTarget.amount)} for ${refundTarget.transaction_id}, reverse the recipient total, and hide the ledger entry.`
+            : ""
+        }
+        confirmLabel={refundLoading ? "Refunding..." : "Confirm Refund"}
+        onCancel={() => {
+          if (!refundLoading) setRefundTarget(null);
+        }}
+        onConfirm={handleRefund}
+      />
     </div>
   );
 }

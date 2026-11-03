@@ -1,4 +1,6 @@
 from django.db.models import Q, Sum
+from django.http import HttpResponse
+from django.utils.html import escape
 
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
@@ -35,6 +37,8 @@ from .services import (
     create_razorpay_order_for_donation,
     mark_donation_successful_after_payment,
     verify_razorpay_signature,
+    refund_donation,
+    reconcile_razorpay_payment,
 )
 class DonationCreateAPIView(generics.CreateAPIView):
     serializer_class = DonationCreateSerializer
@@ -233,6 +237,103 @@ class MyDonationDetailAPIView(generics.RetrieveAPIView):
         )
 
         return response
+
+
+class DonationReceiptAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related(
+                "donor", "charity", "campaign", "help_request"
+            ),
+            pk=pk,
+            donor=request.user,
+        )
+
+        if donation.status not in {
+            Donation.DonationStatus.SUCCESS,
+            Donation.DonationStatus.REFUNDED,
+        }:
+            return Response(
+                {"message": "A receipt is available only for completed donations."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        receipt_status = "Refunded" if donation.status == Donation.DonationStatus.REFUNDED else "Successful"
+        content = f"""<!doctype html>
+<html><head><meta charset="utf-8"><title>Donation Receipt {escape(donation.transaction_id)}</title>
+<style>body{{font-family:Arial,sans-serif;color:#102a43;max-width:720px;margin:40px auto;padding:24px}}h1{{color:#164e7a}}.card{{border:1px solid #d9e2ec;border-radius:16px;padding:24px}}.row{{display:flex;justify-content:space-between;border-bottom:1px solid #e6edf3;padding:12px 0}}.label{{color:#627d98}}.amount{{font-size:24px;font-weight:700;color:#c98a00}}</style>
+</head><body><div class="card"><h1>Charity Trust Donation Receipt</h1>
+<p>Thank you for supporting verified social impact.</p>
+<div class="row"><span class="label">Transaction ID</span><strong>{escape(donation.transaction_id)}</strong></div>
+<div class="row"><span class="label">Donor</span><strong>{escape(donation.donor.get_full_name() or donation.donor.email)}</strong></div>
+<div class="row"><span class="label">Purpose</span><strong>{escape(donation.receiver_name)}</strong></div>
+<div class="row"><span class="label">Donation date</span><strong>{escape(str(donation.donated_at or donation.created_at))}</strong></div>
+<div class="row"><span class="label">Status</span><strong>{receipt_status}</strong></div>
+<p class="amount">₹{donation.amount}</p>
+<p>This receipt is generated from the platform transaction record. Tax-deduction eligibility depends on the receiving organization’s applicable registration and certificate.</p>
+</div></body></html>"""
+
+        response = HttpResponse(content, content_type="text/html; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="receipt-{donation.transaction_id}.html"'
+        )
+        return response
+
+
+class RefundDonationAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related(
+                "donor", "charity", "campaign", "campaign__charity", "help_request"
+            ),
+            pk=pk,
+        )
+
+        try:
+            donation = refund_donation(donation=donation, requested_by=request.user)
+        except Exception as exc:
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=f"Refund failed for donation {donation.transaction_id}.",
+                metadata={"donation_id": donation.id, "error_type": exc.__class__.__name__},
+            )
+            return Response(
+                {"message": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        create_audit_log(
+            request=request,
+            target=donation,
+            action_type=AuditLog.ActionType.DONATION_REFUNDED,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Donation {donation.transaction_id} was refunded.",
+            metadata={"donation_id": donation.id, "amount": str(donation.amount)},
+        )
+        create_notification(
+            recipient=donation.donor,
+            notification_type=Notification.NotificationType.SYSTEM_ALERT,
+            title="Donation refunded",
+            message=f"Your donation {donation.transaction_id} was refunded.",
+            target=donation,
+            target_url="/user/donations",
+            metadata={"donation_id": donation.id, "transaction_id": donation.transaction_id},
+        )
+
+        return Response(
+            {
+                "message": "Donation refunded successfully.",
+                "donation": DonationRecordSerializer(donation).data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class CharityDonationListAPIView(generics.ListAPIView):
@@ -702,11 +803,41 @@ class RazorpayPaymentVerifyAPIView(APIView):
             )
 
         try:
+            gateway_payment = reconcile_razorpay_payment(
+                payment_id=razorpay_payment_id,
+                expected_order_id=razorpay_order_id,
+                expected_amount=donation.amount,
+            )
+        except Exception as exc:
+            donation.status = Donation.DonationStatus.FAILED
+            donation.save(update_fields=["status", "updated_at"])
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=f"Razorpay payment reconciliation failed for donation {donation.transaction_id}.",
+                metadata={
+                    "donation_id": donation.id,
+                    "gateway_payment_id": razorpay_payment_id,
+                    "error_type": exc.__class__.__name__,
+                    "gateway": "RAZORPAY",
+                },
+            )
+            return Response(
+                {"message": str(exc)},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
             donation = mark_donation_successful_after_payment(
                 donation=donation,
                 gateway_payment_id=razorpay_payment_id,
                 gateway_signature=razorpay_signature,
-                raw_response=request.data,
+                raw_response={
+                    "callback": request.data,
+                    "gateway_payment": gateway_payment,
+                },
             )
         except Exception as exc:
             create_audit_log(

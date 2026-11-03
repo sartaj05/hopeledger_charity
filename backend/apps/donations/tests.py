@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.urls import reverse
 from django.test import override_settings
+from unittest.mock import patch
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -11,6 +12,8 @@ from apps.audit.models import AuditLog
 from .models import Donation, DonationTransaction, PublicLedgerEntry
 from .services import (
     mark_donation_successful_after_payment,
+    refund_donation,
+    reconcile_razorpay_payment,
     verify_razorpay_signature,
 )
 
@@ -63,6 +66,24 @@ class RazorpayPaymentTests(APITestCase):
             )
         )
 
+    @override_settings(RAZORPAY_KEY_ID="test-key", RAZORPAY_KEY_SECRET="test-secret")
+    @patch("apps.donations.services.get_razorpay_client")
+    def test_reconciliation_checks_gateway_order_amount_and_capture_status(self, get_client):
+        get_client.return_value.payment.fetch.return_value = {
+            "id": "pay_test_123",
+            "order_id": "order_test_123",
+            "amount": 25000,
+            "status": "captured",
+        }
+
+        payment = reconcile_razorpay_payment(
+            payment_id="pay_test_123",
+            expected_order_id="order_test_123",
+            expected_amount=Decimal("250.00"),
+        )
+
+        self.assertEqual(payment["status"], "captured")
+
     @override_settings(RAZORPAY_KEY_SECRET="test-secret")
     def test_invalid_payment_signature_marks_donation_failed(self):
         response = self.client.post(
@@ -102,3 +123,52 @@ class RazorpayPaymentTests(APITestCase):
             PublicLedgerEntry.objects.get(donation=self.donation).amount,
             Decimal("250.00"),
         )
+
+    def test_mock_donation_can_be_refunded_and_removed_from_public_ledger(self):
+        donation = Donation.objects.create(
+            donor=self.user,
+            donation_type=Donation.DonationType.CHARITY,
+            amount=Decimal("100.00"),
+            status=Donation.DonationStatus.SUCCESS,
+        )
+        transaction = DonationTransaction.objects.create(
+            donation=donation,
+            gateway_provider=DonationTransaction.GatewayProvider.MOCK,
+            gateway_payment_id="MOCK-PAYMENT",
+            is_verified=True,
+        )
+        PublicLedgerEntry.objects.create(
+            donation=donation,
+            transaction_id=donation.transaction_id,
+            donor_display_name="Donor",
+            receiver_display_name="Charity",
+            donation_type=donation.donation_type,
+            amount=donation.amount,
+            donated_at=donation.donated_at,
+        )
+
+        refund_donation(donation=donation, requested_by=self.user)
+
+        donation.refresh_from_db()
+        transaction.refresh_from_db()
+        self.assertEqual(donation.status, Donation.DonationStatus.REFUNDED)
+        self.assertIsNotNone(transaction.refunded_at)
+        self.assertFalse(PublicLedgerEntry.objects.get(donation=donation).is_public)
+
+    def test_donor_can_download_receipt_for_successful_donation(self):
+        mark_donation_successful_after_payment(
+            donation=self.donation,
+            gateway_payment_id="pay_receipt",
+            gateway_signature="signature",
+        )
+
+        response = self.client.get(
+            reverse(
+                "donations:my_donation_receipt",
+                kwargs={"pk": self.donation.id},
+            )
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("Charity Trust Donation Receipt", response.content.decode())
+        self.assertIn(self.donation.transaction_id, response.content.decode())

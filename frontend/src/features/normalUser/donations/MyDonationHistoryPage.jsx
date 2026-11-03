@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  Download,
   HandCoins,
   IndianRupee,
   RefreshCw,
@@ -18,6 +19,7 @@ function MyDonationHistoryPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [receiptLoadingId, setReceiptLoadingId] = useState(null);
 
   async function fetchDonations() {
     try {
@@ -50,6 +52,28 @@ function MyDonationHistoryPage() {
   useEffect(() => {
     fetchDonations();
   }, []);
+
+  async function downloadReceipt(donation) {
+    try {
+      setReceiptLoadingId(donation.id);
+      const response = await axiosInstance.get(
+        `/donations/my/${donation.id}/receipt/`,
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `receipt-${donation.transaction_id}.html`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Unable to download donation receipt.");
+    } finally {
+      setReceiptLoadingId(null);
+    }
+  }
 
   const filteredDonations = donations.filter((donation) => {
     const matchesType =
@@ -201,6 +225,7 @@ function MyDonationHistoryPage() {
                 <TableHead>Status</TableHead>
                 <TableHead>Date</TableHead>
                 <TableHead>Ledger</TableHead>
+                <TableHead>Receipt</TableHead>
               </tr>
             </thead>
 
@@ -208,7 +233,7 @@ function MyDonationHistoryPage() {
               {filteredDonations.length === 0 ? (
                 <tr>
                   <td
-                    colSpan="7"
+                    colSpan="8"
                     className="px-6 py-12 text-center text-sm font-medium text-slate-500"
                   >
                     No donation records found. The ledger awaits your financial
@@ -273,6 +298,22 @@ function MyDonationHistoryPage() {
                       >
                         {donation.is_public ? "PUBLIC" : "PRIVATE"}
                       </span>
+                    </TableCell>
+
+                    <TableCell>
+                      {(["SUCCESS", "REFUNDED"].includes(donation.status)) ? (
+                        <button
+                          type="button"
+                          onClick={() => downloadReceipt(donation)}
+                          disabled={receiptLoadingId === donation.id}
+                          className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+                        >
+                          <Download size={15} />
+                          {receiptLoadingId === donation.id ? "Preparing..." : "Receipt"}
+                        </button>
+                      ) : (
+                        <span className="text-xs font-bold text-slate-400">Not available</span>
+                      )}
                     </TableCell>
                   </tr>
                 ))

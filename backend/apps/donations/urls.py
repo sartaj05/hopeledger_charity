@@ -5,10 +5,12 @@ from .views import (
     DonationCreateAPIView,
     MyDonationDetailAPIView,
     MyDonationHistoryAPIView,
+    DonationReceiptAPIView,
     PublicLedgerDetailAPIView,
     PublicLedgerListAPIView,
     RazorpayOrderCreateAPIView,
     RazorpayPaymentVerifyAPIView,
+    RefundDonationAPIView,
     SuperAdminDonationListAPIView,
     SuperAdminDonationSummaryAPIView,
 )
@@ -35,6 +37,7 @@ urlpatterns = [
     # User donation APIs
     path("my/", MyDonationHistoryAPIView.as_view(), name="my_donations"),
     path("my/<int:pk>/", MyDonationDetailAPIView.as_view(), name="my_donation_detail"),
+    path("my/<int:pk>/receipt/", DonationReceiptAPIView.as_view(), name="my_donation_receipt"),
 
     # Charity donation APIs
     path(
@@ -53,6 +56,7 @@ urlpatterns = [
 
     # SuperAdmin dashboard APIs
     path("admin/", SuperAdminDonationListAPIView.as_view(), name="admin_donations"),
+    path("admin/<int:pk>/refund/", RefundDonationAPIView.as_view(), name="admin_donation_refund"),
     path(
         "admin/summary/",
         SuperAdminDonationSummaryAPIView.as_view(),

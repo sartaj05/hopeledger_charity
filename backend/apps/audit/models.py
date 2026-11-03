@@ -29,6 +29,7 @@ class AuditLog(TimeStampedModel):
         PAYMENT_ORDER_CREATED = "PAYMENT_ORDER_CREATED", "Payment Order Created"
         PAYMENT_VERIFIED = "PAYMENT_VERIFIED", "Payment Verified"
         PAYMENT_FAILED = "PAYMENT_FAILED", "Payment Failed"
+        DONATION_REFUNDED = "DONATION_REFUNDED", "Donation Refunded"
         USER_REGISTERED = "USER_REGISTERED", "User Registered"
         PROFILE_UPDATED = "PROFILE_UPDATED", "Profile Updated"
         CHARITY_PROFILE_CREATED = "CHARITY_PROFILE_CREATED", "Charity Profile Created"

@@ -88,6 +88,21 @@ def verify_razorpay_signature(*, order_id, payment_id, signature):
     return hmac.compare_digest(generated_signature, signature)
 
 
+def reconcile_razorpay_payment(*, payment_id, expected_order_id, expected_amount):
+    payment = get_razorpay_client().payment.fetch(payment_id)
+
+    if payment.get("order_id") != expected_order_id:
+        raise ValueError("Razorpay payment order does not match the donation order.")
+
+    if int(payment.get("amount", 0)) != amount_to_paise(expected_amount):
+        raise ValueError("Razorpay payment amount does not match the donation amount.")
+
+    if payment.get("status") != "captured":
+        raise ValueError("Razorpay payment is not captured yet.")
+
+    return payment
+
+
 def mark_donation_successful_after_payment(
     *,
     donation,
@@ -160,5 +175,84 @@ def mark_donation_successful_after_payment(
                 "is_public": donation.is_public,
             },
         )
+
+    return donation
+
+
+def refund_donation(*, donation, requested_by):
+    if donation.status == Donation.DonationStatus.REFUNDED:
+        return donation
+
+    if donation.status != Donation.DonationStatus.SUCCESS:
+        raise ValueError("Only successful donations can be refunded.")
+
+    transaction_obj = getattr(donation, "transaction", None)
+    if not transaction_obj:
+        raise ValueError("Payment transaction not found for this donation.")
+
+    refund_response = {
+        "id": f"manual-{donation.transaction_id}",
+        "status": "processed",
+        "amount": amount_to_paise(donation.amount),
+    }
+
+    if transaction_obj.gateway_provider == DonationTransaction.GatewayProvider.RAZORPAY:
+        if not transaction_obj.gateway_payment_id:
+            raise ValueError("Razorpay payment ID is missing for this donation.")
+
+        client = get_razorpay_client()
+        refund_response = client.payment.refund(
+            transaction_obj.gateway_payment_id,
+            {"amount": amount_to_paise(donation.amount)},
+        )
+
+    with transaction.atomic():
+        refunded_at = timezone.now()
+        donation.status = Donation.DonationStatus.REFUNDED
+        donation.refunded_at = refunded_at
+        donation.save(update_fields=["status", "refunded_at", "updated_at"])
+
+        transaction_obj.refund_reference = refund_response.get("id")
+        transaction_obj.refunded_at = refunded_at
+        transaction_obj.raw_response = {
+            **(transaction_obj.raw_response or {}),
+            "refund": refund_response,
+        }
+        transaction_obj.save(
+            update_fields=[
+                "refund_reference",
+                "refunded_at",
+                "raw_response",
+                "updated_at",
+            ]
+        )
+
+        if donation.help_request:
+            donation.help_request.received_amount = max(
+                donation.help_request.received_amount - donation.amount,
+                0,
+            )
+            donation.help_request.save(update_fields=["received_amount", "updated_at"])
+
+        if donation.campaign:
+            donation.campaign.collected_amount = max(
+                donation.campaign.collected_amount - donation.amount,
+                0,
+            )
+            donation.campaign.save(update_fields=["collected_amount", "updated_at"])
+            charity = donation.campaign.charity
+            charity.total_received_amount = max(
+                charity.total_received_amount - donation.amount,
+                0,
+            )
+            charity.save(update_fields=["total_received_amount", "updated_at"])
+        elif donation.charity:
+            donation.charity.total_received_amount = max(
+                donation.charity.total_received_amount - donation.amount,
+                0,
+            )
+            donation.charity.save(update_fields=["total_received_amount", "updated_at"])
+
+        PublicLedgerEntry.objects.filter(donation=donation).update(is_public=False)
 
     return donation
