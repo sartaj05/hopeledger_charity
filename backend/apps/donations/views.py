@@ -1,6 +1,6 @@
 from django.db.models import Q, Sum
 
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -45,7 +45,19 @@ class DonationCreateAPIView(generics.CreateAPIView):
             data=request.data,
             context={"request": request},
         )
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except serializers.ValidationError:
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.DONATION_VALIDATION_FAILED,
+                severity=AuditLog.Severity.MEDIUM,
+                target_model="Donation",
+                target_display="Mock donation",
+                message="Mock donation validation failed.",
+                metadata={"donation_type": request.data.get("donation_type", "")},
+            )
+            raise
 
         donation = serializer.save()
 
@@ -521,7 +533,19 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
             data=request.data,
             context={"request": request},
         )
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except serializers.ValidationError:
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.PAYMENT_VALIDATION_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                target_model="Donation",
+                target_display="Razorpay order",
+                message="Razorpay order validation failed.",
+                metadata={"donation_type": request.data.get("donation_type", "")},
+            )
+            raise
 
         donation = serializer.save()
         order = create_razorpay_order_for_donation(donation)
@@ -566,7 +590,24 @@ class RazorpayPaymentVerifyAPIView(APIView):
             data=request.data,
             context={"request": request},
         )
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except serializers.ValidationError:
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.PAYMENT_VALIDATION_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                target_model="Donation",
+                target_display="Razorpay verification",
+                message="Razorpay payment verification payload was invalid.",
+                metadata={
+                    "donation_id": request.data.get("donation_id"),
+                    "has_order_id": bool(request.data.get("razorpay_order_id")),
+                    "has_payment_id": bool(request.data.get("razorpay_payment_id")),
+                    "has_signature": bool(request.data.get("razorpay_signature")),
+                },
+            )
+            raise
 
         donation = serializer.context["donation"]
 

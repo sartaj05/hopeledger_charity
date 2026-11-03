@@ -1,7 +1,7 @@
 from django.db.models import Q, Sum
 from django.utils import timezone
 
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions, serializers, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -267,6 +267,24 @@ PublicHelpRequestDetailAPIView = PublicVerifiedHelpRequestDetailAPIView
 class HelpRequestDocumentUploadAPIView(generics.CreateAPIView):
     serializer_class = HelpRequestDocumentSerializer
     permission_classes = [permissions.IsAuthenticated]
+
+    def create(self, request, *args, **kwargs):
+        try:
+            return super().create(request, *args, **kwargs)
+        except serializers.ValidationError as exc:
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.DOCUMENT_UPLOAD_FAILED,
+                severity=AuditLog.Severity.MEDIUM,
+                target_model="HelpRequestDocument",
+                target_display=f"Help request {kwargs.get('pk')}",
+                message="Help request document upload failed validation.",
+                metadata={
+                    "help_request_id": kwargs.get("pk"),
+                    "error_type": exc.__class__.__name__,
+                },
+            )
+            raise
 
     def perform_create(self, serializer):
         help_request_id = self.kwargs.get("pk")

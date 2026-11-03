@@ -68,6 +68,10 @@ class AuditLog(TimeStampedModel):
         NOTIFICATION_DETAIL_VIEWED = "NOTIFICATION_DETAIL_VIEWED", "Notification Detail Viewed"
         TOKEN_REFRESHED = "TOKEN_REFRESHED", "Token Refreshed"
         TOKEN_REFRESH_FAILED = "TOKEN_REFRESH_FAILED", "Token Refresh Failed"
+        REGISTRATION_FAILED = "REGISTRATION_FAILED", "Registration Failed"
+        DONATION_VALIDATION_FAILED = "DONATION_VALIDATION_FAILED", "Donation Validation Failed"
+        PAYMENT_VALIDATION_FAILED = "PAYMENT_VALIDATION_FAILED", "Payment Validation Failed"
+        DOCUMENT_UPLOAD_FAILED = "DOCUMENT_UPLOAD_FAILED", "Document Upload Failed"
         LOGOUT = "LOGOUT", "Logout"
 
         OTHER = "OTHER", "Other"

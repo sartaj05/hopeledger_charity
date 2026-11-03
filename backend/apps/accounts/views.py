@@ -45,7 +45,23 @@ class RegisterAPIView(generics.CreateAPIView):
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except serializers.ValidationError:
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.REGISTRATION_FAILED,
+                severity=AuditLog.Severity.MEDIUM,
+                target_model="User",
+                target_display=str(request.data.get("username", "")),
+                message="User registration validation failed.",
+                metadata={
+                    "username": str(request.data.get("username", "")),
+                    "role": str(request.data.get("role", "")),
+                    "has_email": bool(request.data.get("email")),
+                },
+            )
+            raise
 
         user = serializer.save()
 
