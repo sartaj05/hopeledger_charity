@@ -59,6 +59,7 @@ class AuditLog(TimeStampedModel):
         NOTIFICATION_COUNT_VIEWED = "NOTIFICATION_COUNT_VIEWED", "Notification Count Viewed"
         DASHBOARD_VIEWED = "DASHBOARD_VIEWED", "Dashboard Viewed"
         ANALYTICS_VIEWED = "ANALYTICS_VIEWED", "Analytics Viewed"
+        DEMO_DATA_SEEDED = "DEMO_DATA_SEEDED", "Demo Data Seeded"
         LOGOUT = "LOGOUT", "Logout"
 
         OTHER = "OTHER", "Other"

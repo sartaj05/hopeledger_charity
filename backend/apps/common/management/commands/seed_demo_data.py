@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.donations.models import Donation, DonationTransaction, PublicLedgerEntry
 from apps.fraud.models import FraudAlert
@@ -205,6 +206,23 @@ class Command(BaseCommand):
                 "description": "Demo alert for testing the SuperAdmin fraud review workflow.",
                 "risk_score": 62,
                 "metadata": {"demo": True, "reason": "seeded review example"},
+            },
+        )
+
+        create_audit_log(
+            actor=admin,
+            action_type=AuditLog.ActionType.DEMO_DATA_SEEDED,
+            severity=AuditLog.Severity.LOW,
+            target_model="DemoData",
+            target_display="HopeLedger demo dataset",
+            message="Demo data was created or updated.",
+            metadata={
+                "users": 3,
+                "charities": 1,
+                "campaigns": 2,
+                "help_requests": 1,
+                "donations": 3,
+                "source": "seed_demo_data",
             },
         )
 
