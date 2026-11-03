@@ -194,6 +194,21 @@ class MyDonationDetailAPIView(generics.RetrieveAPIView):
             )
         )
 
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        donation = self.get_object()
+
+        create_audit_log(
+            request=request,
+            target=donation,
+            action_type=AuditLog.ActionType.DONATION_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Donor viewed donation {donation.transaction_id}.",
+            metadata={"donation_id": donation.id, "transaction_id": donation.transaction_id},
+        )
+
+        return response
+
 
 class CharityDonationListAPIView(generics.ListAPIView):
     serializer_class = DonationListSerializer
@@ -403,6 +418,29 @@ class PublicLedgerListAPIView(generics.ListAPIView):
 class PublicLedgerDetailAPIView(generics.RetrieveAPIView):
     serializer_class = PublicLedgerSerializer
     permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        return PublicLedgerEntry.objects.filter(is_public=True).select_related("donation")
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        entry = self.get_object()
+
+        create_audit_log(
+            request=request,
+            target=entry.donation,
+            action_type=AuditLog.ActionType.DONATION_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Public ledger donation {entry.transaction_id} was viewed.",
+            metadata={
+                "ledger_entry_id": entry.id,
+                "donation_id": entry.donation_id,
+                "transaction_id": entry.transaction_id,
+                "public_view": True,
+            },
+        )
+
+        return response
     lookup_field = "transaction_id"
 
     def get_queryset(self):
