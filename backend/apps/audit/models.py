@@ -36,6 +36,9 @@ class AuditLog(TimeStampedModel):
         HELP_REQUEST_CREATED = "HELP_REQUEST_CREATED", "Help Request Created"
         DOCUMENT_UPLOADED = "DOCUMENT_UPLOADED", "Document Uploaded"
         CAMPAIGN_CREATED = "CAMPAIGN_CREATED", "Campaign Created"
+        NOTIFICATION_READ = "NOTIFICATION_READ", "Notification Read"
+        NOTIFICATIONS_MARKED_READ = "NOTIFICATIONS_MARKED_READ", "Notifications Marked Read"
+        NOTIFICATION_DELETED = "NOTIFICATION_DELETED", "Notification Deleted"
         LOGIN = "LOGIN", "Login"
         LOGOUT = "LOGOUT", "Logout"
 

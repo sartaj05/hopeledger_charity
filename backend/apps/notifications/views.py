@@ -5,6 +5,8 @@ from rest_framework.views import APIView
 
 from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
+from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
 
 
 class NotificationListAPIView(generics.ListAPIView):
@@ -70,6 +72,23 @@ class NotificationDetailAPIView(generics.RetrieveDestroyAPIView):
     def get_queryset(self):
         return Notification.objects.filter(recipient=self.request.user)
 
+    def destroy(self, request, *args, **kwargs):
+        notification = self.get_object()
+        response = super().destroy(request, *args, **kwargs)
+
+        create_audit_log(
+            request=request,
+            target_model="Notification",
+            target_id=notification.id,
+            target_display=notification.title,
+            action_type=AuditLog.ActionType.NOTIFICATION_DELETED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Notification {notification.id} was deleted.",
+            metadata={"notification_id": notification.id, "title": notification.title},
+        )
+
+        return response
+
 
 class NotificationMarkReadAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated]
@@ -82,6 +101,15 @@ class NotificationMarkReadAPIView(APIView):
         )
 
         notification.mark_as_read()
+
+        create_audit_log(
+            request=request,
+            target=notification,
+            action_type=AuditLog.ActionType.NOTIFICATION_READ,
+            severity=AuditLog.Severity.LOW,
+            message=f"Notification {notification.id} was marked as read.",
+            metadata={"notification_id": notification.id},
+        )
 
         return Response(
             {
@@ -104,10 +132,19 @@ class NotificationMarkAllReadAPIView(APIView):
         for notification in unread_notifications:
             notification.mark_as_read()
 
+        updated_count = unread_notifications.count()
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.NOTIFICATIONS_MARKED_READ,
+            severity=AuditLog.Severity.LOW,
+            message=f"{updated_count} notifications were marked as read.",
+            metadata={"updated_count": updated_count},
+        )
+
         return Response(
             {
                 "message": "All notifications marked as read.",
-                "updated_count": unread_notifications.count(),
+                "updated_count": updated_count,
             },
             status=status.HTTP_200_OK,
         )
