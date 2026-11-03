@@ -403,7 +403,7 @@ function LoginPage() {
                   type="text"
                   value={trackingNumber}
                   onChange={(event) => setTrackingNumber(event.target.value)}
-                  placeholder="CHR-2026-000001"
+                    placeholder="Registration number"
                   className="flex-1 rounded-full border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
                 />
 

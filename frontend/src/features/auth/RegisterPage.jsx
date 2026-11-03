@@ -400,7 +400,7 @@ function RegisterPage() {
                   value={formData.phone_number}
                   onChange={handleChange}
                   maxLength={16}
-                  placeholder="9876543210"
+                  placeholder="10-digit phone number"
                 />
               </div>
 
@@ -412,7 +412,7 @@ function RegisterPage() {
                 value={formData.email}
                 onChange={handleChange}
                 required
-                placeholder="you@example.com"
+                placeholder="name@domain.com"
               />
 
               <div>
@@ -461,7 +461,7 @@ function RegisterPage() {
                       value={formData.organization_name}
                       onChange={handleChange}
                       required={isCharity}
-                      placeholder="Helping Hands Foundation"
+                      placeholder="Organization name"
                     />
 
                     <InputWithIcon
@@ -471,7 +471,7 @@ function RegisterPage() {
                       value={formData.organization_registration_number}
                       onChange={handleChange}
                       required={isCharity}
-                      placeholder="NGO/REG/2026/001"
+                      placeholder="Government registration number"
                     />
                   </div>
 
@@ -494,7 +494,7 @@ function RegisterPage() {
                       value={formData.contact_email}
                       onChange={handleChange}
                       required={isCharity}
-                      placeholder="charity@example.com"
+                      placeholder="organization@domain.com"
                     />
                   </div>
 
@@ -508,7 +508,7 @@ function RegisterPage() {
                       inputMode="numeric"
                       maxLength={16}
                       required={isCharity}
-                      placeholder="9876543210"
+                      placeholder="10-digit phone number"
                     />
 
                     <InputWithIcon
@@ -517,7 +517,7 @@ function RegisterPage() {
                       name="website"
                       value={formData.website}
                       onChange={handleChange}
-                      placeholder="https://example.org"
+                      placeholder="https://organization-domain.org"
                     />
                   </div>
 
@@ -544,7 +544,7 @@ function RegisterPage() {
                       value={formData.city}
                       onChange={handleChange}
                       required={isCharity}
-                      placeholder="Noida"
+                      placeholder="City"
                     />
 
                     <InputWithIcon
@@ -554,7 +554,7 @@ function RegisterPage() {
                       value={formData.state}
                       onChange={handleChange}
                       required={isCharity}
-                      placeholder="Uttar Pradesh"
+                      placeholder="State or region"
                     />
 
                     <InputWithIcon
@@ -564,7 +564,7 @@ function RegisterPage() {
                       value={formData.pincode}
                       onChange={handleChange}
                       required={isCharity}
-                      placeholder="201301"
+                      placeholder="Postal code"
                     />
                   </div>
 

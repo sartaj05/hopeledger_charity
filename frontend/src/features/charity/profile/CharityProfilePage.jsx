@@ -234,7 +234,7 @@ function CharityProfilePage() {
               value={formData.organization_name}
               onChange={handleChange}
               required
-              placeholder="Helping Hands Foundation"
+              placeholder="Organization name"
             />
 
             <InputWithIcon
@@ -244,7 +244,7 @@ function CharityProfilePage() {
               value={formData.registration_number}
               onChange={handleChange}
               required
-              placeholder="NGO/REG/2026/001"
+              placeholder="Government registration number"
             />
           </div>
 
@@ -267,7 +267,7 @@ function CharityProfilePage() {
               value={formData.contact_email}
               onChange={handleChange}
               required
-              placeholder="charity@example.com"
+              placeholder="organization@domain.com"
             />
           </div>
 
@@ -279,7 +279,7 @@ function CharityProfilePage() {
               value={formData.contact_phone}
               onChange={handleChange}
               required
-              placeholder="9876543210"
+              placeholder="10-digit phone number"
             />
 
             <InputWithIcon
@@ -288,7 +288,7 @@ function CharityProfilePage() {
               name="website"
               value={formData.website}
               onChange={handleChange}
-              placeholder="https://example.org"
+              placeholder="https://organization-domain.org"
             />
           </div>
 
@@ -316,7 +316,7 @@ function CharityProfilePage() {
               value={formData.city}
               onChange={handleChange}
               required
-              placeholder="Noida"
+              placeholder="City"
             />
 
             <InputWithIcon
@@ -326,7 +326,7 @@ function CharityProfilePage() {
               value={formData.state}
               onChange={handleChange}
               required
-              placeholder="Uttar Pradesh"
+              placeholder="State or region"
             />
 
             <InputWithIcon
@@ -336,7 +336,7 @@ function CharityProfilePage() {
               value={formData.pincode}
               onChange={handleChange}
               required
-              placeholder="201301"
+              placeholder="Postal code"
             />
           </div>
 
