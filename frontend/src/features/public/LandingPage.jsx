@@ -170,7 +170,7 @@ function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white/95 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
         <a href="#home" className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white shadow-sm">
             <HeartHandshake size={23} />
@@ -307,7 +307,7 @@ function HeroSection({
     <section id="home" className="relative overflow-hidden bg-white">
       <div className="absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-blue-50 via-[#f8fbff] to-white" />
 
-      <div className="relative mx-auto grid min-h-[720px] max-w-7xl items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
+      <div className="relative mx-auto grid min-h-[720px] max-w-[1440px] items-center gap-14 px-4 py-20 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
         <div>
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white px-4 py-2 text-sm font-bold text-blue-700 shadow-sm">
             <ShieldCheck size={17} />
@@ -459,7 +459,7 @@ function HeroMiniCard({ label, value }) {
 function HowItWorksSection() {
   return (
     <section id="how-it-works" className="bg-slate-50 py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             How it works
@@ -513,7 +513,7 @@ function HowItWorksSection() {
 function RequestsSection({ requests, loading }) {
   return (
     <section id="requests" className="bg-white py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <SectionHeading
           eyebrow="Verified requests"
           title="Public help requests"
@@ -600,7 +600,7 @@ function RequestsSection({ requests, loading }) {
 function CharitiesSection({ charities, loading }) {
   return (
     <section id="charities" className="bg-slate-50 py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <SectionHeading
           eyebrow="Approved charities"
           title="Verified charity organizations"
@@ -664,7 +664,7 @@ function CharitiesSection({ charities, loading }) {
 function CampaignsSection({ campaigns, loading, onDonateClick }) {
   return (
     <section id="campaigns" className="bg-white py-20">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <SectionHeading
           eyebrow="Public campaigns"
           title="Approved charity campaigns"
@@ -1091,7 +1091,7 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
 function LedgerSection({ ledger, loading }) {
   return (
     <section id="ledger" className="bg-slate-50 py-20">
-      <div className="mx-auto grid max-w-7xl gap-12 px-4 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
+      <div className="mx-auto grid max-w-[1440px] gap-12 px-4 sm:px-6 lg:grid-cols-[0.9fr_1.1fr] lg:px-8">
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">
             Public ledger
@@ -1368,7 +1368,7 @@ function CtaSection() {
 function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-white">
-      <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
+      <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
         <div className="md:col-span-2">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white">
@@ -1435,13 +1435,12 @@ function Footer() {
       </div>
 
       <div className="border-t border-slate-200 bg-slate-50">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-sm text-slate-500 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-4 py-5 text-sm text-slate-500 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
           <p>
             © 2026 Charity & Donation Transparency Platform. Built for
             transparency and social impact.
           </p>
 
-          <p className="text-slate-400">Django + DRF + React + PostgreSQL</p>
         </div>
       </div>
     </footer>
