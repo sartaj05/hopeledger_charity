@@ -48,6 +48,20 @@ class RegisterAPIView(generics.CreateAPIView):
 
         user = serializer.save()
 
+        create_audit_log(
+            request=request,
+            actor=user,
+            action_type=AuditLog.ActionType.USER_REGISTERED,
+            severity=AuditLog.Severity.LOW,
+            target=user,
+            message=f"User {user.email} registered as {user.role}.",
+            metadata={
+                "user_id": user.id,
+                "role": user.role,
+                "requires_approval": user.role == User.UserRole.CHARITY,
+            },
+        )
+
         if user.role == User.UserRole.CHARITY:
             notify_superadmins(
                 notification_type=Notification.NotificationType.GENERAL,
@@ -146,6 +160,18 @@ class ProfileAPIView(generics.RetrieveUpdateAPIView):
 
     def get_object(self):
         return self.request.user
+
+    def perform_update(self, serializer):
+        user = serializer.save()
+
+        create_audit_log(
+            request=self.request,
+            target=user,
+            action_type=AuditLog.ActionType.PROFILE_UPDATED,
+            severity=AuditLog.Severity.LOW,
+            message=f"User profile for {user.email} was updated.",
+            metadata={"user_id": user.id},
+        )
 
 
 class CharityRegistrationTrackAPIView(generics.GenericAPIView):

@@ -24,6 +24,16 @@ class AccountApiTests(APITestCase):
         self.assertTrue(response.data["user"]["is_verified"])
         self.assertTrue(User.objects.get(email="donor1@example.com").is_active)
 
+        from apps.audit.models import AuditLog
+
+        user = User.objects.get(email="donor1@example.com")
+        self.assertTrue(
+            AuditLog.objects.filter(
+                actor=user,
+                action_type=AuditLog.ActionType.USER_REGISTERED,
+            ).exists()
+        )
+
     def test_login_rejects_invalid_password(self):
         User.objects.create_user(
             email="donor2@example.com",

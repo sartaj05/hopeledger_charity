@@ -38,6 +38,19 @@ class CharityOrganizationCreateAPIView(generics.CreateAPIView):
     def perform_create(self, serializer):
         charity = serializer.save(user=self.request.user)
 
+        create_audit_log(
+            request=self.request,
+            target=charity,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_CREATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Charity profile '{charity.organization_name}' was created.",
+            metadata={
+                "charity_id": charity.id,
+                "user_id": charity.user_id,
+                "organization_name": charity.organization_name,
+            },
+        )
+
         notify_superadmins(
             notification_type=Notification.NotificationType.GENERAL,
             title="New charity profile submitted",
@@ -92,6 +105,22 @@ class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):
             )
 
         return charity
+
+    def perform_update(self, serializer):
+        charity = serializer.save()
+
+        create_audit_log(
+            request=self.request,
+            target=charity,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_UPDATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Charity profile '{charity.organization_name}' was updated.",
+            metadata={
+                "charity_id": charity.id,
+                "user_id": charity.user_id,
+                "organization_name": charity.organization_name,
+            },
+        )
 
 
 class PendingCharityListAPIView(generics.ListAPIView):
