@@ -14,11 +14,14 @@ import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
 import { PromptModal } from "../../../components/common/ActionModal";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
+import PaginationControls from "../../../components/common/PaginationControls";
+import { useClientPagination } from "../../../components/common/usePagination";
 
 function FraudAlertsPage() {
   const [alerts, setAlerts] = useState([]);
   const [summary, setSummary] = useState(null);
   const [selectedAlert, setSelectedAlert] = useState(null);
+  const alertPage = useClientPagination(alerts);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("OPEN");
@@ -369,7 +372,7 @@ function FraudAlertsPage() {
                   </td>
                 </tr>
               ) : (
-                alerts.map((alert) => (
+                alertPage.paginatedItems.map((alert) => (
                   <tr key={alert.id} className="hover:bg-slate-50">
                     <TableCell>
                       <div className="min-w-[260px]">
@@ -437,6 +440,9 @@ function FraudAlertsPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-6 pb-5">
+          <PaginationControls {...alertPage} totalItems={alerts.length} onPageChange={alertPage.setPage} />
         </div>
       </section>
 

@@ -8,6 +8,7 @@ import {
   LogOut,
   PlusCircle,
   Target,
+  X,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
@@ -63,7 +64,7 @@ const menuItems = [
   },
 ];
 
-function UserSidebar() {
+function UserSidebar({ mobileOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const user = getCurrentUser();
 
@@ -73,9 +74,11 @@ function UserSidebar() {
   }
 
   return (
-    <aside className="fixed left-0 top-0 z-30 hidden h-screen w-72 border-r border-slate-200 bg-white lg:block">
+    <>
+      {mobileOpen && <button type="button" onClick={onClose} aria-label="Close navigation" className="fixed inset-0 z-20 bg-slate-950/40 lg:hidden" />}
+    <aside className={`fixed left-0 top-0 z-30 h-screen w-72 border-r border-slate-200 bg-white transition-transform lg:block ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
       <div className="flex h-full flex-col">
-        <div className="border-b border-slate-200 px-6 py-5">
+        <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white">
               <HeartHandshake size={23} />
@@ -86,6 +89,7 @@ function UserSidebar() {
               <p className="text-xs text-slate-500">Help & Donations</p>
             </div>
           </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Close navigation"><X size={20} /></button>
         </div>
 
         <div className="px-4 py-4">
@@ -133,6 +137,7 @@ function UserSidebar() {
         </div>
       </div>
     </aside>
+    </>
   );
 }
 

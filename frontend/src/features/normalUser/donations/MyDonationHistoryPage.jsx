@@ -8,6 +8,8 @@ import {
 import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
+import PaginationControls from "../../../components/common/PaginationControls";
+import { useClientPagination } from "../../../components/common/usePagination";
 
 function MyDonationHistoryPage() {
   const [donations, setDonations] = useState([]);
@@ -77,6 +79,7 @@ function MyDonationHistoryPage() {
   const successfulDonations = donations.filter(
     (item) => item.status === "SUCCESS"
   ).length;
+  const donationPage = useClientPagination(filteredDonations);
 
   if (loading) {
     return <LoadingSpinner text="Loading donation history..." />;
@@ -213,7 +216,7 @@ function MyDonationHistoryPage() {
                   </td>
                 </tr>
               ) : (
-                filteredDonations.map((donation) => (
+                donationPage.paginatedItems.map((donation) => (
                   <tr key={donation.id} className="hover:bg-slate-50">
                     <TableCell>
                       <div className="min-w-[220px]">
@@ -277,6 +280,7 @@ function MyDonationHistoryPage() {
             </tbody>
           </table>
         </div>
+        <PaginationControls {...donationPage} totalItems={filteredDonations.length} onPageChange={donationPage.setPage} />
       </section>
     </div>
   );

@@ -448,6 +448,7 @@ function VerticalBarChart({
   valueKey,
   valueFormatter = defaultFormatter,
 }) {
+  const [activeLabel, setActiveLabel] = useState(null);
   const maxValue = Math.max(
     ...data.map((item) => Number(item[valueKey] || 0)),
     1
@@ -471,9 +472,19 @@ function VerticalBarChart({
           return (
             <div
               key={item[labelKey]}
-              className="flex h-full flex-1 flex-col items-center justify-end"
-              title={valueFormatter(value)}
+              className={`relative flex h-full flex-1 cursor-pointer flex-col items-center justify-end rounded-2xl px-1 transition ${activeLabel === item[labelKey] ? "bg-blue-50" : "hover:bg-slate-100"}`}
+              onMouseEnter={() => setActiveLabel(item[labelKey])}
+              onFocus={() => setActiveLabel(item[labelKey])}
+              onMouseLeave={() => setActiveLabel(null)}
+              onBlur={() => setActiveLabel(null)}
+              tabIndex="0"
+              aria-label={`${item[labelKey]}: ${valueFormatter(value)}`}
             >
+              {activeLabel === item[labelKey] && (
+                <div className="absolute bottom-full z-10 mb-2 whitespace-nowrap rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white shadow-lg">
+                  {item[labelKey]} · {valueFormatter(value)}
+                </div>
+              )}
               <div className="mb-2 text-center text-[11px] font-bold text-slate-500">
                 {valueFormatter(value)}
               </div>

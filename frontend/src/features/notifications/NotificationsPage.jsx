@@ -16,6 +16,8 @@ import { useNavigate } from "react-router-dom";
 import axiosInstance from "../../api/axiosInstance";
 import { ConfirmModal } from "../../components/common/ActionModal";
 import LoadingSpinner from "../../components/common/LoadingSpinner";
+import PaginationControls from "../../components/common/PaginationControls";
+import { useClientPagination } from "../../components/common/usePagination";
 
 function NotificationsPage() {
   const navigate = useNavigate();
@@ -156,6 +158,7 @@ function NotificationsPage() {
 
     return { total, unread, read };
   }, [notifications]);
+  const notificationPage = useClientPagination(notifications);
 
   if (loading) {
     return <LoadingSpinner text="Loading notifications..." />;
@@ -301,7 +304,7 @@ function NotificationsPage() {
           </div>
         ) : (
           <div className="divide-y divide-slate-200">
-            {notifications.map((notification) => (
+            {notificationPage.paginatedItems.map((notification) => (
               <NotificationItem
                 key={notification.id}
                 notification={notification}
@@ -312,6 +315,9 @@ function NotificationsPage() {
             ))}
           </div>
         )}
+        <div className="px-6 pb-5">
+          <PaginationControls {...notificationPage} totalItems={notifications.length} onPageChange={notificationPage.setPage} />
+        </div>
       </section>
       <ConfirmModal
         open={Boolean(deleteTarget)}

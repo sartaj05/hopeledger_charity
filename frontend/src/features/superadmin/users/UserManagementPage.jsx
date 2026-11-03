@@ -19,6 +19,8 @@ import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
 import { ConfirmModal } from "../../../components/common/ActionModal";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
+import PaginationControls from "../../../components/common/PaginationControls";
+import { useClientPagination } from "../../../components/common/usePagination";
 
 function UserManagementPage() {
   const [users, setUsers] = useState([]);
@@ -35,6 +37,7 @@ function UserManagementPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [blockTarget, setBlockTarget] = useState(null);
+  const userPage = useClientPagination(users);
 
   async function fetchUsers() {
     try {
@@ -324,7 +327,7 @@ function UserManagementPage() {
                   </td>
                 </tr>
               ) : (
-                users.map((user) => (
+                userPage.paginatedItems.map((user) => (
                   <tr key={user.id} className="hover:bg-slate-50">
                     <TableCell>
                       <div className="flex min-w-[220px] items-center gap-3">
@@ -434,6 +437,9 @@ function UserManagementPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-6 pb-5">
+          <PaginationControls {...userPage} totalItems={users.length} onPageChange={userPage.setPage} />
         </div>
       </section>
 

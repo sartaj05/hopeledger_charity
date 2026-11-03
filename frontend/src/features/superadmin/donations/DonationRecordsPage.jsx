@@ -11,6 +11,8 @@ import {
 import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
+import PaginationControls from "../../../components/common/PaginationControls";
+import { useClientPagination } from "../../../components/common/usePagination";
 
 function DonationRecordsPage() {
   const [donations, setDonations] = useState([]);
@@ -94,6 +96,7 @@ function DonationRecordsPage() {
       donation.status?.toLowerCase().includes(value)
     );
   });
+  const donationPage = useClientPagination(filteredDonations);
 
   const localTotalAmount = donations.reduce(
     (sum, item) => sum + Number(item.amount || 0),
@@ -258,7 +261,7 @@ function DonationRecordsPage() {
                   </td>
                 </tr>
               ) : (
-                filteredDonations.map((donation) => (
+                donationPage.paginatedItems.map((donation) => (
                   <tr key={donation.id} className="hover:bg-slate-50">
                     <TableCell>
                       <div className="min-w-[220px]">
@@ -332,6 +335,9 @@ function DonationRecordsPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-6 pb-5">
+          <PaginationControls {...donationPage} totalItems={filteredDonations.length} onPageChange={donationPage.setPage} />
         </div>
       </section>
     </div>

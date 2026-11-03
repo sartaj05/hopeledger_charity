@@ -15,6 +15,8 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import axiosInstance from "../../api/axiosInstance";
+import PaginationControls from "../../components/common/PaginationControls";
+import { useClientPagination } from "../../components/common/usePagination";
 
 function PublicLedgerPage() {
   const [ledgerEntries, setLedgerEntries] = useState([]);
@@ -114,6 +116,7 @@ function PublicLedgerPage() {
   const charityCount = ledgerEntries.filter(
     (item) => item.donation_type === "CHARITY"
   ).length;
+  const ledgerPage = useClientPagination(ledgerEntries);
 
   return (
     <div className="min-h-screen bg-[#f8fbff]">
@@ -324,7 +327,7 @@ function PublicLedgerPage() {
                       </td>
                     </tr>
                   ) : (
-                    ledgerEntries.map((entry) => (
+                    ledgerPage.paginatedItems.map((entry) => (
                       <tr key={entry.id} className="hover:bg-slate-50">
                         <TableCell>
                           <div className="min-w-[220px]">
@@ -393,6 +396,7 @@ function PublicLedgerPage() {
               </table>
             </div>
           )}
+          <PaginationControls {...ledgerPage} totalItems={ledgerEntries.length} onPageChange={ledgerPage.setPage} />
         </section>
       </main>
 

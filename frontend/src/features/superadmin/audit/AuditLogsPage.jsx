@@ -12,6 +12,8 @@ import {
 import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
+import PaginationControls from "../../../components/common/PaginationControls";
+import { useClientPagination } from "../../../components/common/usePagination";
 
 function AuditLogsPage() {
   const [logs, setLogs] = useState([]);
@@ -25,6 +27,7 @@ function AuditLogsPage() {
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [error, setError] = useState("");
+  const logPage = useClientPagination(logs);
 
   async function fetchLogs() {
     try {
@@ -245,7 +248,7 @@ function AuditLogsPage() {
                   </td>
                 </tr>
               ) : (
-                logs.map((log) => (
+                logPage.paginatedItems.map((log) => (
                   <tr key={log.id} className="hover:bg-slate-50">
                     <TableCell>
                       <div className="min-w-[260px]">
@@ -312,6 +315,9 @@ function AuditLogsPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="px-6 pb-5">
+          <PaginationControls {...logPage} totalItems={logs.length} onPageChange={logPage.setPage} />
         </div>
       </section>
 

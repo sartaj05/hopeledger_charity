@@ -10,6 +10,7 @@ import {
   LogOut,
   ShieldAlert,
   Users,
+  X,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
@@ -67,7 +68,7 @@ const menuItems = [
   },
 ];
 
-function SuperAdminSidebar() {
+function SuperAdminSidebar({ mobileOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const user = getCurrentUser();
 
@@ -77,13 +78,25 @@ function SuperAdminSidebar() {
   }
 
   return (
-    <aside className="fixed left-0 top-0 z-30 hidden h-screen w-72 border-r border-slate-200 bg-white lg:block">
+    <>
+      {mobileOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          onClick={onClose}
+          className="fixed inset-0 z-20 bg-slate-950/40 lg:hidden"
+        />
+      )}
+    <aside className={`fixed left-0 top-0 z-30 h-screen w-72 border-r border-slate-200 bg-white transition-transform lg:block ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
       <div className="flex h-full flex-col">
-        <div className="border-b border-slate-200 px-6 py-5">
+        <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
+          <div>
           <h1 className="text-xl font-bold text-slate-900">SuperAdmin</h1>
           <p className="mt-1 text-xs text-slate-500">
             Charity Transparency Platform
           </p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Close navigation"><X size={20} /></button>
         </div>
 
         <div className="px-4 py-4">
@@ -131,6 +144,7 @@ function SuperAdminSidebar() {
         </div>
       </div>
     </aside>
+    </>
   );
 }
 
