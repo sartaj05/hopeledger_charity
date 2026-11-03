@@ -332,6 +332,18 @@ function PendingCharitiesPage() {
                                 {item.profile_status || "N/A"}
                               </span>
                             </p>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                              PAN: {item.organization_pan_number || "Not provided"}
+                            </p>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                              NGO Darpan: {item.ngo_darpan_id || "Not provided"}
+                            </p>
+
+                            <p className="mt-1 text-xs text-slate-500">
+                              Tax reference: {item.tax_approval_number || "Not provided"}
+                            </p>
                           </div>
                         </div>
                       </div>
