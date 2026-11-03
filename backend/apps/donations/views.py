@@ -198,7 +198,7 @@ class MyDonationHistoryAPIView(generics.ListAPIView):
             target_model="Donation",
             target_display="My donation history",
             message="User donation history was viewed.",
-            metadata={"result_count": len(response.data.get("results", []))},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
         )
         return response
 
@@ -270,7 +270,7 @@ class CharityDonationListAPIView(generics.ListAPIView):
             target_model="Donation",
             target_display="Charity donation list",
             message="Charity donation list was viewed.",
-            metadata={"result_count": len(response.data.get("results", [])), "charity_view": True},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data), "charity_view": True},
         )
         return response
 
@@ -484,7 +484,7 @@ class PublicLedgerListAPIView(generics.ListAPIView):
             target_model="PublicLedgerEntry",
             target_display="Public donation ledger",
             message="Public donation ledger list was viewed.",
-            metadata={"result_count": len(response.data.get("results", [])), "public_view": True},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data), "public_view": True},
         )
         return response
 

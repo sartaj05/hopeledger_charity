@@ -78,7 +78,7 @@ class CharityOrganizationListAPIView(generics.ListAPIView):
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
-        items = response.data.get("results", response.data)
+        items = response.data.get("results", response.data) if isinstance(response.data, dict) else response.data
         create_audit_log(
             request=request,
             action_type=AuditLog.ActionType.CHARITY_LIST_VIEWED,
@@ -181,7 +181,7 @@ class PendingCharityListAPIView(generics.ListAPIView):
             target_model="CharityOrganization",
             target_display="Pending charity list",
             message="Pending charity list was viewed.",
-            metadata={"result_count": len(response.data.get("results", []))},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
         )
         return response
 
@@ -453,7 +453,7 @@ class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
             target_model="CharityCampaign",
             target_display="Charity campaign list",
             message="Charity campaign list was viewed.",
-            metadata={"result_count": len(response.data.get("results", []))},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
         )
         return response
 
@@ -538,7 +538,7 @@ class PublicCampaignListAPIView(generics.ListAPIView):
             target_model="CharityCampaign",
             target_display="Public campaign list",
             message="Public campaign list was viewed.",
-            metadata={"result_count": len(response.data.get("results", []))},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
         )
         return response
 
@@ -603,7 +603,7 @@ class PendingCampaignListAPIView(generics.ListAPIView):
             target_model="CharityCampaign",
             target_display="Pending campaign list",
             message="Pending campaign list was viewed.",
-            metadata={"result_count": len(response.data.get("results", []))},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
         )
         return response
 

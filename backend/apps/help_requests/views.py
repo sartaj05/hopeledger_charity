@@ -118,7 +118,7 @@ class HelpRequestCreateListAPIView(generics.ListCreateAPIView):
             target_model="HelpRequest",
             target_display="My help request list",
             message="User help request list was viewed.",
-            metadata={"result_count": len(response.data.get("results", []))},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
         )
         return response
 
@@ -174,7 +174,7 @@ class MyHelpRequestListAPIView(generics.ListAPIView):
             target_model="HelpRequest",
             target_display="My help request list",
             message="User help request list was viewed.",
-            metadata={"result_count": len(response.data.get("results", []))},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
         )
         return response
 
@@ -233,7 +233,7 @@ class PublicVerifiedHelpRequestListAPIView(generics.ListAPIView):
             target_model="HelpRequest",
             target_display="Public verified help request list",
             message="Public verified help request list was viewed.",
-            metadata={"result_count": len(response.data.get("results", [])), "public_view": True},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data), "public_view": True},
         )
         return response
 
@@ -424,7 +424,7 @@ class PendingHelpRequestListAPIView(generics.ListAPIView):
             target_model="HelpRequest",
             target_display="Pending help request list",
             message="Pending help request list was viewed.",
-            metadata={"result_count": len(response.data.get("results", [])), "admin_view": True},
+            metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data), "admin_view": True},
         )
         return response
 
