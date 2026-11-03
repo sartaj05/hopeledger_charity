@@ -13,7 +13,7 @@ from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.charities.models import CharityCampaign, CharityOrganization
-from apps.common.permissions import IsSuperAdmin
+from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
 from apps.donations.models import Donation
 from apps.help_requests.models import HelpRequest
 
@@ -110,7 +110,7 @@ def get_help_request_status_breakdown():
 
 
 class DashboardOverviewAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def get(self, request):
         create_audit_log(
@@ -209,7 +209,7 @@ class DashboardOverviewAPIView(APIView):
 
 
 class PendingApprovalsAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def get(self, request):
         create_audit_log(
@@ -274,6 +274,9 @@ class UserStatsAPIView(APIView):
             "verified_users": User.objects.filter(is_verified=True).count(),
             "normal_users": User.objects.filter(role=User.UserRole.NORMAL_USER).count(),
             "charity_users": User.objects.filter(role=User.UserRole.CHARITY).count(),
+            "verification_officers": User.objects.filter(
+                role=User.UserRole.VERIFICATION_OFFICER
+            ).count(),
             "superadmins": User.objects.filter(role=User.UserRole.SUPERADMIN).count(),
             "pending_charity_accounts": get_pending_charity_account_count(),
         }
@@ -633,6 +636,12 @@ class SuperAdminAnalyticsAPIView(APIView):
             {
                 "label": "Charities",
                 "value": users.filter(role=User.UserRole.CHARITY).count(),
+            },
+            {
+                "label": "Verification Officers",
+                "value": users.filter(
+                    role=User.UserRole.VERIFICATION_OFFICER
+                ).count(),
             },
             {
                 "label": "SuperAdmins",

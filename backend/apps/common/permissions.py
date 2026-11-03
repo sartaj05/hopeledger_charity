@@ -20,6 +20,24 @@ class IsSuperAdmin(BasePermission):
         )
 
 
+class IsVerificationOfficerOrSuperAdmin(BasePermission):
+    """Allow SuperAdmins and internal verification officers to review submissions."""
+
+    message = "Only SuperAdmin or Verification Officer users can perform this action."
+
+    def has_permission(self, request, view):
+        user = request.user
+
+        return (
+            user
+            and user.is_authenticated
+            and getattr(user, "role", None)
+            in {"SUPERADMIN", "VERIFICATION_OFFICER"}
+            and user.is_active
+            and not getattr(user, "is_blocked", False)
+        )
+
+
 class IsCharityUser(BasePermission):
     """
     Allow access only to charity organization users.

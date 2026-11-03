@@ -141,6 +141,8 @@ function LoginPage() {
 
       if (user.role === "SUPERADMIN") {
         navigate("/superadmin/dashboard");
+      } else if (user.role === "VERIFICATION_OFFICER") {
+        navigate("/superadmin/dashboard");
       } else if (user.role === "CHARITY") {
         navigate("/charity/dashboard");
       } else {

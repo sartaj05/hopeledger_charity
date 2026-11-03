@@ -8,7 +8,11 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
-from apps.common.permissions import IsCharityUser, IsSuperAdmin
+from apps.common.permissions import (
+    IsCharityUser,
+    IsSuperAdmin,
+    IsVerificationOfficerOrSuperAdmin,
+)
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
@@ -165,7 +169,7 @@ class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):
 
 class PendingCharityListAPIView(generics.ListAPIView):
     serializer_class = CharityOrganizationListSerializer
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def get_queryset(self):
         return CharityOrganization.objects.filter(
@@ -188,7 +192,7 @@ class PendingCharityListAPIView(generics.ListAPIView):
 
 class SuperAdminCharityDetailAPIView(generics.RetrieveAPIView):
     serializer_class = CharityOrganizationDetailSerializer
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     queryset = CharityOrganization.objects.select_related("user", "approved_by").all()
 
@@ -207,7 +211,7 @@ class SuperAdminCharityDetailAPIView(generics.RetrieveAPIView):
 
 
 class ApproveCharityAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, pk):
         serializer = CharityApprovalSerializer(data=request.data)
@@ -287,7 +291,7 @@ class ApproveCharityAPIView(APIView):
 
 
 class RejectCharityAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, pk):
         serializer = CharityRejectionSerializer(data=request.data)
@@ -544,7 +548,7 @@ class PublicCampaignListAPIView(generics.ListAPIView):
 
 
 class SuperAdminCampaignListAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def get(self, request):
         campaigns = CharityCampaign.objects.select_related("charity").order_by(
@@ -587,7 +591,7 @@ class SuperAdminCampaignListAPIView(APIView):
 
 class PendingCampaignListAPIView(generics.ListAPIView):
     serializer_class = CharityCampaignSerializer
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def get_queryset(self):
         return CharityCampaign.objects.filter(
@@ -609,7 +613,7 @@ class PendingCampaignListAPIView(generics.ListAPIView):
 
 
 class ApproveCampaignAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, pk):
         campaign = generics.get_object_or_404(
@@ -675,7 +679,7 @@ class ApproveCampaignAPIView(APIView):
 
 
 class RejectCampaignAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, pk):
         campaign = generics.get_object_or_404(

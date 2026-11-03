@@ -8,7 +8,7 @@ import { getCurrentUser } from "../../utils/authStorage";
 function getNotificationPath() {
   const user = getCurrentUser();
 
-  if (user?.role === "SUPERADMIN") {
+  if (user?.role === "SUPERADMIN" || user?.role === "VERIFICATION_OFFICER") {
     return "/superadmin/notifications";
   }
 

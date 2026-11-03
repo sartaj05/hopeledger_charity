@@ -101,7 +101,13 @@ function AppRoutes() {
         </Route>
       </Route>
 
-      <Route element={<ProtectedRoute allowedRoles={["SUPERADMIN"]} />}>
+      <Route
+        element={
+          <ProtectedRoute
+            allowedRoles={["SUPERADMIN", "VERIFICATION_OFFICER"]}
+          />
+        }
+      >
         <Route path="/superadmin" element={<SuperAdminLayout />}>
           <Route
             index

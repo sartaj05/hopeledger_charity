@@ -84,6 +84,7 @@ class User(AbstractUser):
     class UserRole(models.TextChoices):
         NORMAL_USER = "NORMAL_USER", "Normal User"
         CHARITY = "CHARITY", "Charity Organization"
+        VERIFICATION_OFFICER = "VERIFICATION_OFFICER", "Verification Officer"
         SUPERADMIN = "SUPERADMIN", "Super Admin"
 
     objects = CustomUserManager()

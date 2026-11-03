@@ -8,7 +8,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
-from apps.common.permissions import IsSuperAdmin
+from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
@@ -357,7 +357,7 @@ class HelpRequestDocumentListAPIView(generics.ListAPIView):
 
 
 class SuperAdminHelpRequestListAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def get(self, request):
         help_requests = HelpRequest.objects.select_related("requester").order_by(
@@ -408,7 +408,7 @@ class SuperAdminHelpRequestListAPIView(APIView):
 
 class PendingHelpRequestListAPIView(generics.ListAPIView):
     serializer_class = HelpRequestListSerializer
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def get_queryset(self):
         return get_help_request_pending_queryset().select_related(
@@ -431,7 +431,7 @@ class PendingHelpRequestListAPIView(generics.ListAPIView):
 
 class SuperAdminHelpRequestDetailAPIView(generics.RetrieveAPIView):
     serializer_class = HelpRequestDetailSerializer
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     queryset = HelpRequest.objects.select_related(
         "requester",
@@ -453,7 +453,7 @@ class SuperAdminHelpRequestDetailAPIView(generics.RetrieveAPIView):
 
 
 class VerifyHelpRequestAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, pk):
         serializer = HelpRequestVerificationSerializer(data=request.data)
@@ -513,7 +513,7 @@ class VerifyHelpRequestAPIView(APIView):
 
 
 class RejectHelpRequestAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, pk):
         serializer = HelpRequestRejectionSerializer(data=request.data)

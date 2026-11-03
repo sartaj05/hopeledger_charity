@@ -11,7 +11,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
-from apps.common.permissions import IsSuperAdmin
+from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
@@ -326,7 +326,7 @@ class CharityRegistrationTrackAPIView(generics.GenericAPIView):
 
 
 class PendingCharityAccountsAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def get(self, request):
         pending_users = User.objects.filter(
@@ -375,7 +375,7 @@ class PendingCharityAccountsAPIView(APIView):
 
 
 class ApproveCharityAccountAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, user_id):
         from apps.charities.models import CharityOrganization
@@ -491,7 +491,7 @@ class ApproveCharityAccountAPIView(APIView):
 
 
 class RejectCharityAccountAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, user_id):
         from apps.charities.models import CharityOrganization
@@ -590,7 +590,7 @@ class RejectCharityAccountAPIView(APIView):
 
 
 class CharityAccountsAdminListAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def get(self, request):
         pending_users = User.objects.filter(

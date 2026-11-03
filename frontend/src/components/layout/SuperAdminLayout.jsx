@@ -3,8 +3,10 @@ import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import SuperAdminSidebar from "./SuperAdminSidebar";
 import NotificationBell from "../common/NotificationBell";
+import { getCurrentUser } from "../../utils/authStorage";
 function SuperAdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const isVerificationOfficer = getCurrentUser()?.role === "VERIFICATION_OFFICER";
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -26,10 +28,12 @@ function SuperAdminLayout() {
 
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              SuperAdmin Dashboard
+              {isVerificationOfficer ? "Verification Review Dashboard" : "SuperAdmin Dashboard"}
             </h2>
             <p className="text-xs text-slate-500">
-              Manage approvals, donations, users, and transparency.
+              {isVerificationOfficer
+                ? "Review charities, campaigns, and help requests."
+                : "Manage approvals, donations, users, and transparency."}
             </p>
           </div>
           <NotificationBell />

@@ -263,7 +263,7 @@ function AnalyticsPage() {
       <section className="grid gap-6 xl:grid-cols-2">
         <Panel
           title="Users by Role"
-          description="Normal users, charities, and SuperAdmins."
+          description="Normal users, charities, verification officers, and SuperAdmins."
           icon={Users}
         >
           <HorizontalBarChart

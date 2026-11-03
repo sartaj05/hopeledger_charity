@@ -238,6 +238,11 @@ function UserManagementPage() {
           value={summary?.superadmins ?? 0}
           icon={BadgeCheck}
         />
+        <SummaryCard
+          title="Verification Officers"
+          value={summary?.verification_officers ?? 0}
+          icon={ShieldCheck}
+        />
       </section>
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -268,6 +273,7 @@ function UserManagementPage() {
             <option value="ALL">All Roles</option>
             <option value="NORMAL_USER">Normal User</option>
             <option value="CHARITY">Charity</option>
+            <option value="VERIFICATION_OFFICER">Verification Officer</option>
             <option value="SUPERADMIN">SuperAdmin</option>
           </select>
 

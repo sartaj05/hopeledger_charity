@@ -74,7 +74,14 @@ const menuItems = [
 function SuperAdminSidebar({ mobileOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const user = getCurrentUser();
+  const isVerificationOfficer = user?.role === "VERIFICATION_OFFICER";
   const [logoutOpen, setLogoutOpen] = useState(false);
+
+  const visibleMenuItems = isVerificationOfficer
+    ? menuItems.filter((item) =>
+        ["/superadmin/dashboard", "/superadmin/notifications", "/superadmin/charities", "/superadmin/campaigns", "/superadmin/help-requests"].includes(item.path)
+      )
+    : menuItems;
 
   async function handleLogout() {
     setLogoutOpen(false);
@@ -100,7 +107,9 @@ function SuperAdminSidebar({ mobileOpen = false, onClose = () => {} }) {
       <div className="flex h-full flex-col">
         <div className="flex items-start justify-between border-b border-slate-200 px-6 py-5">
           <div>
-          <h1 className="text-xl font-bold text-slate-900">SuperAdmin</h1>
+          <h1 className="text-xl font-bold text-slate-900">
+            {isVerificationOfficer ? "Verification Officer" : "SuperAdmin"}
+          </h1>
           <p className="mt-1 text-xs text-slate-500">
             Charity Transparency Platform
           </p>
@@ -118,7 +127,7 @@ function SuperAdminSidebar({ mobileOpen = false, onClose = () => {} }) {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-4 pb-4">
-          {menuItems.map((item) => {
+          {visibleMenuItems.map((item) => {
             const Icon = item.icon;
 
             return (
@@ -156,7 +165,7 @@ function SuperAdminSidebar({ mobileOpen = false, onClose = () => {} }) {
     <ConfirmModal
       open={logoutOpen}
       title="Log out of Charity Trust?"
-      description="Are you sure you want to log out of your SuperAdmin account?"
+      description={`Are you sure you want to log out of your ${isVerificationOfficer ? "Verification Officer" : "SuperAdmin"} account?`}
       confirmLabel="Log out"
       onCancel={() => setLogoutOpen(false)}
       onConfirm={handleLogout}
