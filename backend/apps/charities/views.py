@@ -403,6 +403,20 @@ class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
             is_public=False,
         )
 
+        create_audit_log(
+            request=self.request,
+            target=campaign,
+            action_type=AuditLog.ActionType.CAMPAIGN_CREATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Campaign '{campaign.title}' was created and submitted for approval.",
+            metadata={
+                "campaign_id": campaign.id,
+                "charity_id": charity.id,
+                "user_id": self.request.user.id,
+                "status": campaign.status,
+            },
+        )
+
         notify_superadmins(
             notification_type=Notification.NotificationType.GENERAL,
             title="New campaign pending approval",
