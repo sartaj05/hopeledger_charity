@@ -6,8 +6,13 @@ import {
   saveAuthData,
 } from "../utils/authStorage";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim();
+
+if (!API_BASE_URL) {
+  throw new Error(
+    "VITE_API_BASE_URL is required. Add it to frontend/.env.local before starting the app."
+  );
+}
 
 const axiosInstance = axios.create({
   baseURL: API_BASE_URL,
