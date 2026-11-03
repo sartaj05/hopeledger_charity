@@ -41,6 +41,11 @@ class AuditLog(TimeStampedModel):
         NOTIFICATION_DELETED = "NOTIFICATION_DELETED", "Notification Deleted"
         LOGIN = "LOGIN", "Login"
         LOGIN_FAILED = "LOGIN_FAILED", "Login Failed"
+        USER_LIST_VIEWED = "USER_LIST_VIEWED", "User List Viewed"
+        USER_DETAIL_VIEWED = "USER_DETAIL_VIEWED", "User Detail Viewed"
+        PROFILE_VIEWED = "PROFILE_VIEWED", "Profile Viewed"
+        CHARITY_LIST_VIEWED = "CHARITY_LIST_VIEWED", "Charity List Viewed"
+        CHARITY_DETAIL_VIEWED = "CHARITY_DETAIL_VIEWED", "Charity Detail Viewed"
         LOGOUT = "LOGOUT", "Logout"
 
         OTHER = "OTHER", "Other"

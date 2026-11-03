@@ -179,6 +179,18 @@ class ProfileAPIView(generics.RetrieveUpdateAPIView):
     def get_object(self):
         return self.request.user
 
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            target=request.user,
+            action_type=AuditLog.ActionType.PROFILE_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"User profile for {request.user.email} was viewed.",
+            metadata={"user_id": request.user.id},
+        )
+        return response
+
     def perform_update(self, serializer):
         user = serializer.save()
 
@@ -271,13 +283,23 @@ class PendingCharityAccountsAPIView(APIView):
                 }
             )
 
-        return Response(
+        response = Response(
             {
                 "message": "Pending charity accounts loaded successfully.",
                 "results": data,
             },
             status=status.HTTP_200_OK,
         )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="User",
+            target_display="Pending charity accounts",
+            message="Pending charity account list was viewed.",
+            metadata={"result_count": pending_users.count()},
+        )
+        return response
 
 
 class ApproveCharityAccountAPIView(APIView):
@@ -548,7 +570,7 @@ class CharityAccountsAdminListAPIView(APIView):
                 "profile_status": charity.verification_status if charity else "NOT_CREATED",
             }
 
-        return Response(
+        response = Response(
             {
                 "message": "Charity account registrations loaded successfully.",
                 "summary": {
@@ -573,6 +595,22 @@ class CharityAccountsAdminListAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="User",
+            target_display="Charity account list",
+            message="Charity account list was viewed.",
+            metadata={
+                "result_count": (
+                    pending_users.count()
+                    + approved_users.count()
+                    + rejected_users.count()
+                )
+            },
+        )
+        return response
 
 
 class SuperAdminUserListAPIView(generics.ListAPIView):
@@ -644,7 +682,7 @@ class SuperAdminUserListAPIView(generics.ListAPIView):
 
         serializer = self.get_serializer(queryset, many=True)
 
-        return Response(
+        response = Response(
             {
                 "message": "Users loaded successfully.",
                 "summary": {
@@ -661,12 +699,40 @@ class SuperAdminUserListAPIView(generics.ListAPIView):
             },
             status=status.HTTP_200_OK,
         )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.USER_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="User",
+            target_display="SuperAdmin user list",
+            message="SuperAdmin user list was viewed.",
+            metadata={
+                "result_count": queryset.count(),
+                "search_used": bool(request.query_params.get("search")),
+                "role_filter": request.query_params.get("role", ""),
+                "status_filter": request.query_params.get("status", ""),
+            },
+        )
+        return response
 
 
 class SuperAdminUserDetailAPIView(generics.RetrieveAPIView):
     serializer_class = SuperAdminUserDetailSerializer
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
     queryset = User.objects.all()
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        user = self.get_object()
+        create_audit_log(
+            request=request,
+            target=user,
+            action_type=AuditLog.ActionType.USER_DETAIL_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"User detail for {user.email} was viewed.",
+            metadata={"user_id": user.id},
+        )
+        return response
 
 
 class SuperAdminBlockUserAPIView(APIView):
