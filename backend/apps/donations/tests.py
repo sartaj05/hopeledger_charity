@@ -220,3 +220,21 @@ class RazorpayPaymentTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("Charity Trust Donation Receipt", response.content.decode())
         self.assertIn(self.donation.transaction_id, response.content.decode())
+
+    def test_donor_can_download_pdf_receipt(self):
+        mark_donation_successful_after_payment(
+            donation=self.donation,
+            gateway_payment_id="pay_pdf_receipt",
+            gateway_signature="signature",
+        )
+
+        response = self.client.get(
+            reverse(
+                "donations:my_donation_receipt_pdf",
+                kwargs={"pk": self.donation.id},
+            )
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertTrue(response.content.startswith(b"%PDF"))

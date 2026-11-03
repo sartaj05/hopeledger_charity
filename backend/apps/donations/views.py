@@ -1,8 +1,14 @@
 import json
+from io import BytesIO
 
 from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.utils.html import escape
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib.units import mm
+from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle, Paragraph
 
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
@@ -281,6 +287,76 @@ class DonationReceiptAPIView(APIView):
         response = HttpResponse(content, content_type="text/html; charset=utf-8")
         response["Content-Disposition"] = (
             f'attachment; filename="receipt-{donation.transaction_id}.html"'
+        )
+        return response
+
+
+class DonationReceiptPdfAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related(
+                "donor", "charity", "campaign", "help_request"
+            ),
+            pk=pk,
+            donor=request.user,
+        )
+
+        if donation.status not in {
+            Donation.DonationStatus.SUCCESS,
+            Donation.DonationStatus.REFUNDED,
+        }:
+            return Response(
+                {"message": "A receipt is available only for completed donations."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        buffer = BytesIO()
+        document = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            rightMargin=20 * mm,
+            leftMargin=20 * mm,
+            topMargin=20 * mm,
+            bottomMargin=20 * mm,
+        )
+        styles = getSampleStyleSheet()
+        status_label = "Refunded" if donation.status == Donation.DonationStatus.REFUNDED else "Successful"
+        story = [
+            Paragraph("Charity Trust Donation Receipt", styles["Title"]),
+            Spacer(1, 8 * mm),
+            Paragraph("Thank you for supporting verified social impact.", styles["BodyText"]),
+            Spacer(1, 8 * mm),
+            Table(
+                [
+                    ["Transaction ID", donation.transaction_id],
+                    ["Donor", donation.donor.get_full_name() or donation.donor.email],
+                    ["Purpose", donation.receiver_name],
+                    ["Donation date", str(donation.donated_at or donation.created_at)],
+                    ["Status", status_label],
+                    ["Amount", f"INR {donation.amount}"],
+                ],
+                colWidths=[45 * mm, 115 * mm],
+                style=TableStyle([
+                    ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#eaf2f8")),
+                    ("BOX", (0, 0), (-1, -1), 0.5, colors.HexColor("#bcccdc")),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#d9e2ec")),
+                    ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("PADDING", (0, 0), (-1, -1), 8),
+                ]),
+            ),
+            Spacer(1, 8 * mm),
+            Paragraph(
+                "Tax-deduction eligibility depends on the receiving organization’s applicable registration and certificate.",
+                styles["BodyText"],
+            ),
+        ]
+        document.build(story)
+        response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
+        response["Content-Disposition"] = (
+            f'attachment; filename="receipt-{donation.transaction_id}.pdf"'
         )
         return response
 

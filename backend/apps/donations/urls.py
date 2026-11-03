@@ -6,6 +6,7 @@ from .views import (
     MyDonationDetailAPIView,
     MyDonationHistoryAPIView,
     DonationReceiptAPIView,
+    DonationReceiptPdfAPIView,
     PublicLedgerDetailAPIView,
     PublicLedgerListAPIView,
     RazorpayOrderCreateAPIView,
@@ -44,6 +45,7 @@ urlpatterns = [
     path("my/", MyDonationHistoryAPIView.as_view(), name="my_donations"),
     path("my/<int:pk>/", MyDonationDetailAPIView.as_view(), name="my_donation_detail"),
     path("my/<int:pk>/receipt/", DonationReceiptAPIView.as_view(), name="my_donation_receipt"),
+    path("my/<int:pk>/receipt.pdf/", DonationReceiptPdfAPIView.as_view(), name="my_donation_receipt_pdf"),
 
     # Charity donation APIs
     path(

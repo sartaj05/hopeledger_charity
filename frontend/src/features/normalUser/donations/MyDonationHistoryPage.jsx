@@ -57,13 +57,13 @@ function MyDonationHistoryPage() {
     try {
       setReceiptLoadingId(donation.id);
       const response = await axiosInstance.get(
-        `/donations/my/${donation.id}/receipt/`,
+        `/donations/my/${donation.id}/receipt.pdf/`,
         { responseType: "blob" },
       );
       const url = URL.createObjectURL(response.data);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `receipt-${donation.transaction_id}.html`;
+      link.download = `receipt-${donation.transaction_id}.pdf`;
       document.body.appendChild(link);
       link.click();
       link.remove();
