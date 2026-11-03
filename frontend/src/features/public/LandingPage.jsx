@@ -291,7 +291,18 @@ function HeroSection({
   totalCharities,
   totalCampaigns,
   totalLedger,
+  totalLedgerAmount,
 }) {
+  const liveStats = stats.map((item, index) => ({
+    ...item,
+    value: [
+      totalRequests,
+      formatMoney(totalLedgerAmount),
+      totalCharities,
+      totalCampaigns,
+    ][index],
+  }));
+
   return (
     <section id="home" className="relative overflow-hidden bg-white">
       <div className="absolute inset-x-0 top-0 h-[540px] bg-gradient-to-b from-blue-50 via-[#f8fbff] to-white" />
@@ -366,7 +377,7 @@ function HeroSection({
               </div>
 
               <div className="mt-6 grid gap-4 sm:grid-cols-2">
-                {stats.map((item) => {
+                {liveStats.map((item) => {
                   const Icon = item.icon;
 
                   return (
@@ -1507,6 +1518,11 @@ function LandingPage() {
         totalCharities={charities.length}
         totalCampaigns={campaigns.length}
         totalLedger={ledger.length}
+        totalLedgerAmount={ledger.reduce(
+          (total, item) =>
+            total + Number(item.amount || item.donation_amount || 0),
+          0
+        )}
       />
 
       <HowItWorksSection />
