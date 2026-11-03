@@ -59,6 +59,21 @@ class FraudAlertListAPIView(generics.ListAPIView):
         queryset = self.get_queryset()
         serializer = self.get_serializer(queryset, many=True)
 
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.FRAUD_ALERT_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="FraudAlert",
+            target_display="Fraud alert list",
+            message="Fraud alert list was viewed.",
+            metadata={
+                "result_count": queryset.count(),
+                "status": request.query_params.get("status", ""),
+                "severity": request.query_params.get("severity", ""),
+                "alert_type": request.query_params.get("alert_type", ""),
+            },
+        )
+
         return Response(
             {
                 "message": "Fraud alerts loaded successfully.",
@@ -80,6 +95,19 @@ class FraudAlertDetailAPIView(generics.RetrieveAPIView):
         "reviewed_by",
         "resolved_by",
     ).all()
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        alert = self.get_object()
+        create_audit_log(
+            request=request,
+            target=alert,
+            action_type=AuditLog.ActionType.FRAUD_ALERT_DETAIL_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Fraud alert #{alert.id} was viewed.",
+            metadata={"alert_id": alert.id, "alert_type": alert.alert_type},
+        )
+        return response
 
 
 class FraudScanAPIView(APIView):
