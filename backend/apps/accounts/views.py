@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
@@ -170,6 +171,43 @@ class LogoutAPIView(APIView):
             {"message": "Logout recorded successfully."},
             status=status.HTTP_200_OK,
         )
+
+
+class AuditedTokenRefreshAPIView(TokenRefreshView):
+    def post(self, request, *args, **kwargs):
+        response = super().post(request, *args, **kwargs)
+        refresh_token = str(request.data.get("refresh", ""))
+        user = None
+
+        if refresh_token:
+            try:
+                token = RefreshToken(refresh_token)
+                user = User.objects.filter(id=token.get("user_id")).first()
+            except Exception:
+                user = None
+
+        successful = response.status_code < 400
+        create_audit_log(
+            request=request,
+            actor=user,
+            action_type=(
+                AuditLog.ActionType.TOKEN_REFRESHED
+                if successful
+                else AuditLog.ActionType.TOKEN_REFRESH_FAILED
+            ),
+            severity=AuditLog.Severity.LOW if successful else AuditLog.Severity.HIGH,
+            message=(
+                "Access token was refreshed."
+                if successful
+                else "Access token refresh failed."
+            ),
+            metadata={
+                "user_id": user.id if user else None,
+                "status_code": response.status_code,
+            },
+        )
+
+        return response
 
 
 class ProfileAPIView(generics.RetrieveUpdateAPIView):
