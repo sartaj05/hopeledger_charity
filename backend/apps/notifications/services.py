@@ -1,4 +1,6 @@
 from apps.notifications.models import Notification
+from apps.audit.models import AuditLog
+from apps.audit.services import create_audit_log
 
 
 def create_notification(
@@ -20,7 +22,7 @@ def create_notification(
         target_model = target.__class__.__name__
         target_id = str(getattr(target, "id", ""))
 
-    return Notification.objects.create(
+    notification = Notification.objects.create(
         recipient=recipient,
         notification_type=notification_type,
         title=title,
@@ -30,6 +32,23 @@ def create_notification(
         target_url=target_url or "",
         metadata=metadata or {},
     )
+
+    create_audit_log(
+        target=notification,
+        action_type=AuditLog.ActionType.NOTIFICATION_CREATED,
+        severity=AuditLog.Severity.LOW,
+        message=f"Notification {notification.id} was created automatically.",
+        metadata={
+            "notification_id": notification.id,
+            "recipient_id": recipient.id,
+            "notification_type": notification_type,
+            "target_model": target_model or "",
+            "target_id": target_id or "",
+            "source": "notification_service",
+        },
+    )
+
+    return notification
 
 
 def notify_superadmins(

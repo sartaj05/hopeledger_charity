@@ -66,6 +66,7 @@ class AuditLog(TimeStampedModel):
         HELP_REQUEST_STATS_VIEWED = "HELP_REQUEST_STATS_VIEWED", "Help Request Stats Viewed"
         FRAUD_SUMMARY_VIEWED = "FRAUD_SUMMARY_VIEWED", "Fraud Summary Viewed"
         NOTIFICATION_DETAIL_VIEWED = "NOTIFICATION_DETAIL_VIEWED", "Notification Detail Viewed"
+        NOTIFICATION_CREATED = "NOTIFICATION_CREATED", "Notification Created"
         TOKEN_REFRESHED = "TOKEN_REFRESHED", "Token Refreshed"
         TOKEN_REFRESH_FAILED = "TOKEN_REFRESH_FAILED", "Token Refresh Failed"
         REGISTRATION_FAILED = "REGISTRATION_FAILED", "Registration Failed"
