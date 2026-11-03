@@ -371,7 +371,7 @@ function HeroSection({
                   </h3>
                 </div>
 
-                <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                <span className="brand-teal-surface rounded-full px-3 py-1 text-xs font-bold">
                   Verified
                 </span>
               </div>
@@ -389,7 +389,13 @@ function HeroSection({
                         <Icon size={20} />
                       </div>
 
-                      <p className="text-2xl font-bold text-slate-950">
+                      <p
+                        className={`text-2xl font-bold ${
+                          item.label === "Traceable Donations"
+                            ? "brand-gold"
+                            : "text-slate-950"
+                        }`}
+                      >
                         {item.value}
                       </p>
 

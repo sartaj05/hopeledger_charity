@@ -85,7 +85,7 @@ function Detail({ label, value }) { return <div className="rounded-2xl bg-slate-
 function TableHead({ children }) { return <th className="whitespace-nowrap px-6 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">{children}</th>; }
 function TableCell({ children }) { return <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-600">{children}</td>; }
 function TypeBadge({ type }) { return <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">{String(type || "N/A").replaceAll("_", " ")}</span>; }
-function StatusBadge({ status }) { const styles = { SUCCESS: "bg-blue-50 text-blue-700", PENDING: "bg-amber-50 text-amber-700", FAILED: "bg-red-50 text-red-700" }; return <span className={`rounded-full px-3 py-1 text-xs font-bold ${styles[status] || "bg-slate-100 text-slate-700"}`}>{status || "N/A"}</span>; }
+function StatusBadge({ status }) { const styles = { SUCCESS: "brand-teal-surface", PENDING: "bg-amber-50 text-amber-700", FAILED: "bg-red-50 text-red-700" }; return <span className={`rounded-full px-3 py-1 text-xs font-bold ${styles[status] || "bg-slate-100 text-slate-700"}`}>{status || "N/A"}</span>; }
 function formatMoney(value) { return new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(value || 0)); }
 function formatDateTime(value) { return value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "N/A"; }
 
