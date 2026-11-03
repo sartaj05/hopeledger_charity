@@ -50,6 +50,20 @@ class NotificationListAPIView(generics.ListAPIView):
 
         serializer = self.get_serializer(queryset, many=True)
 
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.NOTIFICATION_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Notification",
+            target_display="Notification center",
+            message="Notification list was viewed.",
+            metadata={
+                "result_count": queryset.count(),
+                "is_read": request.query_params.get("is_read", ""),
+                "search_used": bool(request.query_params.get("search")),
+            },
+        )
+
         unread_count = Notification.objects.filter(
             recipient=request.user,
             is_read=False,
@@ -158,6 +172,16 @@ class NotificationUnreadCountAPIView(APIView):
             recipient=request.user,
             is_read=False,
         ).count()
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.NOTIFICATION_COUNT_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Notification",
+            target_display="Unread notification count",
+            message="Unread notification count was viewed.",
+            metadata={"unread_count": unread_count},
+        )
 
         return Response(
             {
