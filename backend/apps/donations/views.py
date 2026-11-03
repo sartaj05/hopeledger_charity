@@ -548,7 +548,23 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
             raise
 
         donation = serializer.save()
-        order = create_razorpay_order_for_donation(donation)
+        try:
+            order = create_razorpay_order_for_donation(donation)
+        except Exception as exc:
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_GATEWAY_FAILED,
+                severity=AuditLog.Severity.CRITICAL,
+                message=f"Razorpay order creation failed for donation {donation.transaction_id}.",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "gateway": "RAZORPAY",
+                    "error_type": exc.__class__.__name__,
+                },
+            )
+            raise
 
         create_audit_log(
             request=request,
@@ -685,12 +701,30 @@ class RazorpayPaymentVerifyAPIView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        donation = mark_donation_successful_after_payment(
-            donation=donation,
-            gateway_payment_id=razorpay_payment_id,
-            gateway_signature=razorpay_signature,
-            raw_response=request.data,
-        )
+        try:
+            donation = mark_donation_successful_after_payment(
+                donation=donation,
+                gateway_payment_id=razorpay_payment_id,
+                gateway_signature=razorpay_signature,
+                raw_response=request.data,
+            )
+        except Exception as exc:
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_GATEWAY_FAILED,
+                severity=AuditLog.Severity.CRITICAL,
+                message=f"Razorpay payment processing failed for donation {donation.transaction_id}.",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "gateway_order_id": razorpay_order_id,
+                    "gateway_payment_id": razorpay_payment_id,
+                    "gateway": "RAZORPAY",
+                    "error_type": exc.__class__.__name__,
+                },
+            )
+            raise
 
         create_audit_log(
             request=request,

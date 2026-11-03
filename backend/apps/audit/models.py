@@ -72,6 +72,7 @@ class AuditLog(TimeStampedModel):
         DONATION_VALIDATION_FAILED = "DONATION_VALIDATION_FAILED", "Donation Validation Failed"
         PAYMENT_VALIDATION_FAILED = "PAYMENT_VALIDATION_FAILED", "Payment Validation Failed"
         DOCUMENT_UPLOAD_FAILED = "DOCUMENT_UPLOAD_FAILED", "Document Upload Failed"
+        PAYMENT_GATEWAY_FAILED = "PAYMENT_GATEWAY_FAILED", "Payment Gateway Failed"
         LOGOUT = "LOGOUT", "Logout"
 
         OTHER = "OTHER", "Other"
