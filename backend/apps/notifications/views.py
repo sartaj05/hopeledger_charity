@@ -86,6 +86,19 @@ class NotificationDetailAPIView(generics.RetrieveDestroyAPIView):
     def get_queryset(self):
         return Notification.objects.filter(recipient=self.request.user)
 
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        notification = self.get_object()
+        create_audit_log(
+            request=request,
+            target=notification,
+            action_type=AuditLog.ActionType.NOTIFICATION_DETAIL_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Notification {notification.id} was viewed.",
+            metadata={"notification_id": notification.id},
+        )
+        return response
+
     def destroy(self, request, *args, **kwargs):
         notification = self.get_object()
         response = super().destroy(request, *args, **kwargs)
