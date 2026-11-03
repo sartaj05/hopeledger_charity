@@ -76,6 +76,20 @@ class CharityOrganizationListAPIView(generics.ListAPIView):
             is_blocked=False,
         ).select_related("user")
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        items = response.data.get("results", response.data)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="CharityOrganization",
+            target_display="Approved charity list",
+            message="Approved charity list was viewed.",
+            metadata={"result_count": len(items) if isinstance(items, list) else 0},
+        )
+        return response
+
 
 class CharityOrganizationDetailAPIView(generics.RetrieveAPIView):
     serializer_class = CharityOrganizationDetailSerializer
@@ -87,6 +101,19 @@ class CharityOrganizationDetailAPIView(generics.RetrieveAPIView):
             is_verified=True,
             is_blocked=False,
         ).select_related("user", "approved_by")
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        charity = self.get_object()
+        create_audit_log(
+            request=request,
+            target=charity,
+            action_type=AuditLog.ActionType.CHARITY_DETAIL_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Charity profile '{charity.organization_name}' was viewed.",
+            metadata={"charity_id": charity.id, "public_view": True},
+        )
+        return response
 
 
 class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):
@@ -122,6 +149,19 @@ class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):
             },
         )
 
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        charity = self.get_object()
+        create_audit_log(
+            request=request,
+            target=charity,
+            action_type=AuditLog.ActionType.CHARITY_DETAIL_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Charity owner viewed profile '{charity.organization_name}'.",
+            metadata={"charity_id": charity.id, "owner_view": True},
+        )
+        return response
+
 
 class PendingCharityListAPIView(generics.ListAPIView):
     serializer_class = CharityOrganizationListSerializer
@@ -132,12 +172,38 @@ class PendingCharityListAPIView(generics.ListAPIView):
             verification_status=CharityOrganization.VerificationStatus.PENDING
         ).select_related("user")
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CHARITY_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="CharityOrganization",
+            target_display="Pending charity list",
+            message="Pending charity list was viewed.",
+            metadata={"result_count": len(response.data.get("results", []))},
+        )
+        return response
+
 
 class SuperAdminCharityDetailAPIView(generics.RetrieveAPIView):
     serializer_class = CharityOrganizationDetailSerializer
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     queryset = CharityOrganization.objects.select_related("user", "approved_by").all()
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        charity = self.get_object()
+        create_audit_log(
+            request=request,
+            target=charity,
+            action_type=AuditLog.ActionType.CHARITY_DETAIL_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"SuperAdmin viewed charity profile '{charity.organization_name}'.",
+            metadata={"charity_id": charity.id, "admin_view": True},
+        )
+        return response
 
 
 class ApproveCharityAPIView(APIView):
@@ -371,7 +437,17 @@ class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
                 status=status.HTTP_200_OK,
             )
 
-        return super().list(request, *args, **kwargs)
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CAMPAIGN_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="CharityCampaign",
+            target_display="Charity campaign list",
+            message="Charity campaign list was viewed.",
+            metadata={"result_count": len(response.data.get("results", []))},
+        )
+        return response
 
     def perform_create(self, serializer):
         charity = get_user_charity_profile(self.request.user)
@@ -445,6 +521,19 @@ class PublicCampaignListAPIView(generics.ListAPIView):
             charity__is_blocked=False,
         ).select_related("charity").order_by("-created_at")
 
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CAMPAIGN_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="CharityCampaign",
+            target_display="Public campaign list",
+            message="Public campaign list was viewed.",
+            metadata={"result_count": len(response.data.get("results", []))},
+        )
+        return response
+
 
 class SuperAdminCampaignListAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
@@ -459,7 +548,7 @@ class SuperAdminCampaignListAPIView(APIView):
         rejected = campaigns.filter(status=CharityCampaign.CampaignStatus.REJECTED)
         completed = campaigns.filter(status=CharityCampaign.CampaignStatus.COMPLETED)
 
-        return Response(
+        response = Response(
             {
                 "message": "Campaign approval records loaded successfully.",
                 "summary": {
@@ -476,6 +565,16 @@ class SuperAdminCampaignListAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CAMPAIGN_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="CharityCampaign",
+            target_display="SuperAdmin campaign list",
+            message="SuperAdmin campaign list was viewed.",
+            metadata={"result_count": campaigns.count(), "admin_view": True},
+        )
+        return response
 
 
 class PendingCampaignListAPIView(generics.ListAPIView):
@@ -486,6 +585,19 @@ class PendingCampaignListAPIView(generics.ListAPIView):
         return CharityCampaign.objects.filter(
             status=CharityCampaign.CampaignStatus.PENDING
         ).select_related("charity").order_by("-created_at")
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.CAMPAIGN_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="CharityCampaign",
+            target_display="Pending campaign list",
+            message="Pending campaign list was viewed.",
+            metadata={"result_count": len(response.data.get("results", []))},
+        )
+        return response
 
 
 class ApproveCampaignAPIView(APIView):
