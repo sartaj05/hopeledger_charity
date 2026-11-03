@@ -4,6 +4,7 @@ from .views import (
     BlockHelpRequestAPIView,
     HelpRequestCreateListAPIView,
     HelpRequestDocumentUploadAPIView,
+    VerifyHelpRequestDocumentAPIView,
     MyHelpRequestDetailAPIView,
     PendingHelpRequestListAPIView,
     PublicVerifiedHelpRequestDetailAPIView,
@@ -33,6 +34,11 @@ urlpatterns = [
         "my/<int:pk>/documents/upload/",
         HelpRequestDocumentUploadAPIView.as_view(),
         name="upload_help_request_document",
+    ),
+    path(
+        "admin/<int:pk>/documents/<int:document_id>/verify/",
+        VerifyHelpRequestDocumentAPIView.as_view(),
+        name="verify_help_request_document",
     ),
 
     # Public APIs

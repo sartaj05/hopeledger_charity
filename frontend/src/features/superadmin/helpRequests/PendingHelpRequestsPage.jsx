@@ -85,6 +85,33 @@ function PendingHelpRequestsPage() {
     }
   }
 
+  async function handleVerifyDocument(requestId, documentId) {
+    try {
+      setActionLoadingId(`document-${documentId}`);
+      setError("");
+
+      const response = await axiosInstance.post(
+        `/help-requests/admin/${requestId}/documents/${documentId}/verify/`,
+      );
+
+      setSelectedRequest((current) => ({
+        ...current,
+        documents: current.documents.map((document) =>
+          document.id === documentId ? response.data.document : document,
+        ),
+      }));
+      setSuccess("Supporting document verified successfully.");
+    } catch (err) {
+      const apiError =
+        err.response?.data?.detail ||
+        err.response?.data?.message ||
+        "Unable to verify supporting document.";
+      setError(apiError);
+    } finally {
+      setActionLoadingId(null);
+    }
+  }
+
   async function handleReject(requestId) {
     if (!rejectReason.trim()) {
       setError("Please enter rejection reason.");
@@ -269,7 +296,11 @@ function PendingHelpRequestsPage() {
             </div>
 
             <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <Info label="Full Name" value={selectedRequest.full_name} />
+              <Info label="Beneficiary Name" value={selectedRequest.full_name} />
+              <Info
+                label="Submitted By Relationship"
+                value={selectedRequest.beneficiary_relationship}
+              />
               <Info label="Phone" value={selectedRequest.phone_number} />
               <Info
                 label="Location"
@@ -295,16 +326,33 @@ function PendingHelpRequestsPage() {
               {selectedRequest.documents?.length > 0 ? (
                 <div className="mt-3 space-y-3">
                   {selectedRequest.documents.map((doc) => (
-                    <a
+                    <div
                       key={doc.id}
-                      href={doc.file}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-between rounded-xl bg-white px-4 py-3 text-sm font-bold text-blue-700 ring-1 ring-slate-200 hover:bg-blue-50"
+                      className="flex flex-col gap-3 rounded-xl bg-white px-4 py-3 text-sm ring-1 ring-slate-200 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <span>{doc.title}</span>
-                      <span>{doc.document_type}</span>
-                    </a>
+                      <a
+                        href={doc.file}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-bold text-blue-700 hover:text-blue-900"
+                      >
+                        {doc.title} · {doc.document_type}
+                      </a>
+                      {doc.is_verified ? (
+                        <span className="font-bold text-teal-700">Verified</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleVerifyDocument(selectedRequest.id, doc.id)}
+                          disabled={actionLoadingId === `document-${doc.id}`}
+                          className="rounded-full bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-60"
+                        >
+                          {actionLoadingId === `document-${doc.id}`
+                            ? "Verifying..."
+                            : "Verify Document"}
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               ) : (

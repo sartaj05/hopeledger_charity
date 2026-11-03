@@ -314,6 +314,42 @@ class HelpRequestDocumentUploadAPIView(generics.CreateAPIView):
         )
 
 
+class VerifyHelpRequestDocumentAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk, document_id):
+        help_request = generics.get_object_or_404(HelpRequest, pk=pk)
+        document = generics.get_object_or_404(
+            HelpRequestDocument,
+            pk=document_id,
+            help_request=help_request,
+        )
+
+        if not document.is_verified:
+            document.is_verified = True
+            document.save(update_fields=["is_verified", "updated_at"])
+            create_audit_log(
+                request=request,
+                target=document,
+                action_type=AuditLog.ActionType.DOCUMENT_VERIFIED,
+                severity=AuditLog.Severity.MEDIUM,
+                message=f"Supporting document for help request {help_request.id} was verified.",
+                metadata={
+                    "help_request_id": help_request.id,
+                    "document_id": document.id,
+                    "document_type": document.document_type,
+                },
+            )
+
+        return Response(
+            {
+                "message": "Supporting document verified successfully.",
+                "document": HelpRequestDocumentSerializer(document).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 class HelpRequestDocumentListAPIView(generics.ListAPIView):
     serializer_class = HelpRequestDocumentSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -453,7 +489,7 @@ class SuperAdminHelpRequestDetailAPIView(generics.RetrieveAPIView):
 
 
 class VerifyHelpRequestAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     def post(self, request, pk):
         serializer = HelpRequestVerificationSerializer(data=request.data)
@@ -467,6 +503,19 @@ class VerifyHelpRequestAPIView(APIView):
         if help_request.verification_status == HelpRequest.VerificationStatus.VERIFIED:
             return Response(
                 {"message": "This help request is already verified."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        documents = help_request.documents.all()
+        if not documents.exists():
+            return Response(
+                {"message": "At least one supporting document is required before approval."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if documents.filter(is_verified=False).exists():
+            return Response(
+                {"message": "All uploaded supporting documents must be verified before approval."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 

@@ -44,6 +44,7 @@ class HelpRequestCreateSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "full_name",
+            "beneficiary_relationship",
             "phone_number",
             "city",
             "state",
@@ -132,6 +133,7 @@ class HelpRequestListSerializer(serializers.ModelSerializer):
             "id",
             "requester_email",
             "full_name",
+            "beneficiary_relationship",
             "city",
             "state",
             "category",
@@ -176,6 +178,7 @@ class HelpRequestDetailSerializer(serializers.ModelSerializer):
             "requester",
             "requester_email",
             "full_name",
+            "beneficiary_relationship",
             "phone_number",
             "city",
             "state",

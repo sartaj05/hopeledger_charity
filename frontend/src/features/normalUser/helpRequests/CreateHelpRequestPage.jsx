@@ -30,6 +30,7 @@ function CreateHelpRequestPage() {
 
   const [formData, setFormData] = useState({
     full_name: "",
+    beneficiary_relationship: "",
     phone_number: "",
     city: "",
     state: "",
@@ -116,7 +117,9 @@ function CreateHelpRequestPage() {
           </h1>
 
           <p className="mt-3 text-sm leading-7 text-slate-500">
-            Your request will stay pending until SuperAdmin verifies it.
+            You can request support for yourself, a family member, or another
+            person. Add accurate beneficiary details and supporting documents.
+            SuperAdmin approval is required before the request becomes public.
           </p>
         </div>
 
@@ -133,6 +136,14 @@ function CreateHelpRequestPage() {
               name="full_name"
               value={formData.full_name}
               onChange={handleChange}
+              required
+            />
+            <Input
+              label="Your Relationship to Beneficiary"
+              name="beneficiary_relationship"
+              value={formData.beneficiary_relationship}
+              onChange={handleChange}
+              placeholder="Self, mother, neighbour, community volunteer"
               required
             />
             <Input

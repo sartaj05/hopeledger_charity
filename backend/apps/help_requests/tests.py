@@ -1,11 +1,12 @@
 from django.urls import reverse
+from django.core.files.uploadedfile import SimpleUploadedFile
 
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 
-from .models import HelpRequest
+from .models import HelpRequest, HelpRequestDocument
 
 
 class HelpRequestApiTests(APITestCase):
@@ -24,6 +25,7 @@ class HelpRequestApiTests(APITestCase):
             reverse("help_requests:my_help_requests"),
             {
                 "full_name": "Asha Verma",
+                "beneficiary_relationship": "Neighbour",
                 "phone_number": "9876543210",
                 "city": "Noida",
                 "state": "Uttar Pradesh",
@@ -45,4 +47,67 @@ class HelpRequestApiTests(APITestCase):
         self.assertEqual(
             help_request.category,
             HelpRequest.RequestCategory.LIVELIHOOD,
+        )
+
+    def test_superadmin_must_verify_documents_before_approving_request(self):
+        requester = User.objects.create_user(
+            email="beneficiary-user@example.com",
+            username="beneficiary-user",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        help_request = HelpRequest.objects.create(
+            requester=requester,
+            full_name="Ravi Kumar",
+            beneficiary_relationship="Brother",
+            phone_number="9876543210",
+            city="Noida",
+            state="Uttar Pradesh",
+            pincode="201301",
+            category=HelpRequest.RequestCategory.MEDICAL,
+            title="Medical treatment support",
+            reason="Support is needed for hospital treatment.",
+            required_amount="25000.00",
+        )
+        document = HelpRequestDocument.objects.create(
+            help_request=help_request,
+            document_type=HelpRequestDocument.DocumentType.MEDICAL_BILL,
+            title="Hospital bill",
+            file=SimpleUploadedFile("hospital-bill.pdf", b"medical proof"),
+            uploaded_by=requester,
+        )
+        admin = User.objects.create_superuser(
+            email="help-review-admin@example.com",
+            username="help-review-admin",
+            password="StrongPass123!",
+        )
+        self.client.force_authenticate(user=admin)
+
+        blocked_approval = self.client.post(
+            reverse("help_requests:verify_help_request", kwargs={"pk": help_request.id}),
+            {"note": "Reviewed"},
+            format="json",
+        )
+        self.assertEqual(blocked_approval.status_code, status.HTTP_400_BAD_REQUEST)
+
+        verify_document = self.client.post(
+            reverse(
+                "help_requests:verify_help_request_document",
+                kwargs={"pk": help_request.id, "document_id": document.id},
+            ),
+            format="json",
+        )
+        self.assertEqual(verify_document.status_code, status.HTTP_200_OK)
+
+        approval = self.client.post(
+            reverse("help_requests:verify_help_request", kwargs={"pk": help_request.id}),
+            {"note": "Documents verified and approved."},
+            format="json",
+        )
+        self.assertEqual(approval.status_code, status.HTTP_200_OK)
+        help_request.refresh_from_db()
+        self.assertEqual(
+            help_request.verification_status,
+            HelpRequest.VerificationStatus.VERIFIED,
         )

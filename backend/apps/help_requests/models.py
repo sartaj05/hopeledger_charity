@@ -28,6 +28,7 @@ class HelpRequest(TimeStampedModel):
     )
 
     full_name = models.CharField(max_length=150)
+    beneficiary_relationship = models.CharField(max_length=100, default="Self")
     phone_number = models.CharField(max_length=15)
     city = models.CharField(max_length=100)
     state = models.CharField(max_length=100)

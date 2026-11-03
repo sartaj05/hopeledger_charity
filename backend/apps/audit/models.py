@@ -35,6 +35,7 @@ class AuditLog(TimeStampedModel):
         CHARITY_PROFILE_UPDATED = "CHARITY_PROFILE_UPDATED", "Charity Profile Updated"
         HELP_REQUEST_CREATED = "HELP_REQUEST_CREATED", "Help Request Created"
         DOCUMENT_UPLOADED = "DOCUMENT_UPLOADED", "Document Uploaded"
+        DOCUMENT_VERIFIED = "DOCUMENT_VERIFIED", "Document Verified"
         CAMPAIGN_CREATED = "CAMPAIGN_CREATED", "Campaign Created"
         NOTIFICATION_READ = "NOTIFICATION_READ", "Notification Read"
         NOTIFICATIONS_MARKED_READ = "NOTIFICATIONS_MARKED_READ", "Notifications Marked Read"
