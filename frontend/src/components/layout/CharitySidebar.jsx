@@ -13,6 +13,8 @@ import {
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
 import axiosInstance from "../../api/axiosInstance";
+import { ConfirmModal } from "../common/ActionModal";
+import { useState } from "react";
 
 const menuItems = [
   {
@@ -50,8 +52,10 @@ const menuItems = [
 function CharitySidebar({ mobileOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const user = getCurrentUser();
+  const [logoutOpen, setLogoutOpen] = useState(false);
 
   async function handleLogout() {
+    setLogoutOpen(false);
     try {
       await axiosInstance.post("/accounts/logout/");
     } finally {
@@ -127,7 +131,7 @@ function CharitySidebar({ mobileOpen = false, onClose = () => {} }) {
         <div className="border-t border-slate-200 p-4">
           <button
             type="button"
-            onClick={handleLogout}
+            onClick={() => setLogoutOpen(true)}
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50"
           >
             <LogOut size={18} />
@@ -136,6 +140,15 @@ function CharitySidebar({ mobileOpen = false, onClose = () => {} }) {
         </div>
       </div>
     </aside>
+    <ConfirmModal
+      open={logoutOpen}
+      title="Log out of Charity Trust?"
+      description="Are you sure you want to log out of your charity account?"
+      confirmLabel="Log out"
+      onCancel={() => setLogoutOpen(false)}
+      onConfirm={handleLogout}
+      tone="red"
+    />
     </>
   );
 }
