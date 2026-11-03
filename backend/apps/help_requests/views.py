@@ -112,6 +112,19 @@ class HelpRequestCreateListAPIView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         help_request = serializer.save()
 
+        create_audit_log(
+            request=self.request,
+            target=help_request,
+            action_type=AuditLog.ActionType.HELP_REQUEST_CREATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Help request '{help_request.title}' was created.",
+            metadata={
+                "help_request_id": help_request.id,
+                "requester_id": self.request.user.id,
+                "required_amount": str(help_request.required_amount),
+            },
+        )
+
         notify_superadmins(
             notification_type=Notification.NotificationType.GENERAL,
             title="New help request pending verification",
@@ -199,9 +212,22 @@ class HelpRequestDocumentUploadAPIView(generics.CreateAPIView):
             requester=self.request.user,
         )
 
-        serializer.save(
+        document = serializer.save(
             help_request=help_request,
             uploaded_by=self.request.user,
+        )
+
+        create_audit_log(
+            request=self.request,
+            target=document,
+            action_type=AuditLog.ActionType.DOCUMENT_UPLOADED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"A supporting document was uploaded for help request {help_request.id}.",
+            metadata={
+                "help_request_id": help_request.id,
+                "document_id": document.id,
+                "document_type": document.document_type,
+            },
         )
 
 
