@@ -278,7 +278,7 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
-    def get_is_active(self, obj):
+    def get_is_active(self, obj) -> bool:
         return obj.status == CharityCampaign.CampaignStatus.ACTIVE
 
     def validate_image(self, value):
@@ -295,7 +295,7 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
 
         return value
 
-    def get_progress_percentage(self, obj):
+    def get_progress_percentage(self, obj) -> int:
         goal_amount = obj.goal_amount or 0
         collected_amount = obj.collected_amount or 0
 

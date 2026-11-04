@@ -215,7 +215,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticatedOrReadOnly",
     ),
-    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+    "DEFAULT_SCHEMA_CLASS": "apps.common.schema.PlatformAutoSchema",
     "DEFAULT_THROTTLE_CLASSES": (
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
@@ -305,6 +305,18 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Backend APIs for donation, charity, help requests, transparency ledger, and admin dashboard.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "SupportTicketCategory": "apps.business_support.models.SupportTicket.Category",
+        "SupportTicketStatus": "apps.business_support.models.SupportTicket.Status",
+        "SupportTicketPriority": "apps.business_support.models.SupportTicket.Priority",
+        "CharityVerificationStatus": "apps.charities.models.CharityOrganization.VerificationStatus",
+        "HelpRequestVerificationStatus": "apps.help_requests.models.HelpRequest.VerificationStatus",
+        "HelpRequestCategory": "apps.help_requests.models.HelpRequest.RequestCategory",
+        "CampaignStatus": "apps.charities.models.CharityCampaign.CampaignStatus",
+        "DonationStatus": "apps.donations.models.Donation.DonationStatus",
+        "DonationType": "apps.donations.models.Donation.DonationType",
+        "FraudStatus": "apps.fraud.models.FraudAlert.Status",
+    },
 }
 
 

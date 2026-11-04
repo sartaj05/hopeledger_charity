@@ -28,7 +28,7 @@ class HelpRequestDocumentSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
-    def get_download_url(self, obj):
+    def get_download_url(self, obj) -> str:
         request = self.context.get("request")
         path = reverse(
             "help_requests:download_help_request_document",

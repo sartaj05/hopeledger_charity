@@ -21,6 +21,7 @@ from .serializers import (
     RegisterSerializer,
     SuperAdminUserDetailSerializer,
     SuperAdminUserListSerializer,
+    CharityRegistrationTrackSerializer,
     UserProfileSerializer,
 )
 
@@ -259,6 +260,7 @@ class ProfileAPIView(generics.RetrieveUpdateAPIView):
 
 
 class CharityRegistrationTrackAPIView(generics.GenericAPIView):
+    serializer_class = CharityRegistrationTrackSerializer
     permission_classes = [permissions.AllowAny]
 
     def get(self, request, registration_number, *args, **kwargs):

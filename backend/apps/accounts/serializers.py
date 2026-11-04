@@ -349,11 +349,11 @@ class SuperAdminUserListSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
-    def get_full_name(self, obj):
+    def get_full_name(self, obj) -> str:
         full_name = obj.get_full_name()
         return full_name if full_name else obj.username
 
-    def get_status_label(self, obj):
+    def get_status_label(self, obj) -> str:
         if obj.is_blocked:
             return "BLOCKED"
 
@@ -396,11 +396,11 @@ class SuperAdminUserDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
-    def get_full_name(self, obj):
+    def get_full_name(self, obj) -> str:
         full_name = obj.get_full_name()
         return full_name if full_name else obj.username
 
-    def get_status_label(self, obj):
+    def get_status_label(self, obj) -> str:
         if obj.is_blocked:
             return "BLOCKED"
 
@@ -412,7 +412,7 @@ class SuperAdminUserDetailSerializer(serializers.ModelSerializer):
 
         return "ACTIVE"
 
-    def get_charity_profile(self, obj):
+    def get_charity_profile(self, obj) -> dict | None:
         charity = getattr(obj, "charity_profile", None)
 
         if not charity:
@@ -430,3 +430,17 @@ class SuperAdminUserDetailSerializer(serializers.ModelSerializer):
             "total_received_amount": charity.total_received_amount,
             "created_at": charity.created_at,
         }
+
+
+class CharityRegistrationTrackSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    found = serializers.BooleanField()
+    registration_number = serializers.CharField(required=False, allow_null=True)
+    username = serializers.CharField(required=False)
+    email = serializers.EmailField(required=False)
+    approval_status = serializers.CharField(required=False)
+    is_verified = serializers.BooleanField(required=False)
+    is_active = serializers.BooleanField(required=False)
+    is_blocked = serializers.BooleanField(required=False)
+    can_login = serializers.BooleanField(required=False)
+    created_at = serializers.DateTimeField(required=False)

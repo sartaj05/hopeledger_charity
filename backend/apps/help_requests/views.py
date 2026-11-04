@@ -8,6 +8,7 @@ from rest_framework import generics, permissions, serializers, status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema, extend_schema_view
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
@@ -437,6 +438,7 @@ class HelpRequestDocumentDownloadAPIView(APIView):
         )
 
 
+@extend_schema_view(get=extend_schema(operation_id="superadmin_help_request_summary"))
 class SuperAdminHelpRequestListAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
@@ -510,6 +512,7 @@ class PendingHelpRequestListAPIView(generics.ListAPIView):
         return response
 
 
+@extend_schema_view(get=extend_schema(operation_id="superadmin_help_request_detail"))
 class SuperAdminHelpRequestDetailAPIView(generics.RetrieveAPIView):
     serializer_class = HelpRequestDetailSerializer
     permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
