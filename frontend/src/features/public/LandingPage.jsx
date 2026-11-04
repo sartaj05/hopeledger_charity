@@ -1368,7 +1368,7 @@ function CtaSection() {
 function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-white">
-      <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
+      <div className="mx-auto grid max-w-[1440px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-5 lg:px-8">
         <div className="md:col-span-2">
           <div className="flex items-center gap-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-700 text-white">
@@ -1390,6 +1390,13 @@ function Footer() {
             approved charities, public campaigns, donation tracking, and
             transparent public ledger records.
           </p>
+
+          <Link
+            to="/ledger"
+            className="mt-6 inline-flex items-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800"
+          >
+            Explore the public ledger <ArrowRight size={16} />
+          </Link>
         </div>
 
         <div>
@@ -1411,6 +1418,25 @@ function Footer() {
             <Link to="/ledger" className="block hover:text-blue-700">
               Full public ledger
             </Link>
+          </div>
+        </div>
+
+        <div>
+          <h4 className="text-sm font-bold text-slate-950">Trust & safety</h4>
+
+          <div className="mt-4 space-y-3 text-sm text-slate-500">
+            <p className="flex items-start gap-2">
+              <ShieldCheck className="mt-0.5 shrink-0 text-teal-600" size={16} />
+              Verified requests and charities
+            </p>
+            <p className="flex items-start gap-2">
+              <BadgeCheck className="mt-0.5 shrink-0 text-teal-600" size={16} />
+              Audited donation records
+            </p>
+            <p className="flex items-start gap-2">
+              <HeartHandshake className="mt-0.5 shrink-0 text-teal-600" size={16} />
+              Support when something goes wrong
+            </p>
           </div>
         </div>
 
