@@ -1,5 +1,6 @@
 import re
 
+from django.urls import reverse
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -113,12 +114,6 @@ class CharityOrganizationListSerializer(serializers.ModelSerializer):
             "id",
             "organization_name",
             "registration_number",
-            "pan_number",
-            "ngo_darpan_id",
-            "tax_approval_number",
-            "contact_person_name",
-            "contact_email",
-            "contact_phone",
             "city",
             "state",
             "mission",
@@ -132,12 +127,35 @@ class CharityOrganizationListSerializer(serializers.ModelSerializer):
         )
 
 
+class CharityOrganizationPublicSerializer(serializers.ModelSerializer):
+    """Public profile data without private KYC or direct file URLs."""
+
+    class Meta:
+        model = CharityOrganization
+        fields = (
+            "id",
+            "organization_name",
+            "registration_number",
+            "city",
+            "state",
+            "mission",
+            "website",
+            "logo",
+            "verification_status",
+            "is_verified",
+            "total_received_amount",
+            "created_at",
+        )
+
+
 class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
+    certificate_document = serializers.FileField(write_only=True, required=False)
     user_email = serializers.EmailField(source="user.email", read_only=True)
     approved_by_email = serializers.EmailField(
         source="approved_by.email",
         read_only=True,
     )
+    certificate_download_url = serializers.SerializerMethodField()
 
     class Meta:
         model = CharityOrganization
@@ -160,6 +178,7 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "mission",
             "website",
             "certificate_document",
+            "certificate_download_url",
             "logo",
             "verification_status",
             "is_verified",
@@ -176,6 +195,7 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "user_email",
+            "certificate_download_url",
             "verification_status",
             "is_verified",
             "is_blocked",
@@ -187,6 +207,17 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+    def get_certificate_download_url(self, obj):
+        if not obj.certificate_document:
+            return None
+
+        request = self.context.get("request")
+        path = reverse(
+            "charities:charity_certificate_download",
+            kwargs={"pk": obj.pk},
+        )
+        return request.build_absolute_uri(path) if request else path
 
 
 class CharityApprovalSerializer(serializers.Serializer):

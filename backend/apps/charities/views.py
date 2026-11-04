@@ -1,4 +1,7 @@
+import mimetypes
+
 from django.db.models import Count, Q
+from django.http import FileResponse
 from django.utils import timezone
 
 from rest_framework import generics, permissions, status
@@ -24,6 +27,7 @@ from .serializers import (
     CharityOrganizationCreateSerializer,
     CharityOrganizationDetailSerializer,
     CharityOrganizationListSerializer,
+    CharityOrganizationPublicSerializer,
     CharityRejectionSerializer,
 )
 
@@ -96,7 +100,7 @@ class CharityOrganizationListAPIView(generics.ListAPIView):
 
 
 class CharityOrganizationDetailAPIView(generics.RetrieveAPIView):
-    serializer_class = CharityOrganizationDetailSerializer
+    serializer_class = CharityOrganizationPublicSerializer
     permission_classes = [permissions.AllowAny]
 
     def get_queryset(self):
@@ -118,6 +122,44 @@ class CharityOrganizationDetailAPIView(generics.RetrieveAPIView):
             metadata={"charity_id": charity.id, "public_view": True},
         )
         return response
+
+
+class CharityCertificateDownloadAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        charity = generics.get_object_or_404(CharityOrganization, pk=pk)
+        is_owner = charity.user_id == request.user.id
+        is_reviewer = getattr(request.user, "role", None) in {
+            "SUPERADMIN",
+            "VERIFICATION_OFFICER",
+        }
+
+        if not is_owner and not is_reviewer:
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied("You do not have permission to download this certificate.")
+
+        if not charity.certificate_document:
+            raise NotFound("Charity certificate has not been uploaded.")
+
+        create_audit_log(
+            request=request,
+            target=charity,
+            action_type=AuditLog.ActionType.CHARITY_DETAIL_VIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Charity certificate for '{charity.organization_name}' was downloaded.",
+            metadata={"charity_id": charity.id, "certificate_download": True},
+        )
+
+        filename = charity.certificate_document.name.rsplit("/", 1)[-1]
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+        return FileResponse(
+            charity.certificate_document.open("rb"),
+            as_attachment=True,
+            filename=filename,
+            content_type=content_type,
+        )
 
 
 class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):

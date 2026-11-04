@@ -7,6 +7,7 @@ from .views import (
     CharityDashboardAPIView,
     CharityOrganizationCreateAPIView,
     CharityOrganizationDetailAPIView,
+    CharityCertificateDownloadAPIView,
     CharityOrganizationListAPIView,
     MyCharityProfileAPIView,
     PendingCampaignListAPIView,
@@ -25,6 +26,7 @@ urlpatterns = [
     # Public APIs
     path("", CharityOrganizationListAPIView.as_view(), name="charity_list"),
     path("<int:pk>/", CharityOrganizationDetailAPIView.as_view(), name="charity_detail"),
+    path("<int:pk>/certificate/download/", CharityCertificateDownloadAPIView.as_view(), name="charity_certificate_download"),
     path(
         "campaigns/public/",
         PublicCampaignListAPIView.as_view(),
