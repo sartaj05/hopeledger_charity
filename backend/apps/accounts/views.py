@@ -1,4 +1,10 @@
 from django.db.models import Q
+from django.conf import settings
+from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import send_mail
+from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from django.utils.encoding import force_bytes, force_str
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
@@ -19,6 +25,8 @@ from apps.notifications.services import create_notification, notify_superadmins
 from .models import User
 from .serializers import (
     LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     RegisterSerializer,
     SuperAdminUserDetailSerializer,
     SuperAdminUserListSerializer,
@@ -169,6 +177,90 @@ class LoginAPIView(generics.GenericAPIView):
                 "user": UserProfileSerializer(user).data,
                 "tokens": tokens,
             },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetRequestAPIView(generics.GenericAPIView):
+    serializer_class = PasswordResetRequestSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+
+        if user:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            reset_url = (
+                f"{settings.FRONTEND_BASE_URL.rstrip('/')}/reset-password/"
+                f"?uid={uid}&token={token}"
+            )
+            send_mail(
+                subject="Reset your HopeLedger password",
+                message=(
+                    "Use this secure link to reset your password:\n\n"
+                    f"{reset_url}\n\n"
+                    "This link expires after it is used or when your password changes."
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+                fail_silently=True,
+            )
+            create_audit_log(
+                request=request,
+                actor=user,
+                action_type=AuditLog.ActionType.OTHER,
+                severity=AuditLog.Severity.MEDIUM,
+                message="A password reset link was requested.",
+                metadata={"event": "PASSWORD_RESET_REQUESTED", "user_id": user.id},
+            )
+
+        return Response(
+            {"message": "If the account exists, a password reset link has been sent."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetConfirmAPIView(generics.GenericAPIView):
+    serializer_class = PasswordResetConfirmSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        try:
+            user_id = force_str(urlsafe_base64_decode(serializer.validated_data["uid"]))
+            user = User.objects.get(pk=user_id, is_active=True)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            raise serializers.ValidationError({"token": "This reset link is invalid or expired."})
+
+        if not default_token_generator.check_token(user, serializer.validated_data["token"]):
+            raise serializers.ValidationError({"token": "This reset link is invalid or expired."})
+
+        try:
+            validate_password(serializer.validated_data["new_password"], user=user)
+        except Exception as error:
+            raise serializers.ValidationError({"new_password": list(error.messages)})
+
+        user.set_password(serializer.validated_data["new_password"])
+        user.save(update_fields=["password", "updated_at"])
+
+        create_audit_log(
+            request=request,
+            actor=user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message="User password was reset successfully.",
+            metadata={"event": "PASSWORD_RESET_COMPLETED", "user_id": user.id},
+        )
+
+        return Response(
+            {"message": "Password reset successfully. You can now log in."},
             status=status.HTTP_200_OK,
         )
 

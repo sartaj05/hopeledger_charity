@@ -381,6 +381,12 @@ function LoginPage() {
                 </div>
               </div>
 
+              <div className="text-right">
+                <Link to="/forgot-password" className="text-sm font-bold text-blue-700 hover:text-blue-800">
+                  Forgot password?
+                </Link>
+              </div>
+
               <button
                 type="submit"
                 disabled={loading}

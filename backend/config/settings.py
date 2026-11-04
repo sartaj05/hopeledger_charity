@@ -263,6 +263,16 @@ if not DEBUG and not CORS_ALLOWED_ORIGINS:
 # required and keeping this disabled reduces CSRF-style credential exposure.
 CORS_ALLOW_CREDENTIALS = False
 
+FRONTEND_BASE_URL = config(
+    "FRONTEND_BASE_URL",
+    default="http://localhost:5173" if DEBUG else "",
+)
+DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="no-reply@hopeledger.local")
+EMAIL_BACKEND = config(
+    "EMAIL_BACKEND",
+    default="django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend",
+)
+
 
 # Production transport and browser hardening. These defaults stay permissive
 # for local HTTP development and become secure automatically in production.

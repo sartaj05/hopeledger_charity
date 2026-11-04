@@ -285,3 +285,36 @@ class AccountApiTests(APITestCase):
 
         self.assertFalse(serializer.is_valid())
         self.assertIn("profile_image", serializer.errors)
+
+    def test_password_reset_request_and_confirmation(self):
+        user = User.objects.create_user(
+            email="reset@example.com",
+            username="reset-user",
+            password="OldStrongPass123!",
+            is_active=True,
+        )
+
+        request_response = self.client.post(
+            reverse("accounts:password_reset"),
+            {"email": user.email},
+            format="json",
+        )
+        self.assertEqual(request_response.status_code, status.HTTP_200_OK)
+
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+
+        confirm_response = self.client.post(
+            reverse("accounts:password_reset_confirm"),
+            {
+                "uid": urlsafe_base64_encode(force_bytes(user.pk)),
+                "token": default_token_generator.make_token(user),
+                "new_password": "NewStrongPass123!",
+                "confirm_password": "NewStrongPass123!",
+            },
+            format="json",
+        )
+        self.assertEqual(confirm_response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertTrue(user.check_password("NewStrongPass123!"))
