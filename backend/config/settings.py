@@ -67,12 +67,9 @@ INSTALLED_APPS = [
     # Local apps
     "apps.common",
     "apps.accounts",
-    "apps.documents",
     "apps.charities",
     "apps.help_requests",
     "apps.donations",
-    "apps.payments",
-    "apps.transparency",
     "apps.audit",
     "apps.fraud",
     "apps.notifications",
