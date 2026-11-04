@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import axiosInstance from "../../api/axiosInstance";
 import { saveAuthData } from "../../utils/authStorage";
+import PublicFooter from "../../components/layout/PublicFooter";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -471,6 +472,7 @@ function LoginPage() {
           </div>
         </section>
       </main>
+      <PublicFooter />
     </div>
   );
 }
