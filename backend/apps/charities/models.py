@@ -148,3 +148,54 @@ class CharityCampaign(TimeStampedModel):
 
     def __str__(self):
         return f"{self.title} - {self.charity.organization_name}"
+
+
+class CharityVerificationDocument(TimeStampedModel):
+    class DocumentType(models.TextChoices):
+        REGISTRATION_CERTIFICATE = "REGISTRATION_CERTIFICATE", "Registration Certificate"
+        PAN_CARD = "PAN_CARD", "PAN Card"
+        NGO_DARPAN = "NGO_DARPAN", "NGO Darpan"
+        TAX_APPROVAL = "TAX_APPROVAL", "Tax Approval"
+        BANK_PROOF = "BANK_PROOF", "Bank Proof"
+        OTHER = "OTHER", "Other"
+
+    class ReviewStatus(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        VERIFIED = "VERIFIED", "Verified"
+        REJECTED = "REJECTED", "Rejected"
+
+    charity = models.ForeignKey(
+        CharityOrganization,
+        on_delete=models.CASCADE,
+        related_name="verification_documents",
+    )
+    document_type = models.CharField(max_length=40, choices=DocumentType.choices)
+    title = models.CharField(max_length=150)
+    file = models.FileField(upload_to="charities/verification_documents/")
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="uploaded_charity_documents",
+    )
+    review_status = models.CharField(
+        max_length=20,
+        choices=ReviewStatus.choices,
+        default=ReviewStatus.PENDING,
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_charity_documents",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    rejection_reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["charity", "review_status", "created_at"])]
+
+    def __str__(self):
+        return f"{self.charity.organization_name} - {self.title}"

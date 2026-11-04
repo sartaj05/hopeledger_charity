@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import User
 
-from .models import CharityCampaign, CharityOrganization
+from .models import CharityCampaign, CharityOrganization, CharityVerificationDocument
 
 
 class CharityOrganizationCreateSerializer(serializers.ModelSerializer):
@@ -226,6 +226,46 @@ class CharityApprovalSerializer(serializers.Serializer):
         allow_blank=True,
         max_length=500,
     )
+
+
+class CharityVerificationDocumentSerializer(serializers.ModelSerializer):
+    download_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CharityVerificationDocument
+        fields = (
+            "id", "charity", "document_type", "title", "file", "download_url",
+            "uploaded_by", "review_status", "reviewed_by", "reviewed_at",
+            "rejection_reason", "created_at", "updated_at",
+        )
+        read_only_fields = (
+            "id", "charity", "download_url", "uploaded_by", "review_status",
+            "reviewed_by", "reviewed_at", "rejection_reason", "created_at", "updated_at",
+        )
+
+    def validate_file(self, value):
+        if value.size > 10 * 1024 * 1024:
+            raise serializers.ValidationError("Document cannot be greater than 10 MB.")
+        if not value.name.lower().endswith((".pdf", ".jpg", ".jpeg", ".png")):
+            raise serializers.ValidationError("Only PDF, JPG, JPEG, and PNG files are allowed.")
+        return value
+
+    def get_download_url(self, obj):
+        request = self.context.get("request")
+        path = reverse("charities:verification_document_download", kwargs={"pk": obj.id})
+        return request.build_absolute_uri(path) if request else path
+
+
+class CharityVerificationDocumentReviewSerializer(serializers.Serializer):
+    review_status = serializers.ChoiceField(
+        choices=(CharityVerificationDocument.ReviewStatus.VERIFIED, CharityVerificationDocument.ReviewStatus.REJECTED)
+    )
+    rejection_reason = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+
+    def validate(self, attrs):
+        if attrs["review_status"] == CharityVerificationDocument.ReviewStatus.REJECTED and not attrs.get("rejection_reason", "").strip():
+            raise serializers.ValidationError({"rejection_reason": "A rejection reason is required."})
+        return attrs
 
 
 class CharityRejectionSerializer(serializers.Serializer):

@@ -76,3 +76,32 @@ class CharityPrivacyApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(b"".join(response.streaming_content), b"private certificate")
+
+    def test_verification_documents_can_be_uploaded_reviewed_and_downloaded(self):
+        self.client.force_authenticate(user=self.charity_user)
+        upload_response = self.client.post(
+            reverse("charities:verification_document_list_create"),
+            {
+                "document_type": "PAN_CARD",
+                "title": "Organization PAN",
+                "file": SimpleUploadedFile("pan.pdf", b"pan proof", content_type="application/pdf"),
+            },
+            format="multipart",
+        )
+        self.assertEqual(upload_response.status_code, status.HTTP_201_CREATED)
+        document_id = upload_response.data["id"]
+
+        self.client.force_authenticate(user=self.admin)
+        review_response = self.client.post(
+            reverse("charities:verification_document_review", kwargs={"pk": document_id}),
+            {"review_status": "VERIFIED"},
+            format="json",
+        )
+        self.assertEqual(review_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(review_response.data["review_status"], "VERIFIED")
+
+        download_response = self.client.get(
+            reverse("charities:verification_document_download", kwargs={"pk": document_id})
+        )
+        self.assertEqual(download_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(b"".join(download_response.streaming_content), b"pan proof")

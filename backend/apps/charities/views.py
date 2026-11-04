@@ -19,7 +19,7 @@ from apps.common.permissions import (
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
-from .models import CharityCampaign, CharityOrganization
+from .models import CharityCampaign, CharityOrganization, CharityVerificationDocument
 from .serializers import (
     CharityApprovalSerializer,
     CharityCampaignSerializer,
@@ -28,6 +28,8 @@ from .serializers import (
     CharityOrganizationDetailSerializer,
     CharityOrganizationListSerializer,
     CharityOrganizationPublicSerializer,
+    CharityVerificationDocumentReviewSerializer,
+    CharityVerificationDocumentSerializer,
     CharityRejectionSerializer,
 )
 
@@ -160,6 +162,77 @@ class CharityCertificateDownloadAPIView(APIView):
             filename=filename,
             content_type=content_type,
         )
+
+
+class CharityVerificationDocumentListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = CharityVerificationDocumentSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = CharityVerificationDocument.objects.select_related("charity", "uploaded_by", "reviewed_by")
+        if getattr(self.request.user, "role", None) in {"SUPERADMIN", "VERIFICATION_OFFICER"}:
+            return queryset
+        return queryset.filter(charity__user=self.request.user)
+
+    def perform_create(self, serializer):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            raise NotFound("Create a charity profile before uploading documents.")
+        document = serializer.save(charity=charity, uploaded_by=self.request.user)
+        create_audit_log(
+            request=self.request,
+            target=document,
+            action_type=AuditLog.ActionType.DOCUMENT_UPLOADED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Charity verification document '{document.title}' was uploaded.",
+            metadata={"charity_id": charity.id, "document_id": document.id},
+        )
+
+
+class CharityVerificationDocumentDownloadAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        document = generics.get_object_or_404(
+            CharityVerificationDocument.objects.select_related("charity"), pk=pk
+        )
+        allowed = document.charity.user_id == request.user.id or getattr(request.user, "role", None) in {"SUPERADMIN", "VERIFICATION_OFFICER"}
+        if not allowed:
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied("You do not have permission to download this document.")
+        filename = document.file.name.rsplit("/", 1)[-1]
+        create_audit_log(
+            request=request,
+            target=document,
+            action_type=AuditLog.ActionType.DOCUMENT_LIST_VIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Charity verification document {document.id} was downloaded.",
+            metadata={"charity_id": document.charity_id, "document_id": document.id},
+        )
+        return FileResponse(document.file.open("rb"), as_attachment=True, filename=filename, content_type=mimetypes.guess_type(filename)[0] or "application/octet-stream")
+
+
+class CharityVerificationDocumentReviewAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def post(self, request, pk):
+        document = generics.get_object_or_404(CharityVerificationDocument, pk=pk)
+        serializer = CharityVerificationDocumentReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        document.review_status = serializer.validated_data["review_status"]
+        document.rejection_reason = serializer.validated_data.get("rejection_reason", "")
+        document.reviewed_by = request.user
+        document.reviewed_at = timezone.now()
+        document.save(update_fields=["review_status", "rejection_reason", "reviewed_by", "reviewed_at", "updated_at"])
+        create_audit_log(
+            request=request,
+            target=document,
+            action_type=AuditLog.ActionType.DOCUMENT_VERIFIED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Charity verification document '{document.title}' was reviewed.",
+            metadata={"review_status": document.review_status, "charity_id": document.charity_id},
+        )
+        return Response(CharityVerificationDocumentSerializer(document, context={"request": request}).data)
 
 
 class MyCharityProfileAPIView(generics.RetrieveUpdateAPIView):
