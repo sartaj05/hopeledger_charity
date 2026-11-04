@@ -71,4 +71,33 @@ class SupportTicketApiTests(APITestCase):
         self.assertEqual(ticket.assigned_to, self.admin)
         self.assertIsNotNone(ticket.resolved_at)
 
+    def test_ticket_owner_and_admin_can_reply(self):
+        ticket = SupportTicket.objects.create(
+            requester=self.user,
+            category=SupportTicket.Category.ACCOUNT,
+            subject="Need account help",
+            description="Please help me update my phone number.",
+        )
+
+        self.client.force_authenticate(user=self.user)
+        user_reply = self.client.post(
+            reverse("business_support:ticket_reply", kwargs={"pk": ticket.id}),
+            {"body": "I can provide more information."},
+            format="json",
+        )
+        self.assertEqual(user_reply.status_code, status.HTTP_201_CREATED)
+
+        self.client.force_authenticate(user=self.admin)
+        admin_reply = self.client.post(
+            reverse("business_support:ticket_reply", kwargs={"pk": ticket.id}),
+            {"body": "Thank you. We are reviewing your request."},
+            format="json",
+        )
+        self.assertEqual(admin_reply.status_code, status.HTTP_201_CREATED)
+        detail = self.client.get(
+            reverse("business_support:admin_tickets")
+        )
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(detail.data["results"][0]["messages"]), 2)
+
 # Create your tests here.

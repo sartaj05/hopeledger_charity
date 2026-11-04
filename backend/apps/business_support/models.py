@@ -64,3 +64,15 @@ class SupportTicket(TimeStampedModel):
 
     def __str__(self):
         return f"#{self.id} {self.subject}"
+
+
+class SupportTicketMessage(TimeStampedModel):
+    ticket = models.ForeignKey(SupportTicket, on_delete=models.CASCADE, related_name="messages")
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="support_ticket_messages")
+    body = models.TextField()
+
+    class Meta:
+        ordering = ["created_at"]
+
+    def __str__(self):
+        return f"Reply on ticket #{self.ticket_id}"
