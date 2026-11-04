@@ -15,6 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.permissions import IsSuperAdmin
+from apps.common.pagination import PlatformPageNumberPagination
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.notifications.models import Notification
@@ -527,6 +528,9 @@ class SuperAdminDonationListAPIView(APIView):
         )
         campaign_donations = campaign_queryset.count()
 
+        paginator = PlatformPageNumberPagination()
+        page = paginator.paginate_queryset(donations, request, view=self)
+
         response = Response(
             {
                 "message": "Donation records loaded successfully.",
@@ -541,7 +545,10 @@ class SuperAdminDonationListAPIView(APIView):
                     "campaign_amount": campaign_amount,
                     "campaign_donations": campaign_donations,
                 },
-                "results": DonationRecordSerializer(donations, many=True).data,
+                "results": DonationRecordSerializer(page, many=True).data,
+                "count": paginator.page.paginator.count,
+                "next": paginator.get_next_link(),
+                "previous": paginator.get_previous_link(),
             },
             status=status.HTTP_200_OK,
         )

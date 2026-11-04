@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 from apps.audit.models import AuditLog
 from apps.audit.serializers import AuditLogSerializer
 from apps.common.permissions import IsSuperAdmin
+from apps.common.pagination import PlatformPageNumberPagination
 
 
 class AuditLogListAPIView(generics.ListAPIView):
@@ -45,7 +46,9 @@ class AuditLogListAPIView(generics.ListAPIView):
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset()
 
-        serializer = self.get_serializer(queryset[:300], many=True)
+        paginator = PlatformPageNumberPagination()
+        page = paginator.paginate_queryset(queryset, request, view=self)
+        serializer = self.get_serializer(page, many=True)
 
         summary = {
             "total_logs": AuditLog.objects.count(),
@@ -63,6 +66,9 @@ class AuditLogListAPIView(generics.ListAPIView):
                 "message": "Audit logs loaded successfully.",
                 "summary": summary,
                 "results": serializer.data,
+                "count": paginator.page.paginator.count,
+                "next": paginator.get_next_link(),
+                "previous": paginator.get_previous_link(),
             },
             status=status.HTTP_200_OK,
         )
