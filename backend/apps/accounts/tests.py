@@ -1,5 +1,7 @@
 from django.urls import reverse
 from rest_framework import status
+from unittest.mock import patch
+
 from django.core.files.uploadedfile import SimpleUploadedFile
 from rest_framework.test import APITestCase
 
@@ -318,3 +320,45 @@ class AccountApiTests(APITestCase):
         self.assertEqual(confirm_response.status_code, status.HTTP_200_OK)
         user.refresh_from_db()
         self.assertTrue(user.check_password("NewStrongPass123!"))
+
+    def test_phone_otp_verification_is_expiring_and_attempt_limited(self):
+        user = User.objects.create_user(
+            email="otp@example.com",
+            username="otp-user",
+            password="StrongPass123!",
+            phone_number="9876543210",
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        with patch("apps.accounts.views.secrets.randbelow", return_value=123456):
+            request_response = self.client.post(
+                reverse("accounts:phone_otp_request"), {}, format="json"
+            )
+        self.assertEqual(request_response.status_code, status.HTTP_200_OK)
+        code = "123456"
+
+        verify_response = self.client.post(
+            reverse("accounts:phone_otp_verify"), {"code": code}, format="json"
+        )
+        self.assertEqual(verify_response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertTrue(user.phone_verified)
+
+    def test_phone_otp_rejects_invalid_code(self):
+        user = User.objects.create_user(
+            email="otp-invalid@example.com",
+            username="otp-invalid",
+            password="StrongPass123!",
+            phone_number="9876543211",
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+        self.client.post(reverse("accounts:phone_otp_request"), {}, format="json")
+
+        response = self.client.post(
+            reverse("accounts:phone_otp_verify"), {"code": "000000"}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

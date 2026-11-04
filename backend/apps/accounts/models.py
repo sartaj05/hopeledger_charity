@@ -1,6 +1,7 @@
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
 from django.utils import timezone
+from django.conf import settings
 
 
 def generate_charity_registration_number():
@@ -113,6 +114,7 @@ class User(AbstractUser):
 
     is_verified = models.BooleanField(default=False)
     is_blocked = models.BooleanField(default=False)
+    phone_verified = models.BooleanField(default=False)
 
     profile_image = models.ImageField(
         upload_to="users/profile_images/",
@@ -147,3 +149,20 @@ class User(AbstractUser):
     @property
     def is_superadmin_user(self):
         return self.role == self.UserRole.SUPERADMIN
+
+
+class PhoneVerificationCode(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="phone_verification_codes",
+    )
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "created_at"])]

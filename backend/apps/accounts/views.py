@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.db.models import Q
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
@@ -7,6 +9,9 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.utils.encoding import force_bytes, force_str
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.contrib.auth.hashers import check_password, make_password
+from django.conf import settings
+import secrets
 
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
@@ -22,11 +27,13 @@ from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAd
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
-from .models import User
+from .models import PhoneVerificationCode, User
 from .serializers import (
     LoginSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
+    PhoneOtpRequestSerializer,
+    PhoneOtpVerifySerializer,
     RegisterSerializer,
     SuperAdminUserDetailSerializer,
     SuperAdminUserListSerializer,
@@ -263,6 +270,73 @@ class PasswordResetConfirmAPIView(generics.GenericAPIView):
             {"message": "Password reset successfully. You can now log in."},
             status=status.HTTP_200_OK,
         )
+
+
+class PhoneOtpRequestAPIView(generics.GenericAPIView):
+    serializer_class = PhoneOtpRequestSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        phone_number = serializer.validated_data.get("phone_number") or request.user.phone_number
+
+        if not phone_number:
+            raise serializers.ValidationError({"phone_number": "A mobile number is required."})
+
+        request.user.phone_number = phone_number
+        request.user.phone_verified = False
+        request.user.save(update_fields=["phone_number", "phone_verified", "updated_at"])
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        PhoneVerificationCode.objects.filter(
+            user=request.user, verified_at__isnull=True
+        ).update(expires_at=timezone.now())
+        verification = PhoneVerificationCode.objects.create(
+            user=request.user,
+            code_hash=make_password(code),
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+        send_mail(
+            subject="HopeLedger mobile verification code",
+            message=f"Your HopeLedger verification code is {code}. It expires in 10 minutes.",
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[request.user.email],
+            fail_silently=True,
+        )
+
+        response = {"message": "A verification code has been sent."}
+        if settings.DEBUG:
+            response["debug_code"] = code
+        return Response(response, status=status.HTTP_200_OK)
+
+
+class PhoneOtpVerifyAPIView(generics.GenericAPIView):
+    serializer_class = PhoneOtpVerifySerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        verification = PhoneVerificationCode.objects.filter(
+            user=request.user, verified_at__isnull=True
+        ).first()
+
+        if not verification or verification.expires_at <= timezone.now():
+            raise serializers.ValidationError({"code": "This verification code is expired."})
+        if verification.attempts >= 5:
+            raise serializers.ValidationError({"code": "Too many attempts. Request a new code."})
+
+        if not check_password(serializer.validated_data["code"], verification.code_hash):
+            verification.attempts += 1
+            verification.save(update_fields=["attempts"])
+            raise serializers.ValidationError({"code": "The verification code is incorrect."})
+
+        verification.verified_at = timezone.now()
+        verification.save(update_fields=["verified_at"])
+        request.user.phone_verified = True
+        request.user.save(update_fields=["phone_verified", "updated_at"])
+        return Response({"message": "Mobile number verified successfully."}, status=status.HTTP_200_OK)
 
 
 class LogoutAPIView(APIView):

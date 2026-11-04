@@ -297,6 +297,17 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
         return attrs
 
 
+class PhoneOtpRequestSerializer(serializers.Serializer):
+    phone_number = serializers.CharField(required=False, allow_blank=True)
+
+    def validate_phone_number(self, value):
+        return RegisterSerializer.normalize_indian_phone(value)
+
+
+class PhoneOtpVerifySerializer(serializers.Serializer):
+    code = serializers.RegexField(regex=r"^\d{6}$")
+
+
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
@@ -305,6 +316,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "username",
             "email",
             "phone_number",
+            "phone_verified",
             "role",
             "charity_registration_number",
             "is_verified",
