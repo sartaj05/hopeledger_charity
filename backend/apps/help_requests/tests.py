@@ -111,3 +111,50 @@ class HelpRequestApiTests(APITestCase):
             help_request.verification_status,
             HelpRequest.VerificationStatus.VERIFIED,
         )
+
+    def test_document_download_requires_owner_or_reviewer(self):
+        requester = User.objects.create_user(
+            email="document-owner@example.com",
+            username="document-owner",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        other_user = User.objects.create_user(
+            email="document-other@example.com",
+            username="document-other",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        help_request = HelpRequest.objects.create(
+            requester=requester,
+            full_name="Document Owner",
+            phone_number="9876543210",
+            city="Noida",
+            state="Uttar Pradesh",
+            pincode="201301",
+            category=HelpRequest.RequestCategory.OTHER,
+            title="Private document request",
+            reason="Private supporting document.",
+            required_amount="1000.00",
+        )
+        document = HelpRequestDocument.objects.create(
+            help_request=help_request,
+            title="Private proof",
+            file=SimpleUploadedFile("private-proof.pdf", b"private content"),
+            uploaded_by=requester,
+        )
+        endpoint = reverse(
+            "help_requests:download_help_request_document",
+            kwargs={"pk": help_request.id, "document_id": document.id},
+        )
+
+        self.client.force_authenticate(user=other_user)
+        denied = self.client.get(endpoint)
+        self.assertEqual(denied.status_code, status.HTTP_403_FORBIDDEN)
+
+        self.client.force_authenticate(user=requester)
+        allowed = self.client.get(endpoint)
+        self.assertEqual(allowed.status_code, status.HTTP_200_OK)
+        self.assertEqual(b"".join(allowed.streaming_content), b"private content")

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   ClipboardList,
+  Download,
   Eye,
   IndianRupee,
   Loader2,
@@ -106,6 +107,29 @@ function PendingHelpRequestsPage() {
         err.response?.data?.detail ||
         err.response?.data?.message ||
         "Unable to verify supporting document.";
+      setError(apiError);
+    } finally {
+      setActionLoadingId(null);
+    }
+  }
+
+  async function handleDownloadDocument(document) {
+    try {
+      setActionLoadingId(`download-${document.id}`);
+      setError("");
+
+      const response = await axiosInstance.get(document.download_url, {
+        responseType: "blob",
+      });
+      const objectUrl = URL.createObjectURL(response.data);
+      const anchor = window.document.createElement("a");
+      anchor.href = objectUrl;
+      anchor.download = document.title || "supporting-document";
+      anchor.click();
+      URL.revokeObjectURL(objectUrl);
+    } catch (err) {
+      const apiError =
+        err.response?.data?.detail || "Unable to download supporting document.";
       setError(apiError);
     } finally {
       setActionLoadingId(null);
@@ -330,14 +354,15 @@ function PendingHelpRequestsPage() {
                       key={doc.id}
                       className="flex flex-col gap-3 rounded-xl bg-white px-4 py-3 text-sm ring-1 ring-slate-200 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <a
-                        href={doc.file}
-                        target="_blank"
-                        rel="noreferrer"
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadDocument(doc)}
+                        disabled={actionLoadingId === `download-${doc.id}`}
                         className="font-bold text-blue-700 hover:text-blue-900"
                       >
+                        <Download className="mr-2 inline" size={15} />
                         {doc.title} · {doc.document_type}
-                      </a>
+                      </button>
                       {doc.is_verified ? (
                         <span className="font-bold text-teal-700">Verified</span>
                       ) : (

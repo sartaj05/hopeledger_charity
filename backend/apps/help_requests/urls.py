@@ -4,6 +4,7 @@ from .views import (
     BlockHelpRequestAPIView,
     HelpRequestCreateListAPIView,
     HelpRequestDocumentUploadAPIView,
+    HelpRequestDocumentDownloadAPIView,
     VerifyHelpRequestDocumentAPIView,
     MyHelpRequestDetailAPIView,
     PendingHelpRequestListAPIView,
@@ -34,6 +35,11 @@ urlpatterns = [
         "my/<int:pk>/documents/upload/",
         HelpRequestDocumentUploadAPIView.as_view(),
         name="upload_help_request_document",
+    ),
+    path(
+        "<int:pk>/documents/<int:document_id>/download/",
+        HelpRequestDocumentDownloadAPIView.as_view(),
+        name="download_help_request_document",
     ),
     path(
         "admin/<int:pk>/documents/<int:document_id>/verify/",

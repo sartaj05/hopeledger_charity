@@ -1,3 +1,4 @@
+from django.urls import reverse
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -10,6 +11,7 @@ class HelpRequestDocumentSerializer(serializers.ModelSerializer):
         source="uploaded_by.email",
         read_only=True,
     )
+    download_url = serializers.SerializerMethodField()
 
     class Meta:
         model = HelpRequestDocument
@@ -18,13 +20,21 @@ class HelpRequestDocumentSerializer(serializers.ModelSerializer):
             "help_request",
             "document_type",
             "title",
-            "file",
+            "download_url",
             "uploaded_by",
             "uploaded_by_email",
             "is_verified",
             "created_at",
             "updated_at",
         )
+
+    def get_download_url(self, obj):
+        request = self.context.get("request")
+        path = reverse(
+            "help_requests:download_help_request_document",
+            kwargs={"pk": obj.help_request_id, "document_id": obj.id},
+        )
+        return request.build_absolute_uri(path) if request else path
         read_only_fields = (
             "id",
             "help_request",
@@ -257,6 +267,9 @@ class HelpRequestDocumentUploadSerializer(serializers.ModelSerializer):
             )
 
         return value
+
+    def to_representation(self, instance):
+        return HelpRequestDocumentSerializer(instance, context=self.context).data
 
 
 class HelpRequestApprovalSerializer(serializers.Serializer):

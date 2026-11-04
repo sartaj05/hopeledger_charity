@@ -1,4 +1,7 @@
+import mimetypes
+
 from django.db.models import Q, Sum
+from django.http import FileResponse
 from django.utils import timezone
 
 from rest_framework import generics, permissions, serializers, status
@@ -17,6 +20,7 @@ from .serializers import (
     HelpRequestCreateSerializer,
     HelpRequestDetailSerializer,
     HelpRequestDocumentSerializer,
+    HelpRequestDocumentUploadSerializer,
     HelpRequestListSerializer,
     HelpRequestRejectionSerializer,
     HelpRequestVerificationSerializer,
@@ -265,7 +269,7 @@ PublicHelpRequestDetailAPIView = PublicVerifiedHelpRequestDetailAPIView
 
 
 class HelpRequestDocumentUploadAPIView(generics.CreateAPIView):
-    serializer_class = HelpRequestDocumentSerializer
+    serializer_class = HelpRequestDocumentUploadSerializer
     permission_classes = [permissions.IsAuthenticated]
 
     def create(self, request, *args, **kwargs):
@@ -390,6 +394,47 @@ class HelpRequestDocumentListAPIView(generics.ListAPIView):
             metadata={"help_request_id": request_id},
         )
         return response
+
+
+class HelpRequestDocumentDownloadAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk, document_id):
+        help_request = generics.get_object_or_404(HelpRequest, pk=pk)
+        is_owner = help_request.requester_id == request.user.id
+        is_reviewer = getattr(request.user, "role", None) in {
+            "SUPERADMIN",
+            "VERIFICATION_OFFICER",
+        }
+
+        if not is_owner and not is_reviewer:
+            raise PermissionDenied(
+                "You do not have permission to download this document."
+            )
+
+        document = generics.get_object_or_404(
+            HelpRequestDocument,
+            pk=document_id,
+            help_request=help_request,
+        )
+        filename = document.file.name.rsplit("/", 1)[-1]
+        content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+
+        create_audit_log(
+            request=request,
+            target=document,
+            action_type=AuditLog.ActionType.DOCUMENT_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Supporting document {document.id} was downloaded.",
+            metadata={"help_request_id": help_request.id, "document_id": document.id},
+        )
+
+        return FileResponse(
+            document.file.open("rb"),
+            as_attachment=True,
+            filename=filename,
+            content_type=content_type,
+        )
 
 
 class SuperAdminHelpRequestListAPIView(APIView):
