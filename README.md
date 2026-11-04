@@ -1,78 +1,54 @@
 # Charity & Donation Transparency Platform
 
-A full-stack charity and donation transparency platform built for India using Django REST Framework, React, and PostgreSQL.
+A full-stack charity and donation transparency platform built for India using
+Django REST Framework, React, and PostgreSQL.
 
-The platform helps people request financial help, allows verified charities to raise donations, and gives donors a transparent way to track where their money goes.
+## Features
 
-## Project Vision
+- Verified help requests for food, medical, education, emergency, business, and livelihood support.
+- Charity KYC, campaign approval, donations, refunds, and PDF receipts.
+- Razorpay signature verification and webhook reconciliation.
+- Fraud monitoring, notifications, support tickets, and audit logs.
+- Read-only public donation ledger.
 
-The goal of this project is to build a public trust-based donation platform where every rupee donated is traceable.
+## Technology
 
-The platform supports:
+- Backend: Django, Django REST Framework, Simple JWT, PostgreSQL
+- Frontend: React, Vite, React Router, Axios, Tailwind CSS
+- Payments: Razorpay
+- Deployment: Gunicorn, WhiteNoise, Docker, Render blueprint
 
-- People in need requesting financial help
-- Verified charities creating donation campaigns
-- Donors donating to individuals or charities
-- SuperAdmin managing approvals through a custom dashboard
-- Transparent public donation ledger
-- Fraud monitoring and audit logs
-- Small business/startup funding support
+## Project structure
 
-## Tech Stack
+```text
+backend/
+  apps/
+    accounts/          authentication and roles
+    audit/             audit events and admin log views
+    charities/         charity KYC and campaigns
+    help_requests/     beneficiary requests and protected documents
+    donations/         payments, refunds, receipts, and public ledger
+    fraud/             fraud alerts and review workflow
+    notifications/     in-app notifications
+    business_support/  support tickets and grievances
+    dashboard/         role-specific dashboard APIs
+    common/            shared permissions and management commands
+  config/
+frontend/
+  src/
+docs/
+```
 
-### Backend
+## Documentation
 
-- Python
-- Django
-- Django REST Framework
-- Simple JWT
-- PostgreSQL
-- Django ORM
+- [Architecture](docs/ARCHITECTURE.md)
+- [Deployment](DEPLOYMENT.md)
+- [Backend testing](backend/TESTING.md)
 
-### Frontend
+## Local development
 
-- React
-- Vite
-- React Router
-- Axios
-- Tailwind CSS
+Configure `backend/.env` and `frontend/.env.local` from the example files.
+Start PostgreSQL, then run the backend and frontend development servers.
 
-### Database
-
-- PostgreSQL for production
-- SQLite only for temporary local development
-
-## Project Structure
-
-```txt
-charity-donation-platform/
-│
-├── backend/
-│   ├── apps/
-│   │   ├── accounts/
-│   │   ├── charities/
-│   │   ├── help_requests/
-│   │   ├── donations/
-│   │   ├── payments/
-│   │   ├── dashboard/
-│   │   ├── transparency/
-│   │   ├── audit/
-│   │   ├── fraud/
-│   │   ├── notifications/
-│   │   ├── documents/
-│   │   ├── business_support/
-│   │   └── common/
-│   │
-│   ├── config/
-│   ├── manage.py
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   └── vite.config.js
-│
-├── .gitignore
-├── .env.example
-└── README.md
+For production deployment and environment variables, see
+[DEPLOYMENT.md](DEPLOYMENT.md).
