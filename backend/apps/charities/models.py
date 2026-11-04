@@ -25,6 +25,7 @@ class CharityOrganization(TimeStampedModel):
     pan_number = models.CharField(max_length=10, blank=True, null=True)
     ngo_darpan_id = models.CharField(max_length=50, blank=True, null=True)
     tax_approval_number = models.CharField(max_length=100, blank=True, null=True)
+    is_80g_eligible = models.BooleanField(default=False)
 
     contact_person_name = models.CharField(max_length=150)
     contact_email = models.EmailField()

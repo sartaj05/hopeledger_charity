@@ -1,4 +1,5 @@
 import json
+import csv
 from io import BytesIO
 
 from django.db.models import Q, Sum
@@ -359,6 +360,32 @@ class DonationReceiptPdfAPIView(APIView):
         response["Content-Disposition"] = (
             f'attachment; filename="receipt-{donation.transaction_id}.pdf"'
         )
+        return response
+
+
+class TaxDonationExportAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        donations = Donation.objects.filter(
+            status=Donation.DonationStatus.SUCCESS,
+            tax_receipt_number__isnull=False,
+        ).select_related("donor", "charity").order_by("donated_at")
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="hopeledger-form-10bd-preparation.csv"'
+        writer = csv.writer(response)
+        writer.writerow(["Receipt Number", "Transaction ID", "Donation Date", "Donor Name", "Donor PAN", "Amount", "Charity", "Charity PAN", "80G Status"])
+        for donation in donations:
+            writer.writerow([
+                donation.tax_receipt_number, donation.transaction_id,
+                donation.donated_at.isoformat() if donation.donated_at else "",
+                donation.donor.get_full_name() or donation.donor.email,
+                donation.donor_pan_number or "", donation.amount,
+                donation.charity.organization_name if donation.charity else donation.receiver_name,
+                donation.charity.pan_number if donation.charity else "",
+                "ELIGIBLE" if donation.charity and donation.charity.is_80g_eligible else "NOT_CONFIRMED",
+            ])
+        create_audit_log(request=request, action_type=AuditLog.ActionType.DONATION_LIST_VIEWED, severity=AuditLog.Severity.HIGH, target_model="Donation", target_display="Tax donation export", message="A tax donation export was downloaded.", metadata={"record_count": donations.count()})
         return response
 
 

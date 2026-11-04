@@ -63,6 +63,9 @@ class Donation(TimeStampedModel):
     )
 
     message = models.TextField(blank=True, null=True)
+    donor_pan_number = models.CharField(max_length=10, blank=True, null=True)
+    tax_receipt_number = models.CharField(max_length=80, unique=True, blank=True, null=True)
+    tax_receipt_issued_at = models.DateTimeField(blank=True, null=True)
 
     transaction_id = models.CharField(
         max_length=100,

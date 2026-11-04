@@ -1,4 +1,5 @@
 from decimal import Decimal
+import re
 
 from django.db import transaction
 from django.utils import timezone
@@ -34,6 +35,13 @@ class DonationCreateSerializer(serializers.Serializer):
 
     is_anonymous = serializers.BooleanField(default=False)
     is_public = serializers.BooleanField(default=True)
+    donor_pan_number = serializers.CharField(required=False, allow_blank=True, write_only=True)
+
+    def validate_donor_pan_number(self, value):
+        value = value.strip().upper()
+        if value and not re.fullmatch(r"[A-Z]{5}[0-9]{4}[A-Z]", value):
+            raise serializers.ValidationError("Enter a valid 10-character PAN.")
+        return value or None
 
     def validate(self, attrs):
         request = self.context.get("request")

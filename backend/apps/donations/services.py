@@ -1,5 +1,6 @@
 import hmac
 import hashlib
+import uuid
 
 import razorpay
 from django.conf import settings
@@ -126,7 +127,15 @@ def mark_donation_successful_after_payment(
     with transaction.atomic():
         donation.status = Donation.DonationStatus.SUCCESS
         donation.donated_at = timezone.now()
-        donation.save(update_fields=["status", "donated_at", "updated_at"])
+        if donation.charity and donation.charity.is_80g_eligible and donation.charity.tax_approval_number:
+            donation.tax_receipt_number = f"HL-{timezone.now().year}-{uuid.uuid4().hex[:12].upper()}"
+            donation.tax_receipt_issued_at = timezone.now()
+        donation.save(
+            update_fields=[
+                "status", "donated_at", "tax_receipt_number",
+                "tax_receipt_issued_at", "updated_at",
+            ]
+        )
 
         transaction_obj = donation.transaction
         transaction_obj.gateway_payment_id = gateway_payment_id
