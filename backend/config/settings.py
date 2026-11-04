@@ -31,9 +31,14 @@ def env_bool(name, default=False):
 
 DEBUG = env_bool("DEBUG", default=True)
 
-if not DEBUG and SECRET_KEY == "django-insecure-dev-only-secret-key":
+if not DEBUG and (
+    SECRET_KEY.startswith("django-insecure-")
+    or len(SECRET_KEY) < 50
+    or len(set(SECRET_KEY)) < 5
+):
     raise ImproperlyConfigured(
-        "SECRET_KEY must be set to a secure value when DEBUG=False."
+        "SECRET_KEY must be a long random value (at least 50 characters) "
+        "when DEBUG=False."
     )
 
 ALLOWED_HOSTS = config(

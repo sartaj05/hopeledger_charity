@@ -40,7 +40,7 @@ The container filesystem is not a permanent file store.
 ## Production checklist
 
 - `DEBUG=False`
-- a generated `SECRET_KEY`
+- a generated random `SECRET_KEY` with at least 50 characters
 - exact API/frontend origins in `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and `CSRF_TRUSTED_ORIGINS`
 - Razorpay live credentials only in platform secrets
 - Razorpay webhook URL configured as `/api/donations/razorpay/webhook/`
