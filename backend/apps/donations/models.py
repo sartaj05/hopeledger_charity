@@ -86,6 +86,12 @@ class Donation(TimeStampedModel):
         verbose_name = "Donation"
         verbose_name_plural = "Donations"
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["donor", "created_at"]),
+            models.Index(fields=["charity", "created_at"]),
+            models.Index(fields=["campaign", "created_at"]),
+        ]
 
     def __str__(self):
         return f"{self.transaction_id} - {self.amount}"
@@ -160,6 +166,10 @@ class DonationTransaction(TimeStampedModel):
         verbose_name = "Donation Transaction"
         verbose_name_plural = "Donation Transactions"
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["gateway_provider", "created_at"]),
+            models.Index(fields=["is_verified", "created_at"]),
+        ]
 
     def __str__(self):
         return f"{self.gateway_provider} - {self.donation.transaction_id}"

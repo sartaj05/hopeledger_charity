@@ -56,6 +56,11 @@ class SupportTicket(TimeStampedModel):
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "priority", "created_at"]),
+            models.Index(fields=["requester", "status"]),
+            models.Index(fields=["assigned_to", "status"]),
+        ]
 
     def __str__(self):
         return f"#{self.id} {self.subject}"

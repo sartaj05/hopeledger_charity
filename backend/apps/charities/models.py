@@ -80,6 +80,10 @@ class CharityOrganization(TimeStampedModel):
         verbose_name = "Charity Organization"
         verbose_name_plural = "Charity Organizations"
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["verification_status", "created_at"]),
+            models.Index(fields=["city", "state"]),
+        ]
 
     def __str__(self):
         return self.organization_name
@@ -137,6 +141,10 @@ class CharityCampaign(TimeStampedModel):
         verbose_name = "Charity Campaign"
         verbose_name_plural = "Charity Campaigns"
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "is_public", "created_at"]),
+            models.Index(fields=["charity", "status"]),
+        ]
 
     def __str__(self):
         return f"{self.title} - {self.charity.organization_name}"

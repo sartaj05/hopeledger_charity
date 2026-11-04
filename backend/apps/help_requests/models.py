@@ -79,6 +79,11 @@ class HelpRequest(TimeStampedModel):
         verbose_name = "Help Request"
         verbose_name_plural = "Help Requests"
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["verification_status", "is_public", "created_at"]),
+            models.Index(fields=["requester", "created_at"]),
+            models.Index(fields=["category", "created_at"]),
+        ]
 
     def __str__(self):
         return f"{self.title} - {self.full_name}"
@@ -140,6 +145,10 @@ class HelpRequestDocument(TimeStampedModel):
         verbose_name = "Help Request Document"
         verbose_name_plural = "Help Request Documents"
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["help_request", "created_at"]),
+            models.Index(fields=["uploaded_by", "created_at"]),
+        ]
 
     def __str__(self):
         return f"{self.title} - {self.help_request.title}"
