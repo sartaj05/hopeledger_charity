@@ -1,0 +1,95 @@
+# HopeLedger architecture
+
+## System overview
+
+```text
+React + Vite
+    |
+    | HTTPS JSON API with JWT bearer tokens
+    v
+Django + Django REST Framework
+    |
+    +-- Accounts and role-based permissions
+    +-- Help requests and protected documents
+    +-- Charity KYC and campaigns
+    +-- Razorpay orders, signatures, webhooks, refunds
+    +-- Public ledger and PDF receipts
+    +-- Fraud alerts, notifications, support tickets
+    +-- Audit log for sensitive business actions
+    |
+    v
+PostgreSQL
+```
+
+## Roles
+
+- `NORMAL_USER`: creates help requests and makes donations.
+- `CHARITY`: submits KYC information, creates campaigns, and views received donations.
+- `VERIFICATION_OFFICER`: reviews verification work when enabled by the platform.
+- `SUPERADMIN`: approves organizations, requests, campaigns, refunds, fraud alerts, and support tickets.
+
+Permissions are enforced in the API. React route guards improve user experience,
+but they are not treated as a security boundary.
+
+## Important business flows
+
+### Help request verification
+
+1. A normal user submits a request.
+2. Supporting files are uploaded through an authenticated endpoint.
+3. A reviewer verifies each document.
+4. SuperAdmin approves or rejects the request.
+5. Only approved and public requests appear in public APIs.
+
+Document files are not exposed as public media URLs. An authenticated owner or
+reviewer receives the file through a permission-checked download endpoint, and the
+download is audited.
+
+### Donation payment
+
+1. The API validates the receiver and amount.
+2. A Razorpay order is created and stored as pending.
+3. The client completes payment with Razorpay.
+4. The API verifies the payment signature.
+5. Razorpay webhooks reconcile captured or failed payments.
+6. Gateway event IDs prevent duplicate webhook processing.
+7. A successful donation creates a public ledger entry and downloadable receipt.
+
+The webhook is the final reconciliation authority; the browser callback alone is
+not trusted as proof of settlement.
+
+### Auditability
+
+Business events such as registration, authentication, approvals, payment changes,
+document verification, refunds, and support actions are recorded with actor,
+target, severity, IP address, and metadata. Low-risk repeated read events may be
+deduplicated for a short interval to avoid filling the database on page refresh.
+
+## Deployment boundary
+
+- React is deployed as a static site.
+- Django runs behind Gunicorn in the backend container.
+- PostgreSQL is managed separately from the application container.
+- Uploaded files must use durable object storage before real document processing.
+- Secrets are platform environment variables and are never committed.
+- `/api/health/` checks both the API process and PostgreSQL availability.
+
+See [`DEPLOYMENT.md`](../DEPLOYMENT.md) for local and Render deployment steps.
+
+## Testing strategy
+
+- Django unit/API tests cover authentication, permissions, payment verification,
+  webhooks, support tickets, document verification, and health checks.
+- React ESLint and production build run in CI.
+- Playwright smoke tests cover public rendering, login form accessibility, and
+  unauthenticated route protection.
+- Load testing should be run against a staging database, never against live
+  Razorpay or real beneficiary documents.
+
+## Known production boundaries
+
+The free deployment profile is appropriate for a portfolio or interview demo,
+not for storing real beneficiary documents or processing unrestricted donations.
+Before public launch, add durable private object storage, tested backups, privacy
+retention rules, operational alerting, and a legal review of Indian donation/tax
+requirements.
