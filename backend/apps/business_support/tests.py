@@ -39,7 +39,10 @@ class SupportTicketApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         self.assertEqual(response.data["status"], SupportTicket.Status.OPEN)
-        self.assertEqual(len(self.client.get(reverse("business_support:my_tickets")).data), 1)
+        response = self.client.get(reverse("business_support:my_tickets"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(len(response.data["results"]), 1)
 
     def test_superadmin_can_update_ticket_status(self):
         ticket = SupportTicket.objects.create(
