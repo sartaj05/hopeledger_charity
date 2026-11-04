@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import CharityLayout from "../components/layout/CharityLayout";
 import SuperAdminLayout from "../components/layout/SuperAdminLayout";
@@ -7,35 +8,35 @@ import LoginPage from "../features/auth/LoginPage";
 import RegisterPage from "../features/auth/RegisterPage";
 import PublicLedgerPage from "../features/public/PublicLedgerPage";
 
-import CreateCharityCampaignPage from "../features/charity/campaigns/CreateCharityCampaignPage";
-import CharityCampaignsPage from "../features/charity/campaigns/CharityCampaignsPage";
-import CharityDashboardPage from "../features/charity/dashboard/CharityDashboardPage";
-import CharityDonationHistoryPage from "../features/charity/donations/CharityDonationHistoryPage";
-import CharityProfilePage from "../features/charity/profile/CharityProfilePage";
+const CreateCharityCampaignPage = lazy(() => import("../features/charity/campaigns/CreateCharityCampaignPage"));
+const CharityCampaignsPage = lazy(() => import("../features/charity/campaigns/CharityCampaignsPage"));
+const CharityDashboardPage = lazy(() => import("../features/charity/dashboard/CharityDashboardPage"));
+const CharityDonationHistoryPage = lazy(() => import("../features/charity/donations/CharityDonationHistoryPage"));
+const CharityProfilePage = lazy(() => import("../features/charity/profile/CharityProfilePage"));
 
-import DonateHelpRequestsPage from "../features/normalUser/helpRequests/DonateHelpRequestsPage";
-import DonateCharitiesPage from "../features/normalUser/charities/DonateCharitiesPage";
-import UserCampaignsPage from "../features/normalUser/campaigns/UserCampaignsPage";
-import UserDashboardPage from "../features/normalUser/dashboard/UserDashboardPage";
-import MyDonationHistoryPage from "../features/normalUser/donations/MyDonationHistoryPage";
-import CreateHelpRequestPage from "../features/normalUser/helpRequests/CreateHelpRequestPage";
-import MyHelpRequestsPage from "../features/normalUser/helpRequests/MyHelpRequestsPage";
-import UploadHelpRequestDocumentsPage from "../features/normalUser/helpRequests/UploadHelpRequestDocumentsPage";
+const DonateHelpRequestsPage = lazy(() => import("../features/normalUser/helpRequests/DonateHelpRequestsPage"));
+const DonateCharitiesPage = lazy(() => import("../features/normalUser/charities/DonateCharitiesPage"));
+const UserCampaignsPage = lazy(() => import("../features/normalUser/campaigns/UserCampaignsPage"));
+const UserDashboardPage = lazy(() => import("../features/normalUser/dashboard/UserDashboardPage"));
+const MyDonationHistoryPage = lazy(() => import("../features/normalUser/donations/MyDonationHistoryPage"));
+const CreateHelpRequestPage = lazy(() => import("../features/normalUser/helpRequests/CreateHelpRequestPage"));
+const MyHelpRequestsPage = lazy(() => import("../features/normalUser/helpRequests/MyHelpRequestsPage"));
+const UploadHelpRequestDocumentsPage = lazy(() => import("../features/normalUser/helpRequests/UploadHelpRequestDocumentsPage"));
 
-import SuperAdminDashboardPage from "../features/dashboard/SuperAdminDashboardPage";
-import UserManagementPage from "../features/superadmin/users/UserManagementPage";
-import FraudAlertsPage from "../features/superadmin/fraud/FraudAlertsPage";
-import AuditLogsPage from "../features/superadmin/audit/AuditLogsPage";
-import CampaignApprovalsPage from "../features/superadmin/campaigns/CampaignApprovalsPage";
-import PendingCharitiesPage from "../features/superadmin/charities/PendingCharitiesPage";
-import DonationRecordsPage from "../features/superadmin/donations/DonationRecordsPage";
-import PendingHelpRequestsPage from "../features/superadmin/helpRequests/PendingHelpRequestsPage";
-import AnalyticsPage from "../features/superadmin/analytics/AnalyticsPage";
+const SuperAdminDashboardPage = lazy(() => import("../features/dashboard/SuperAdminDashboardPage"));
+const UserManagementPage = lazy(() => import("../features/superadmin/users/UserManagementPage"));
+const FraudAlertsPage = lazy(() => import("../features/superadmin/fraud/FraudAlertsPage"));
+const AuditLogsPage = lazy(() => import("../features/superadmin/audit/AuditLogsPage"));
+const CampaignApprovalsPage = lazy(() => import("../features/superadmin/campaigns/CampaignApprovalsPage"));
+const PendingCharitiesPage = lazy(() => import("../features/superadmin/charities/PendingCharitiesPage"));
+const DonationRecordsPage = lazy(() => import("../features/superadmin/donations/DonationRecordsPage"));
+const PendingHelpRequestsPage = lazy(() => import("../features/superadmin/helpRequests/PendingHelpRequestsPage"));
+const AnalyticsPage = lazy(() => import("../features/superadmin/analytics/AnalyticsPage"));
 
 import LandingPage from "../features/public/LandingPage";
-import NotificationsPage from "../features/notifications/NotificationsPage";
-import UserSupportPage from "../features/support/UserSupportPage";
-import AdminSupportPage from "../features/superadmin/support/AdminSupportPage";
+const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
+const UserSupportPage = lazy(() => import("../features/support/UserSupportPage"));
+const AdminSupportPage = lazy(() => import("../features/superadmin/support/AdminSupportPage"));
 import ProtectedRoute from "./ProtectedRoute";
 
 function UnauthorizedPage() {
@@ -53,7 +54,14 @@ function UnauthorizedPage() {
 
 function AppRoutes() {
   return (
-    <Routes>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm font-semibold text-slate-600">
+          Loading page...
+        </div>
+      }
+    >
+      <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/ledger" element={<PublicLedgerPage />} />
       <Route path="/login" element={<LoginPage />} />
@@ -133,7 +141,8 @@ function AppRoutes() {
 
       <Route path="/notifications" element={<Navigate to="/user/notifications" replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 
