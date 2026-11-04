@@ -1461,7 +1461,7 @@ function Footer() {
       </div>
 
       <div className="border-t border-slate-200 bg-slate-50">
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-2 px-4 py-5 text-sm text-slate-500 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+        <div className="mx-auto flex max-w-[1440px] flex-col items-center gap-2 px-4 py-5 text-center text-sm text-slate-500 sm:px-6 lg:px-8">
           <p>
             © 2026 Charity & Donation Transparency Platform. Built for
             transparency and social impact.
