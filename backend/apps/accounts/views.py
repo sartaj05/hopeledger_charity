@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.audit.models import AuditLog
@@ -176,16 +177,36 @@ class LogoutAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
+        refresh_token = request.data.get("refresh")
+        refresh_revoked = False
+
+        if refresh_token:
+            try:
+                token = RefreshToken(refresh_token)
+                if str(token.get("user_id")) == str(request.user.id):
+                    token.blacklist()
+                    refresh_revoked = True
+            except (TokenError, KeyError, TypeError, ValueError):
+                # Logout remains idempotent when the client already has an
+                # expired or previously blacklisted refresh token.
+                refresh_revoked = False
+
         create_audit_log(
             request=request,
             action_type=AuditLog.ActionType.LOGOUT,
             severity=AuditLog.Severity.LOW,
             message=f"User {request.user.email} logged out.",
-            metadata={"user_id": request.user.id},
+            metadata={
+                "user_id": request.user.id,
+                "refresh_token_revoked": refresh_revoked,
+            },
         )
 
         return Response(
-            {"message": "Logout recorded successfully."},
+            {
+                "message": "Logout recorded successfully.",
+                "refresh_token_revoked": refresh_revoked,
+            },
             status=status.HTTP_200_OK,
         )
 

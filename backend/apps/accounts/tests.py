@@ -146,6 +146,41 @@ class AccountApiTests(APITestCase):
             ).exists()
         )
 
+    def test_logout_blacklists_the_refresh_token(self):
+        user = User.objects.create_user(
+            email="logout-token@example.com",
+            username="logout-token",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+
+        login_response = self.client.post(
+            reverse("accounts:login"),
+            {"login": user.email, "password": "StrongPass123!"},
+            format="json",
+        )
+        refresh_token = login_response.data["tokens"]["refresh"]
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {login_response.data['tokens']['access']}"
+        )
+
+        logout_response = self.client.post(
+            reverse("accounts:logout"),
+            {"refresh": refresh_token},
+            format="json",
+        )
+
+        self.assertEqual(logout_response.status_code, status.HTTP_200_OK)
+        self.assertTrue(logout_response.data["refresh_token_revoked"])
+
+        refresh_response = self.client.post(
+            reverse("accounts:token_refresh"),
+            {"refresh": refresh_token},
+            format="json",
+        )
+        self.assertEqual(refresh_response.status_code, status.HTTP_401_UNAUTHORIZED)
+
     def test_registration_rejects_invalid_mobile_number(self):
         response = self.client.post(
             reverse("accounts:register"),

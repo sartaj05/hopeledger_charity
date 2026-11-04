@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
-import { clearAuthData, getCurrentUser } from "../../utils/authStorage";
+import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
 import axiosInstance from "../../api/axiosInstance";
 import { ConfirmModal } from "../common/ActionModal";
 import { useState } from "react";
@@ -57,7 +57,7 @@ function CharitySidebar({ mobileOpen = false, onClose = () => {} }) {
   async function handleLogout() {
     setLogoutOpen(false);
     try {
-      await axiosInstance.post("/accounts/logout/");
+      await axiosInstance.post("/accounts/logout/", { refresh: getRefreshToken() });
     } finally {
       clearAuthData();
       navigate("/login");
