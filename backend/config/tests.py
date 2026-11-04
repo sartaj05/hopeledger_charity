@@ -1,0 +1,26 @@
+from unittest.mock import patch
+
+from django.db.utils import OperationalError
+from django.test import TestCase
+from rest_framework.test import APIClient
+
+
+class HealthCheckTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_health_check_reports_api_and_database_ready(self):
+        response = self.client.get("/api/health/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok", "database": "ok"})
+
+    @patch("config.urls.connection.cursor", side_effect=OperationalError)
+    def test_health_check_reports_database_unavailable(self, _mock_cursor):
+        response = self.client.get("/api/health/")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.json(),
+            {"status": "degraded", "database": "unavailable"},
+        )

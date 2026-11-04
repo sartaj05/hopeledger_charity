@@ -1,5 +1,7 @@
 from django.conf import settings
 from django.conf.urls.static import static
+from django.db import connection
+from django.db.utils import OperationalError
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.decorators import api_view, permission_classes
@@ -10,10 +12,28 @@ from rest_framework.response import Response
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def health_check(request):
+    database_status = "ok"
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT 1")
+            cursor.fetchone()
+    except OperationalError:
+        database_status = "unavailable"
+
+    if database_status != "ok":
+        return Response(
+            {
+                "status": "degraded",
+                "database": database_status,
+            },
+            status=503,
+        )
+
     return Response(
         {
             "status": "ok",
-            "message": "Charity Donation Platform API is running.",
+            "database": database_status,
         }
     )
 
