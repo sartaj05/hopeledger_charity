@@ -40,6 +40,12 @@ function CreateHelpRequestPage() {
     reason: "",
     required_amount: "",
     is_urgent: false,
+    business_type: "",
+    business_plan: "",
+    equipment_needed: "",
+    expected_monthly_income: "",
+    beneficiary_skills: "",
+    beneficiary_consent: false,
   });
 
   const [loading, setLoading] = useState(false);
@@ -222,6 +228,20 @@ function CreateHelpRequestPage() {
               Describe the income plan clearly: shop or platform type, tools or
               equipment needed, estimated costs, expected income, and how this
               support will help the person become self-reliant.
+            </div>
+          )}
+
+          {(formData.category === "BUSINESS" || formData.category === "LIVELIHOOD") && (
+            <div className="space-y-4 rounded-2xl border border-teal-200 bg-teal-50 p-5">
+              <p className="text-sm font-bold text-teal-900">Business and self-reliance details</p>
+              <div className="grid gap-4 md:grid-cols-2">
+                <Input label="Business or livelihood type" name="business_type" value={formData.business_type} onChange={handleChange} required />
+                <Input label="Expected monthly income" name="expected_monthly_income" type="number" min="0" value={formData.expected_monthly_income} onChange={handleChange} required />
+                <Input label="Equipment or support needed" name="equipment_needed" value={formData.equipment_needed} onChange={handleChange} required />
+                <Input label="Beneficiary skills" name="beneficiary_skills" value={formData.beneficiary_skills} onChange={handleChange} required />
+              </div>
+              <textarea name="business_plan" value={formData.business_plan} onChange={handleChange} required rows={4} placeholder="Explain the plan, beneficiaries, costs, and expected self-reliance outcome." className="w-full rounded-2xl border border-teal-200 bg-white p-4 text-sm outline-none focus:border-teal-600 focus:ring-4 focus:ring-teal-100" />
+              <label className="flex items-start gap-3 text-sm text-teal-900"><input type="checkbox" name="beneficiary_consent" checked={formData.beneficiary_consent} onChange={handleChange} className="mt-1 accent-teal-700" required /><span>I confirm that the beneficiary has provided consent for this request and document verification.</span></label>
             </div>
           )}
 

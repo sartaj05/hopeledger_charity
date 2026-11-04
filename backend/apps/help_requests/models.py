@@ -43,6 +43,15 @@ class HelpRequest(TimeStampedModel):
     title = models.CharField(max_length=255)
     reason = models.TextField()
 
+    business_type = models.CharField(max_length=150, blank=True, default="")
+    business_plan = models.TextField(blank=True, default="")
+    equipment_needed = models.TextField(blank=True, default="")
+    expected_monthly_income = models.DecimalField(
+        max_digits=12, decimal_places=2, null=True, blank=True
+    )
+    beneficiary_skills = models.TextField(blank=True, default="")
+    beneficiary_consent = models.BooleanField(default=False)
+
     required_amount = models.DecimalField(
         max_digits=12,
         decimal_places=2,

@@ -38,6 +38,11 @@ class HelpRequestApiTests(APITestCase):
                 ),
                 "required_amount": "45000.00",
                 "is_urgent": False,
+                "business_type": "Tailoring shop",
+                "business_plan": "Open a tailoring shop serving the local community.",
+                "equipment_needed": "Sewing machine and starter materials",
+                "beneficiary_skills": "Tailoring and garment repair",
+                "beneficiary_consent": True,
             },
             format="json",
         )

@@ -62,6 +62,12 @@ class HelpRequestCreateSerializer(serializers.ModelSerializer):
             "category",
             "title",
             "reason",
+            "business_type",
+            "business_plan",
+            "equipment_needed",
+            "expected_monthly_income",
+            "beneficiary_skills",
+            "beneficiary_consent",
             "required_amount",
             "received_amount",
             "verification_status",
@@ -113,6 +119,23 @@ class HelpRequestCreateSerializer(serializers.ModelSerializer):
                 "Blocked users cannot create help requests."
             )
 
+        if attrs.get("category") in {HelpRequest.RequestCategory.BUSINESS, HelpRequest.RequestCategory.LIVELIHOOD}:
+            required_fields = {
+                "business_type": "Business or livelihood type is required.",
+                "business_plan": "A clear business or livelihood plan is required.",
+                "equipment_needed": "Required equipment or support is required.",
+                "beneficiary_skills": "Beneficiary skills are required.",
+            }
+            errors = {
+                field: message
+                for field, message in required_fields.items()
+                if not str(attrs.get(field, "")).strip()
+            }
+            if not attrs.get("beneficiary_consent"):
+                errors["beneficiary_consent"] = "Beneficiary consent is required."
+            if errors:
+                raise serializers.ValidationError(errors)
+
         return attrs
 
     def create(self, validated_data):
@@ -149,6 +172,12 @@ class HelpRequestListSerializer(serializers.ModelSerializer):
             "category",
             "title",
             "reason",
+            "business_type",
+            "business_plan",
+            "equipment_needed",
+            "expected_monthly_income",
+            "beneficiary_skills",
+            "beneficiary_consent",
             "required_amount",
             "received_amount",
             "remaining_amount",
@@ -196,6 +225,12 @@ class HelpRequestDetailSerializer(serializers.ModelSerializer):
             "category",
             "title",
             "reason",
+            "business_type",
+            "business_plan",
+            "equipment_needed",
+            "expected_monthly_income",
+            "beneficiary_skills",
+            "beneficiary_consent",
             "required_amount",
             "received_amount",
             "remaining_amount",
