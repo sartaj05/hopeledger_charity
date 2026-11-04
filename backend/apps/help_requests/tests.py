@@ -117,6 +117,60 @@ class HelpRequestApiTests(APITestCase):
             HelpRequest.VerificationStatus.VERIFIED,
         )
 
+    def test_verification_officer_can_verify_documents_and_help_request(self):
+        requester = User.objects.create_user(
+            email="officer-beneficiary@example.com",
+            username="officer-beneficiary",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        help_request = HelpRequest.objects.create(
+            requester=requester,
+            full_name="Meena Devi",
+            beneficiary_relationship="Mother",
+            phone_number="9876543210",
+            city="Noida",
+            state="Uttar Pradesh",
+            pincode="201301",
+            category=HelpRequest.RequestCategory.MEDICAL,
+            title="Medical support review",
+            reason="Medical treatment support is required.",
+            required_amount="12000.00",
+        )
+        document = HelpRequestDocument.objects.create(
+            help_request=help_request,
+            document_type=HelpRequestDocument.DocumentType.MEDICAL_BILL,
+            title="Medical bill",
+            file=SimpleUploadedFile("officer-medical-bill.pdf", b"medical proof"),
+            uploaded_by=requester,
+        )
+        officer = User.objects.create_user(
+            email="verification-officer@example.com",
+            username="verification-officer",
+            password="StrongPass123!",
+            role=User.UserRole.VERIFICATION_OFFICER,
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=officer)
+
+        verify_document = self.client.post(
+            reverse(
+                "help_requests:verify_help_request_document",
+                kwargs={"pk": help_request.id, "document_id": document.id},
+            ),
+            format="json",
+        )
+        self.assertEqual(verify_document.status_code, status.HTTP_200_OK)
+
+        approval = self.client.post(
+            reverse("help_requests:verify_help_request", kwargs={"pk": help_request.id}),
+            {"note": "Evidence reviewed by Verification Officer."},
+            format="json",
+        )
+        self.assertEqual(approval.status_code, status.HTTP_200_OK)
+
     def test_document_download_requires_owner_or_reviewer(self):
         requester = User.objects.create_user(
             email="document-owner@example.com",

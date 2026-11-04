@@ -320,7 +320,7 @@ class HelpRequestDocumentUploadAPIView(generics.CreateAPIView):
 
 
 class VerifyHelpRequestDocumentAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, pk, document_id):
         help_request = generics.get_object_or_404(HelpRequest, pk=pk)
@@ -537,7 +537,7 @@ class SuperAdminHelpRequestDetailAPIView(generics.RetrieveAPIView):
 
 
 class VerifyHelpRequestAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
 
     def post(self, request, pk):
         serializer = HelpRequestVerificationSerializer(data=request.data)

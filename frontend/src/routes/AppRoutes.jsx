@@ -25,7 +25,7 @@ const CreateHelpRequestPage = lazy(() => import("../features/normalUser/helpRequ
 const MyHelpRequestsPage = lazy(() => import("../features/normalUser/helpRequests/MyHelpRequestsPage"));
 const UploadHelpRequestDocumentsPage = lazy(() => import("../features/normalUser/helpRequests/UploadHelpRequestDocumentsPage"));
 
-const SuperAdminDashboardPage = lazy(() => import("../features/dashboard/SuperAdminDashboardPage"));
+const RoleDashboardPage = lazy(() => import("../features/dashboard/RoleDashboardPage"));
 const UserManagementPage = lazy(() => import("../features/superadmin/users/UserManagementPage"));
 const FraudAlertsPage = lazy(() => import("../features/superadmin/fraud/FraudAlertsPage"));
 const AuditLogsPage = lazy(() => import("../features/superadmin/audit/AuditLogsPage"));
@@ -128,7 +128,7 @@ function AppRoutes() {
             index
             element={<Navigate to="/superadmin/dashboard" replace />}
           />
-          <Route path="dashboard" element={<SuperAdminDashboardPage />} />
+          <Route path="dashboard" element={<RoleDashboardPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
 
           <Route path="users" element={<UserManagementPage />} />
