@@ -21,6 +21,39 @@ const axiosInstance = axios.create({
   },
 });
 
+let refreshPromise = null;
+
+function refreshAccessToken() {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      const refresh = getRefreshToken();
+
+      if (!refresh) {
+        throw new Error("No refresh token is available.");
+      }
+
+      const response = await axios.post(`${API_BASE_URL}/accounts/token/refresh/`, {
+        refresh,
+      });
+
+      const newAccess = response.data.access;
+      const newRefresh = response.data.refresh || refresh;
+
+      saveAuthData({
+        access: newAccess,
+        refresh: newRefresh,
+        user: null,
+      });
+
+      return newAccess;
+    })().finally(() => {
+      refreshPromise = null;
+    });
+  }
+
+  return refreshPromise;
+}
+
 axiosInstance.interceptors.request.use(
   (config) => {
     const token = getAccessToken();
@@ -41,26 +74,14 @@ axiosInstance.interceptors.response.use(
 
     if (
       error.response?.status === 401 &&
+      originalRequest &&
       !originalRequest._retry &&
       getRefreshToken()
     ) {
       originalRequest._retry = true;
 
       try {
-        const refresh = getRefreshToken();
-
-        const response = await axios.post(`${API_BASE_URL}/accounts/token/refresh/`, {
-          refresh,
-        });
-
-        const newAccess = response.data.access;
-        const newRefresh = response.data.refresh || refresh;
-
-        saveAuthData({
-          access: newAccess,
-          refresh: newRefresh,
-          user: null,
-        });
+        const newAccess = await refreshAccessToken();
 
         originalRequest.headers.Authorization = `Bearer ${newAccess}`;
 
