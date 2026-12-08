@@ -3,6 +3,8 @@ import re
 from django.db.models import Q
 from rest_framework import serializers
 
+from apps.common.file_validation import validate_image_file
+
 from .models import User, generate_charity_registration_number
 
 
@@ -339,17 +341,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
         )
 
     def validate_profile_image(self, value):
-        if value.size > 2 * 1024 * 1024:
-            raise serializers.ValidationError(
-                "Profile image cannot be greater than 2 MB."
-            )
-
-        filename = value.name.lower()
-        if not filename.endswith((".jpg", ".jpeg", ".png", ".webp")):
-            raise serializers.ValidationError(
-                "Profile images must be JPG, JPEG, PNG, or WEBP files."
-            )
-
+        try:
+            validate_image_file(value, max_size_mb=2)
+        except ValueError as error:
+            raise serializers.ValidationError(str(error)) from error
         return value
 
     def validate_phone_number(self, value):
