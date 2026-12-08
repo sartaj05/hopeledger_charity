@@ -43,9 +43,10 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Profile loading, username/phone/address updates, and password changes.
 - Notification search, read/unread filtering, mark-one-read, mark-all-read, and delete actions.
 - Authenticated help-request listing, funding progress, status badges, and close-request action.
+- Help-request creation with category-specific business/livelihood validation.
 - Widget and model tests for the first two milestones.
 
-The next milestone will add authenticated help-request creation.
+The next milestone will add help-request document upload and secure download.
 
 ## Planned feature order
 

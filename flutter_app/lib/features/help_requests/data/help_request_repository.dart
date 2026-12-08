@@ -29,6 +29,18 @@ class HelpRequestRepository {
       throw HelpRequestFailure(_messageFromDio(error));
     }
   }
+
+  Future<HelpRequestSummary> createRequest(Map<String, dynamic> payload) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/help-requests/my/',
+        data: payload,
+      );
+      return HelpRequestSummary.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw HelpRequestFailure(_messageFromDio(error));
+    }
+  }
 }
 
 class HelpRequestFailure implements Exception {

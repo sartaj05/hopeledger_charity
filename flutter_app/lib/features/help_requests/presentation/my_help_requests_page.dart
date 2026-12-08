@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../donor/data/donor_dashboard_models.dart';
@@ -104,7 +105,16 @@ class _MyHelpRequestsPageState extends ConsumerState<MyHelpRequestsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('My help requests')),
+      appBar: AppBar(
+        title: const Text('My help requests'),
+        actions: [
+          IconButton(
+            tooltip: 'Create help request',
+            onPressed: () => context.go('/user/help-requests/create'),
+            icon: const Icon(Icons.add_task_outlined),
+          ),
+        ],
+      ),
       body: _loading && _requests.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(
