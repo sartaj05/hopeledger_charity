@@ -1,4 +1,4 @@
-import { Camera, MapPin, Phone, Save, ShieldCheck, UserCircle } from "lucide-react";
+import { Camera, LockKeyhole, MapPin, Phone, Save, ShieldCheck, UserCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import axiosInstance from "../../api/axiosInstance";
@@ -15,6 +15,13 @@ function ProfilePage() {
   const [form, setForm] = useState(initialForm);
   const [profileImageFile, setProfileImageFile] = useState(null);
   const [profileImagePreview, setProfileImagePreview] = useState("");
+  const [passwordForm, setPasswordForm] = useState({
+    current_password: "",
+    new_password: "",
+    confirm_password: "",
+  });
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [otp, setOtp] = useState("");
@@ -53,6 +60,13 @@ function ProfilePage() {
 
   function updateField(event) {
     setForm((current) => ({
+      ...current,
+      [event.target.name]: event.target.value,
+    }));
+  }
+
+  function updatePasswordField(event) {
+    setPasswordForm((current) => ({
       ...current,
       [event.target.name]: event.target.value,
     }));
@@ -139,6 +153,26 @@ function ProfilePage() {
       setError(getApiError(err));
     } finally {
       setOtpVerifying(false);
+    }
+  }
+
+  async function changePassword(event) {
+    event.preventDefault();
+    setPasswordSaving(true);
+    setPasswordMessage("");
+    setError("");
+
+    try {
+      const response = await axiosInstance.post(
+        "/accounts/password-change/",
+        passwordForm,
+      );
+      setPasswordForm({ current_password: "", new_password: "", confirm_password: "" });
+      setPasswordMessage(response.data.message || "Password changed successfully.");
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setPasswordSaving(false);
     }
   }
 
@@ -293,6 +327,33 @@ function ProfilePage() {
           </button>
         </form>
       </div>
+
+      <form
+        onSubmit={changePassword}
+        className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"
+      >
+        <div className="flex items-start gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+            <LockKeyhole size={22} />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-slate-950">Change password</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Keep your HopeLedger account protected with a fresh password.
+            </p>
+          </div>
+        </div>
+        <div className="mt-6 grid gap-5 md:grid-cols-3">
+          <PasswordField label="Current password" name="current_password" value={passwordForm.current_password} onChange={updatePasswordField} required />
+          <PasswordField label="New password" name="new_password" value={passwordForm.new_password} onChange={updatePasswordField} minLength={8} required />
+          <PasswordField label="Confirm new password" name="confirm_password" value={passwordForm.confirm_password} onChange={updatePasswordField} minLength={8} required />
+        </div>
+        {passwordMessage && <p className="mt-4 text-sm font-bold text-teal-700">{passwordMessage}</p>}
+        <button type="submit" disabled={passwordSaving} className="mt-6 inline-flex items-center gap-2 rounded-full border border-blue-700 px-5 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50 disabled:border-slate-300 disabled:text-slate-400">
+          <LockKeyhole size={17} />
+          {passwordSaving ? "Updating..." : "Update password"}
+        </button>
+      </form>
     </div>
   );
 }
@@ -302,6 +363,19 @@ function Field({ label, ...props }) {
     <label className="block text-sm font-bold text-slate-700">
       {label}
       <input
+        {...props}
+        className="mt-2 w-full rounded-2xl border border-slate-300 px-4 py-3 font-medium outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+      />
+    </label>
+  );
+}
+
+function PasswordField({ label, ...props }) {
+  return (
+    <label className="block text-sm font-bold text-slate-700">
+      {label}
+      <input
+        type="password"
         {...props}
         className="mt-2 w-full rounded-2xl border border-slate-300 px-4 py-3 font-medium outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
       />
