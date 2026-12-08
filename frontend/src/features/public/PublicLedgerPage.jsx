@@ -25,6 +25,8 @@ function PublicLedgerPage() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
@@ -45,6 +47,8 @@ function PublicLedgerPage() {
       if (searchTerm.trim()) {
         params.append("search", searchTerm.trim());
       }
+      if (dateFrom) params.append("date_from", dateFrom);
+      if (dateTo) params.append("date_to", dateTo);
 
       const url = params.toString()
         ? `/donations/ledger/?${params.toString()}`
@@ -89,6 +93,8 @@ function PublicLedgerPage() {
       const params = new URLSearchParams();
       if (typeFilter !== "ALL") params.append("donation_type", typeFilter);
       if (searchTerm.trim()) params.append("search", searchTerm.trim());
+      if (dateFrom) params.append("date_from", dateFrom);
+      if (dateTo) params.append("date_to", dateTo);
       const query = params.toString();
       const response = await axiosInstance.get(
         query ? `/donations/ledger/export.csv?${query}` : "/donations/ledger/export.csv",
@@ -246,7 +252,7 @@ function PublicLedgerPage() {
         <section className="mt-6 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
           <form
             onSubmit={handleSearch}
-            className="grid gap-4 lg:grid-cols-[1fr_auto_auto]"
+            className="grid gap-4 lg:grid-cols-[1fr_auto_auto_auto_auto]"
           >
             <div className="relative">
               <Search
@@ -273,6 +279,15 @@ function PublicLedgerPage() {
               <option value="CHARITY">Charity</option>
               <option value="HELP_REQUEST">Help Request</option>
             </select>
+
+            <label className="flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">
+              From
+              <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} aria-label="Ledger from date" className="bg-transparent font-medium outline-none" />
+            </label>
+            <label className="flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">
+              To
+              <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} aria-label="Ledger to date" className="bg-transparent font-medium outline-none" />
+            </label>
 
             <button
               type="submit"
