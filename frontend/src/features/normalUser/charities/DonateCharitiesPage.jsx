@@ -18,6 +18,8 @@ import LoadingSpinner from "../../../components/common/LoadingSpinner";
 import { getCurrentUser } from "../../../utils/authStorage";
 import { startRazorpayDonation } from "../../payments/startRazorpayDonation";
 
+const canUseMockPayments = import.meta.env.DEV;
+
 function DonateCharitiesPage() {
   const [charities, setCharities] = useState([]);
   const [selectedCharity, setSelectedCharity] = useState(null);
@@ -111,8 +113,8 @@ function DonateCharitiesPage() {
           </h1>
 
           <p className="mt-2 text-sm text-slate-500">
-            Donate directly to SuperAdmin-approved charity organizations using
-            mock payment or Razorpay test payment.
+            Donate directly to SuperAdmin-approved charity organizations using{" "}
+            {canUseMockPayments ? "mock payment or " : ""}Razorpay test payment.
           </p>
         </div>
 
@@ -427,7 +429,17 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
           </button>
         </div>
 
-        <form onSubmit={handleMockDonation} className="mt-6 space-y-5">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (canUseMockPayments) {
+              handleMockDonation(event);
+            } else {
+              handleRazorpayDonation();
+            }
+          }}
+          className="mt-6 space-y-5"
+        >
           {error && (
             <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
               {error}
@@ -501,24 +513,26 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
             </label>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <button
-              type="submit"
-              disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-4 text-sm font-bold text-white hover:bg-slate-800 disabled:bg-slate-400"
-            >
-              {loading ? (
-                <>
-                  <Loader2 size={17} className="animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                <>
-                  Mock Donation
-                  <HandCoins size={17} />
-                </>
-              )}
-            </button>
+          <div className={`grid gap-3 ${canUseMockPayments ? "sm:grid-cols-2" : ""}`}>
+            {canUseMockPayments && (
+              <button
+                type="submit"
+                disabled={loading}
+                className="flex w-full items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-4 text-sm font-bold text-white hover:bg-slate-800 disabled:bg-slate-400"
+              >
+                {loading ? (
+                  <>
+                    <Loader2 size={17} className="animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    Mock Donation
+                    <HandCoins size={17} />
+                  </>
+                )}
+              </button>
+            )}
 
             <button
               type="button"
@@ -541,8 +555,9 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
           </div>
 
           <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm leading-6 text-blue-800">
-            Use Mock Donation for development testing, or Razorpay for test
-            gateway payment.
+            {canUseMockPayments
+              ? "Use Mock Donation for development testing, or Razorpay for test gateway payment."
+              : "Use Razorpay to complete this donation securely."}
           </div>
         </form>
       </div>
