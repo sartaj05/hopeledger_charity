@@ -226,6 +226,54 @@ class MyDonationHistoryAPIView(generics.ListAPIView):
         return response
 
 
+class MyDonationExportAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        donations = Donation.objects.filter(donor=request.user).select_related(
+            "charity", "campaign", "help_request"
+        ).order_by("-created_at")
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="my-donations.csv"'
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                "Transaction ID",
+                "Donation Date",
+                "Donation Type",
+                "Receiver",
+                "Amount",
+                "Status",
+                "Anonymous",
+                "Public Ledger",
+            ]
+        )
+        for donation in donations:
+            writer.writerow(
+                [
+                    donation.transaction_id,
+                    donation.donated_at or donation.created_at,
+                    donation.get_donation_type_display(),
+                    donation.receiver_name,
+                    donation.amount,
+                    donation.get_status_display(),
+                    "YES" if donation.is_anonymous else "NO",
+                    "YES" if donation.is_public else "NO",
+                ]
+            )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Donation",
+            target_display="My donation CSV export",
+            message="A donor downloaded their donation history export.",
+            metadata={"record_count": donations.count(), "export": "csv"},
+        )
+        return response
+
+
 class MyDonationDetailAPIView(generics.RetrieveAPIView):
     serializer_class = DonationDetailSerializer
     permission_classes = [permissions.IsAuthenticated]

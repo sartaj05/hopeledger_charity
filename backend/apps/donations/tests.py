@@ -333,6 +333,15 @@ class RazorpayPaymentTests(APITestCase):
         self.assertIn("Charity Trust Donation Receipt", response.content.decode())
         self.assertIn(self.donation.transaction_id, response.content.decode())
 
+    def test_donor_can_export_own_donation_history(self):
+        response = self.client.get(reverse("donations:my_donation_export"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response["Content-Type"], "text/csv")
+        content = response.content.decode()
+        self.assertIn("Transaction ID", content)
+        self.assertIn(self.donation.transaction_id, content)
+
     def test_donor_can_download_pdf_receipt(self):
         mark_donation_successful_after_payment(
             donation=self.donation,

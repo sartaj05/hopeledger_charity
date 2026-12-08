@@ -20,6 +20,7 @@ function MyDonationHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [receiptLoadingId, setReceiptLoadingId] = useState(null);
+  const [exporting, setExporting] = useState(false);
 
   async function fetchDonations() {
     try {
@@ -75,6 +76,27 @@ function MyDonationHistoryPage() {
     }
   }
 
+  async function exportDonations() {
+    try {
+      setExporting(true);
+      const response = await axiosInstance.get("/donations/my/export.csv", {
+        responseType: "blob",
+      });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "my-donations.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Unable to export donation history.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   const filteredDonations = donations.filter((donation) => {
     const matchesType =
       typeFilter === "ALL" || donation.donation_type === typeFilter;
@@ -126,14 +148,14 @@ function MyDonationHistoryPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchDonations}
-          className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
-        >
-          <RefreshCw size={17} />
-          Refresh
-        </button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button type="button" onClick={exportDonations} disabled={exporting} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            <Download size={17} /> {exporting ? "Exporting..." : "Export CSV"}
+          </button>
+          <button type="button" onClick={fetchDonations} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">
+            <RefreshCw size={17} /> Refresh
+          </button>
+        </div>
       </div>
 
       {error && (

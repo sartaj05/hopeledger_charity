@@ -13,6 +13,7 @@ from .views import (
     RazorpayPaymentVerifyAPIView,
     RazorpayWebhookAPIView,
     RefundDonationAPIView,
+    MyDonationExportAPIView,
     SuperAdminDonationListAPIView,
     SuperAdminDonationSummaryAPIView,
     TaxDonationExportAPIView,
@@ -44,6 +45,7 @@ urlpatterns = [
 
     # User donation APIs
     path("my/", MyDonationHistoryAPIView.as_view(), name="my_donations"),
+    path("my/export.csv", MyDonationExportAPIView.as_view(), name="my_donation_export"),
     path("my/<int:pk>/", MyDonationDetailAPIView.as_view(), name="my_donation_detail"),
     path("my/<int:pk>/receipt/", DonationReceiptAPIView.as_view(), name="my_donation_receipt"),
     path("my/<int:pk>/receipt.pdf/", DonationReceiptPdfAPIView.as_view(), name="my_donation_receipt_pdf"),
