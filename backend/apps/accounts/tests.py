@@ -38,6 +38,32 @@ class AccountApiTests(APITestCase):
             ).exists()
         )
 
+    def test_authenticated_user_can_update_profile_details(self):
+        user = User.objects.create_user(
+            email="profile-update@example.com",
+            username="profile-update",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.patch(
+            reverse("accounts:profile"),
+            {
+                "username": "updated-profile",
+                "phone_number": "9876543210",
+                "address": "Updated HopeLedger address",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertEqual(user.username, "updated-profile")
+        self.assertEqual(user.phone_number, "9876543210")
+        self.assertEqual(user.address, "Updated HopeLedger address")
+
     def test_charity_registration_stores_indian_kyc_references(self):
         response = self.client.post(
             reverse("accounts:register"),

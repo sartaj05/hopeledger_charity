@@ -20,6 +20,7 @@ const DonateHelpRequestsPage = lazy(() => import("../features/normalUser/helpReq
 const DonateCharitiesPage = lazy(() => import("../features/normalUser/charities/DonateCharitiesPage"));
 const UserCampaignsPage = lazy(() => import("../features/normalUser/campaigns/UserCampaignsPage"));
 const UserDashboardPage = lazy(() => import("../features/normalUser/dashboard/UserDashboardPage"));
+const ProfilePage = lazy(() => import("../features/profile/ProfilePage"));
 const MyDonationHistoryPage = lazy(() => import("../features/normalUser/donations/MyDonationHistoryPage"));
 const CreateHelpRequestPage = lazy(() => import("../features/normalUser/helpRequests/CreateHelpRequestPage"));
 const MyHelpRequestsPage = lazy(() => import("../features/normalUser/helpRequests/MyHelpRequestsPage"));
@@ -76,6 +77,7 @@ function AppRoutes() {
         <Route path="/user" element={<UserLayout />}>
           <Route index element={<Navigate to="/user/dashboard" replace />} />
           <Route path="dashboard" element={<UserDashboardPage />} />
+          <Route path="profile" element={<ProfilePage />} />
           <Route path="notifications" element={<NotificationsPage />} />
 
           <Route path="campaigns" element={<UserCampaignsPage />} />

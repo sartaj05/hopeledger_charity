@@ -9,6 +9,7 @@ import {
   PlusCircle,
   LifeBuoy,
   Target,
+  UserCircle,
   X,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
@@ -22,6 +23,12 @@ const menuItems = [
     label: "Dashboard",
     path: "/user/dashboard",
     icon: Home,
+    end: true,
+  },
+  {
+    label: "My Profile",
+    path: "/user/profile",
+    icon: UserCircle,
     end: true,
   },
   {
