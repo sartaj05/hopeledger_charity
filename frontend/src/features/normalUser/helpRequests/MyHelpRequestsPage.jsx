@@ -7,6 +7,7 @@ import {
   IndianRupee,
   PlusCircle,
   RefreshCw,
+  XCircle,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import axiosInstance from "../../../api/axiosInstance";
@@ -17,6 +18,7 @@ function MyHelpRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [downloadingId, setDownloadingId] = useState(null);
+  const [closingId, setClosingId] = useState(null);
 
   async function fetchRequests() {
     try {
@@ -57,6 +59,29 @@ function MyHelpRequestsPage() {
       setError(err.response?.data?.detail || "Unable to download this document.");
     } finally {
       setDownloadingId(null);
+    }
+  }
+
+  async function closeRequest(request) {
+    if (!window.confirm("Close this help request? It will stop accepting new donations.")) {
+      return;
+    }
+
+    try {
+      setClosingId(request.id);
+      setError("");
+      await axiosInstance.post(`/help-requests/my/${request.id}/close/`);
+      setHelpRequests((current) =>
+        current.map((item) =>
+          item.id === request.id
+            ? { ...item, verification_status: "CLOSED", is_public: false }
+            : item,
+        ),
+      );
+    } catch (err) {
+      setError(err.response?.data?.detail || err.response?.data?.message || "Unable to close this help request.");
+    } finally {
+      setClosingId(null);
     }
   }
 
@@ -179,6 +204,17 @@ function MyHelpRequestsPage() {
                     <FileUp size={17} />
                     Upload Documents
                   </Link>
+                  {request.verification_status !== "CLOSED" && (
+                    <button
+                      type="button"
+                      onClick={() => closeRequest(request)}
+                      disabled={closingId === request.id}
+                      className="inline-flex items-center justify-center gap-2 rounded-full border border-red-200 bg-red-50 px-5 py-3 text-sm font-bold text-red-700 hover:bg-red-100 disabled:opacity-50"
+                    >
+                      <XCircle size={17} />
+                      {closingId === request.id ? "Closing..." : "Close request"}
+                    </button>
+                  )}
                 </div>
 
                 {request.documents?.length > 0 && (
