@@ -1,0 +1,63 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/auth_models.dart';
+import '../data/auth_repository.dart';
+
+final authControllerProvider = NotifierProvider<AuthController, AuthState>(
+  AuthController.new,
+);
+
+enum AuthStatus { unauthenticated, authenticated }
+
+class AuthState {
+  const AuthState({
+    required this.status,
+    this.user,
+    this.error,
+    this.isSubmitting = false,
+  });
+
+  const AuthState.unauthenticated({String? error})
+    : this(status: AuthStatus.unauthenticated, error: error);
+
+  final AuthStatus status;
+  final AuthUser? user;
+  final String? error;
+  final bool isSubmitting;
+}
+
+class AuthController extends Notifier<AuthState> {
+  late AuthRepository _repository;
+
+  @override
+  AuthState build() {
+    _repository = ref.watch(authRepositoryProvider);
+    return const AuthState.unauthenticated();
+  }
+
+  Future<bool> login({required String login, required String password}) async {
+    state = const AuthState(
+      status: AuthStatus.unauthenticated,
+      isSubmitting: true,
+    );
+
+    try {
+      final user = await _repository.login(login: login, password: password);
+      state = AuthState(status: AuthStatus.authenticated, user: user);
+      return true;
+    } on AuthFailure catch (error) {
+      state = AuthState.unauthenticated(error: error.message);
+      return false;
+    } catch (_) {
+      state = const AuthState.unauthenticated(
+        error: 'Login failed. Please try again.',
+      );
+      return false;
+    }
+  }
+
+  Future<void> logout() async {
+    await _repository.logout();
+    state = const AuthState.unauthenticated();
+  }
+}

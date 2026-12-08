@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
-class LoginPage extends StatefulWidget {
+import '../application/auth_controller.dart';
+
+class LoginPage extends ConsumerStatefulWidget {
   const LoginPage({super.key});
 
   @override
-  State<LoginPage> createState() => _LoginPageState();
+  ConsumerState<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> {
+class _LoginPageState extends ConsumerState<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -21,6 +25,8 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authControllerProvider);
+
     return Scaffold(
       appBar: AppBar(),
       body: SafeArea(
@@ -49,6 +55,21 @@ class _LoginPageState extends State<LoginPage> {
                               ?.copyWith(color: Colors.blueGrey.shade700),
                         ),
                         const SizedBox(height: 28),
+                        if (authState.error != null) ...[
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.red.shade50,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: Colors.red.shade200),
+                            ),
+                            child: Text(
+                              authState.error!,
+                              style: TextStyle(color: Colors.red.shade800),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                         TextFormField(
                           controller: _usernameController,
                           keyboardType: TextInputType.emailAddress,
@@ -82,22 +103,37 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         const SizedBox(height: 24),
                         FilledButton(
-                          onPressed: () {
-                            if (_formKey.currentState!.validate()) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Sign-in API integration is the next feature.',
+                          onPressed: authState.isSubmitting
+                              ? null
+                              : () async {
+                                  if (!_formKey.currentState!.validate()) {
+                                    return;
+                                  }
+
+                                  final success = await ref
+                                      .read(authControllerProvider.notifier)
+                                      .login(
+                                        login: _usernameController.text,
+                                        password: _passwordController.text,
+                                      );
+
+                                  if (success && context.mounted) {
+                                    context.go('/session');
+                                  }
+                                },
+                          child: authState.isSubmitting
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
                                   ),
-                                ),
-                              );
-                            }
-                          },
-                          child: const Text('Sign in'),
+                                )
+                              : const Text('Sign in'),
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'This first milestone provides the responsive shell. Authentication will connect to the existing Django token endpoint next.',
+                          'Your credentials are checked by the existing Django API and the session is stored securely on this device.',
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(

@@ -21,8 +21,19 @@ class SecureTokenStorage {
     required String refreshToken,
     required String userJson,
   }) async {
+    await saveTokens(accessToken: accessToken, refreshToken: refreshToken);
+    await saveUser(userJson);
+  }
+
+  Future<void> saveTokens({
+    required String accessToken,
+    required String refreshToken,
+  }) async {
     await _storage.write(key: accessTokenKey, value: accessToken);
     await _storage.write(key: refreshTokenKey, value: refreshToken);
+  }
+
+  Future<void> saveUser(String userJson) async {
     await _storage.write(key: userKey, value: userJson);
   }
 

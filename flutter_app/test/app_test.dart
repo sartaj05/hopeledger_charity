@@ -13,4 +13,18 @@ void main() {
     );
     expect(find.text('Django API ready'), findsOneWidget);
   });
+
+  testWidgets('login screen validates required credentials', (tester) async {
+    await tester.pumpWidget(const ProviderScope(child: HopeLedgerApp()));
+
+    await tester.tap(find.text('Continue to sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsOneWidget);
+    await tester.tap(find.text('Sign in'));
+    await tester.pump();
+
+    expect(find.text('Enter your username or email'), findsOneWidget);
+    expect(find.text('Enter your password'), findsOneWidget);
+  });
 }

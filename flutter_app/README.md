@@ -26,16 +26,18 @@ PostgreSQL port. For an Android emulator, use
 
 ## Current milestone
 
-The foundation includes:
+The foundation and authentication milestone include:
 
 - Material 3 theme and responsive landing screen.
 - GoRouter navigation for the landing and sign-in routes.
 - Dio API client configured for the existing Django API.
-- Secure token storage ready for authentication.
-- A widget smoke test for the first screen.
+- Secure token storage for access token, refresh token, and profile data.
+- Login integration with `POST /api/accounts/login/`.
+- Logout integration with `POST /api/accounts/logout/`.
+- A signed-in session screen that confirms the returned profile and role.
+- Widget and model tests for the first two milestones.
 
-The sign-in form is intentionally not connected yet. The next milestone will map the
-existing authentication endpoint and persist the returned session.
+The next milestone will restore saved sessions and refresh expired access tokens.
 
 ## Planned feature order
 
