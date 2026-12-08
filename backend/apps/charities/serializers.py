@@ -229,6 +229,7 @@ class CharityApprovalSerializer(serializers.Serializer):
 
 
 class CharityVerificationDocumentSerializer(serializers.ModelSerializer):
+    file = serializers.FileField(write_only=True)
     download_url = serializers.SerializerMethodField()
 
     class Meta:

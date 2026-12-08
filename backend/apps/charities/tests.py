@@ -89,6 +89,8 @@ class CharityPrivacyApiTests(APITestCase):
             format="multipart",
         )
         self.assertEqual(upload_response.status_code, status.HTTP_201_CREATED)
+        self.assertNotIn("file", upload_response.data)
+        self.assertIn("download_url", upload_response.data)
         document_id = upload_response.data["id"]
 
         self.client.force_authenticate(user=self.admin)
