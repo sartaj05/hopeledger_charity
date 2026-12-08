@@ -4,6 +4,7 @@ from .views import (
     ApproveCampaignAPIView,
     ApproveCharityAPIView,
     CharityCampaignCreateListAPIView,
+    CharityCampaignDetailAPIView,
     CharityDashboardAPIView,
     CharityOrganizationCreateAPIView,
     CharityOrganizationDetailAPIView,
@@ -44,6 +45,7 @@ urlpatterns = [
     path("me/", MyCharityProfileAPIView.as_view(), name="my_charity_profile"),
     path("dashboard/", CharityDashboardAPIView.as_view(), name="charity_dashboard"),
     path("campaigns/", CharityCampaignCreateListAPIView.as_view(), name="charity_campaigns"),
+    path("campaigns/<int:pk>/", CharityCampaignDetailAPIView.as_view(), name="charity_campaign_detail"),
 
     # SuperAdmin charity organization APIs
     path("admin/pending/", PendingCharityListAPIView.as_view(), name="pending_charities"),

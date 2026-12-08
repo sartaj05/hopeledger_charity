@@ -635,6 +635,52 @@ class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):
         )
 
 
+class CharityCampaignDetailAPIView(generics.RetrieveUpdateAPIView):
+    serializer_class = CharityCampaignSerializer
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get_queryset(self):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            return CharityCampaign.objects.none()
+        return CharityCampaign.objects.filter(charity=charity).select_related("charity")
+
+    def perform_update(self, serializer):
+        campaign = self.get_object()
+        if campaign.status not in {
+            CharityCampaign.CampaignStatus.PENDING,
+            CharityCampaign.CampaignStatus.REJECTED,
+        }:
+            raise ValidationError(
+                {"message": "Only pending or rejected campaigns can be edited."}
+            )
+
+        updated_campaign = serializer.save(
+            status=CharityCampaign.CampaignStatus.PENDING,
+            is_public=False,
+        )
+        create_audit_log(
+            request=self.request,
+            target=updated_campaign,
+            action_type=AuditLog.ActionType.CAMPAIGN_CREATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Charity campaign '{updated_campaign.title}' was updated and resubmitted.",
+            metadata={
+                "campaign_id": updated_campaign.id,
+                "event": "CAMPAIGN_UPDATED",
+                "status": updated_campaign.status,
+            },
+        )
+        notify_superadmins(
+            notification_type=Notification.NotificationType.GENERAL,
+            title="Campaign resubmitted for review",
+            message=f"Campaign '{updated_campaign.title}' was updated by its charity.",
+            target=updated_campaign,
+            target_url="/superadmin/campaigns",
+            metadata={"campaign_id": updated_campaign.id},
+        )
+
+
 class PublicCampaignListAPIView(generics.ListAPIView):
     serializer_class = CharityCampaignSerializer
     permission_classes = [permissions.AllowAny]
