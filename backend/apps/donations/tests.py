@@ -109,6 +109,52 @@ class RazorpayPaymentTests(APITestCase):
 
         self.assertEqual(payment["status"], "captured")
 
+    @patch(
+        "apps.donations.views.create_razorpay_order_for_donation",
+        side_effect=RuntimeError("gateway unavailable"),
+    )
+    def test_gateway_order_failure_marks_pending_donation_failed(self, create_order):
+        charity_user = User.objects.create_user(
+            email="order-failure-charity@example.com",
+            username="order-failure-charity",
+            password="StrongPass123!",
+            role=User.UserRole.CHARITY,
+            is_active=True,
+            is_verified=True,
+        )
+        charity = CharityOrganization.objects.create(
+            user=charity_user,
+            organization_name="Order Failure Charity",
+            registration_number="ORDER-FAILURE-001",
+            contact_person_name="Order Failure Owner",
+            contact_email=charity_user.email,
+            contact_phone="9876543210",
+            address="1 Payment Road",
+            city="Noida",
+            state="Uttar Pradesh",
+            pincode="201301",
+            mission="Testing payment order failures.",
+            verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            is_verified=True,
+        )
+
+        response = self.client.post(
+            reverse("donations:razorpay_order_create"),
+            {
+                "donation_type": Donation.DonationType.CHARITY,
+                "charity_id": charity.id,
+                "amount": "50.00",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_502_BAD_GATEWAY)
+        failed_donation = Donation.objects.filter(donor=self.user).exclude(
+            pk=self.donation.pk
+        ).get()
+        self.assertEqual(failed_donation.status, Donation.DonationStatus.FAILED)
+        create_order.assert_called_once()
+
     @override_settings(RAZORPAY_WEBHOOK_SECRET="webhook-secret")
     def test_captured_webhook_reconciles_once_by_event_id(self):
         payload = {

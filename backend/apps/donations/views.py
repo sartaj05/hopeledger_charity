@@ -773,6 +773,8 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
         try:
             order = create_razorpay_order_for_donation(donation)
         except Exception as exc:
+            donation.status = Donation.DonationStatus.FAILED
+            donation.save(update_fields=["status", "updated_at"])
             create_audit_log(
                 request=request,
                 target=donation,
@@ -786,7 +788,12 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
                     "error_type": exc.__class__.__name__,
                 },
             )
-            raise
+            return Response(
+                {
+                    "message": "Unable to start the payment. Please try again.",
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
 
         create_audit_log(
             request=request,
