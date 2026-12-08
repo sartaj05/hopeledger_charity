@@ -1,5 +1,6 @@
 import json
 import csv
+from datetime import date
 from io import BytesIO
 
 from django.db.models import Q, Sum
@@ -32,6 +33,22 @@ from .serializers import (
 )
 
 from django.conf import settings
+
+
+def apply_ledger_date_filters(queryset, params):
+    for parameter, lookup in (
+        ("date_from", "donated_at__date__gte"),
+        ("date_to", "donated_at__date__lte"),
+    ):
+        raw_value = params.get(parameter, "").strip()
+        if not raw_value:
+            continue
+        try:
+            parsed_value = date.fromisoformat(raw_value)
+        except ValueError:
+            continue
+        queryset = queryset.filter(**{lookup: parsed_value})
+    return queryset
 
 from .serializers import (
     DonationCreateSerializer,
@@ -782,6 +799,7 @@ class PublicLedgerListAPIView(generics.ListAPIView):
         queryset = PublicLedgerEntry.objects.filter(
             is_public=True
         ).select_related("donation").order_by("-donated_at")
+        queryset = apply_ledger_date_filters(queryset, self.request.query_params)
 
         search = self.request.query_params.get("search", "").strip()
         donation_type = self.request.query_params.get("donation_type", "").strip()
@@ -820,6 +838,7 @@ class PublicLedgerExportAPIView(APIView):
         queryset = PublicLedgerEntry.objects.filter(
             is_public=True
         ).select_related("donation").order_by("-donated_at")
+        queryset = apply_ledger_date_filters(queryset, request.query_params)
         search = request.query_params.get("search", "").strip()
         donation_type = request.query_params.get("donation_type", "").strip()
 
