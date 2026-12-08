@@ -47,8 +47,27 @@ docs/
 
 ## Local development
 
-Configure `backend/.env` and `frontend/.env.local` from the example files.
-Start PostgreSQL, then run the backend and frontend development servers.
+Copy `.env.example` to `backend/.env` and `frontend/.env.example` to
+`frontend/.env.local`, then update the values for your machine. Start
+PostgreSQL before running the backend.
+
+From `backend/`:
+
+```powershell
+python manage.py migrate
+python manage.py runserver
+```
+
+From `frontend/` in a second terminal:
+
+```powershell
+npm ci
+npm run dev
+```
+
+Useful verification commands are `npm run lint`, `npm run build`, and
+`npm run test:e2e`. Install the Playwright browser once with
+`npx playwright install chromium` before running the end-to-end suite.
 
 For production deployment and environment variables, see
 [DEPLOYMENT.md](DEPLOYMENT.md).

@@ -1,16 +1,31 @@
-# React + Vite
+# HopeLedger frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+The HopeLedger web client is a React application built with Vite. It expects
+the Django API to be available at the URL configured by
+`VITE_API_BASE_URL`.
 
-Currently, two official plugins are available:
+## Local setup
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From this directory:
 
-## React Compiler
+```powershell
+Copy-Item .env.example .env.local
+npm ci
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Adjust `.env.local` if the backend is running on a different host or port.
+The backend should be started separately from the repository's `backend/`
+directory.
 
-## Expanding the ESLint configuration
+## Verification
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+```powershell
+npm run lint
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+The end-to-end tests use the Vite preview server. API-driven scenarios still
+require a reachable backend and suitable test data.
