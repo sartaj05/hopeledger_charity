@@ -1,0 +1,387 @@
+# HopeLedger Project Status and Handoff
+
+> Read this file before starting the next project update. It is the working
+> handoff for the Flutter migration and the existing full-stack platform.
+
+Last updated: 2026-12-08<br>
+Current branch: `main`<br>
+Latest feature commit: `bf3a407 feat: add public charity discovery`
+
+## 1. Project purpose
+
+HopeLedger is an India-focused charity, help-request, donation, and transparency
+platform.
+
+The product has three clients or layers:
+
+- `backend/`: Django REST API, PostgreSQL data, permissions, payments, audits,
+  notifications, and business rules.
+- `frontend/`: existing React/Vite web application for the full platform.
+- `flutter_app/`: new Flutter client being built feature-by-feature against the
+  existing Django API. It does not create a second database or duplicate backend
+  authorization rules.
+
+The API is the security boundary. Flutter and React route guards are for user
+experience only; the backend must enforce every permission.
+
+## 2. Technology and important rules
+
+- Backend: Django 5, Django REST Framework, Simple JWT, PostgreSQL.
+- Web frontend: React, Vite, React Router, Axios, Tailwind CSS.
+- Mobile/web client: Flutter, Dart, Dio, Riverpod, GoRouter, secure token storage.
+- Payments: Razorpay order creation, signature verification, and webhooks.
+- Deployment: Gunicorn/WhiteNoise/Docker-compatible backend and managed PostgreSQL.
+
+Project rules:
+
+1. Implement one focused feature per commit.
+2. Keep Flutter screens connected to the existing backend contract.
+3. Add or update tests with user-facing features.
+4. Use Django migrations for model changes; never edit an existing migration.
+5. Keep private documents behind authenticated download APIs.
+6. Do not commit secrets, local `.env` files, generated builds, or office documents.
+7. Update this handoff file after each completed Flutter milestone.
+
+## 3. Flutter feature status
+
+These milestones are complete in `flutter_app/`:
+
+| # | Feature | Status | Commit |
+|---:|---|---|---|
+| 1 | Flutter foundation, Material 3 theme, responsive landing screen | Done | `2119825` |
+| 2 | Authentication and Django login integration | Done | `0bd92ab` |
+| 3 | Session restore and JWT access-token refresh | Done | `ea6cdc3` |
+| 4 | Protected routes and role-specific shells | Done | `6542980` |
+| 5 | Donor dashboard data flow | Done | `4ea8324` |
+| 6 | Profile management | Done | `2b2362b` |
+| 7 | Notification center | Done | `2449e36` |
+| 8 | Help-request listing and funding status | Done | `787072c` |
+| 9 | Help-request creation and category validation | Done | `18b401a` |
+| 10 | Help-request supporting documents, upload, and download | Done | `946c8b9` |
+| 11 | Public charity discovery and public charity profiles | Done | `bf3a407` |
+
+### What the current Flutter app can do
+
+- Launch a responsive public landing screen.
+- Sign in through the existing Django API.
+- Restore a saved session and refresh an expired access token.
+- Route authenticated users to the correct donor, charity, or administration shell.
+- Load donor help requests, donations, and notifications.
+- Edit profile information and change a password.
+- Search and filter notifications, mark notifications read, mark all read, and delete notifications.
+- List the signed-in user's help requests and show progress/status information.
+- Create a help request with required amount and category-specific validation.
+- Upload permitted supporting PDF/image documents up to the current client limit and download them through protected API endpoints.
+- Browse approved, verified, and unblocked charities without signing in.
+- Search public charities by name, mission, city, state, or registration number.
+- Filter the public charity directory by location.
+- Open a public charity profile with verification status, location, mission, registration number, website, and received amount.
+
+### Current Flutter structure
+
+```text
+flutter_app/
+  lib/
+    core/
+      config/       API base URL and app settings
+      network/      Dio client and token refresh
+      storage/      secure session storage
+      theme/        Material 3 theme
+    features/
+      auth/         login, session restore, auth state
+      donor/        dashboard and shared dashboard models
+      profile/      profile loading and updates
+      notifications/
+      help_requests/
+      charities/    public directory and public profile
+      home/         public landing screen
+      shell/        role workspaces
+    routing/        GoRouter and protected-route policy
+  test/             model, routing, and widget tests
+```
+
+## 4. Next feature sequence
+
+Continue in this order unless the user explicitly changes the priority:
+
+| # | Next feature | Current status |
+|---:|---|---|
+| 12 | Public campaign discovery | Next update |
+| 13 | Charity registration and charity profile flow | Pending Flutter implementation |
+| 14 | Charity verification document upload and review view | Pending Flutter implementation |
+| 15 | Charity campaign management | Pending Flutter implementation |
+| 16 | Razorpay donation checkout | Pending Flutter implementation and payment testing |
+| 17 | Donation history and receipts | Pending Flutter implementation |
+| 18 | Public donation ledger | Pending Flutter implementation |
+| 19 | Admin approvals, audit, fraud, and analytics screens | Pending Flutter implementation |
+| 20 | Final responsive polish, accessibility, and release checks | Pending |
+
+### Recommended next update: #12 public campaign discovery
+
+Use the existing anonymous public campaigns API in the backend and compare it
+with the React campaign experience before implementing Flutter. The feature
+should include:
+
+- A public campaign directory.
+- Search/filter-friendly campaign cards.
+- Goal, amount received, progress, charity name, and campaign status.
+- A public campaign detail screen.
+- Empty, loading, error, and retry states.
+- Responsive layout for narrow and wide screens.
+- Model/repository tests.
+- A separate commit, for example:
+  `feat: add public campaign discovery`.
+
+Do not start Razorpay checkout until the public campaign and detail contracts
+are stable.
+
+## 5. Existing backend and web capabilities
+
+The existing Django/React platform already contains more functionality than the
+Flutter client. Treat the backend and web code as the contract/reference when
+implementing the remaining Flutter work.
+
+Existing product areas include:
+
+- Accounts, authentication, roles, and JWT sessions.
+- Normal-user help requests and protected supporting documents.
+- Charity registration, KYC fields, certificates, verification, and campaigns.
+- Charity and campaign approval workflows.
+- Donations, Razorpay payment verification, webhooks, refunds, receipts, and exports.
+- Public donation ledger.
+- Notifications.
+- Fraud monitoring and review workflow.
+- Business support tickets and grievances.
+- Audit logs and role-specific dashboards.
+
+Backend app locations:
+
+```text
+backend/apps/accounts/
+backend/apps/charities/
+backend/apps/donations/
+backend/apps/help_requests/
+backend/apps/notifications/
+backend/apps/fraud/
+backend/apps/business_support/
+backend/apps/audit/
+backend/apps/dashboard/
+backend/apps/common/
+```
+
+Useful canonical project documentation:
+
+- [Root project overview](README.md)
+- [Project guide](docs/PROJECT_GUIDE.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Flutter client notes](flutter_app/README.md)
+- [Backend testing](backend/TESTING.md)
+- [Deployment](DEPLOYMENT.md)
+
+## 6. PostgreSQL and migration setup
+
+The backend uses PostgreSQL. Create the database in PostgreSQL first, then make
+the Django environment point to that database.
+
+### Configure the backend environment
+
+From the repository root:
+
+```powershell
+Copy-Item .env.example backend/.env
+```
+
+Edit `backend/.env` and set local values for at least:
+
+```text
+SECRET_KEY=your-local-secret
+DEBUG=true
+ALLOWED_HOSTS=127.0.0.1,localhost
+DB_NAME=your_database_name
+DB_USER=your_postgres_user
+DB_PASSWORD=your_postgres_password
+DB_HOST=127.0.0.1
+DB_PORT=5432
+CORS_ALLOWED_ORIGINS=http://localhost:5173
+CSRF_TRUSTED_ORIGINS=http://localhost:5173
+```
+
+Do not commit `backend/.env`.
+
+### Apply migrations correctly
+
+From the repository root:
+
+```powershell
+.\venv\Scripts\python.exe .\backend\manage.py check
+.\venv\Scripts\python.exe .\backend\manage.py makemigrations --check --dry-run
+.\venv\Scripts\python.exe .\backend\manage.py migrate
+```
+
+If a model is intentionally changed later, create a new migration and apply it:
+
+```powershell
+.\venv\Scripts\python.exe .\backend\manage.py makemigrations
+.\venv\Scripts\python.exe .\backend\manage.py migrate
+```
+
+Never manually create Django tables in PostgreSQL and never modify an old
+migration to repair an already-applied schema.
+
+### Start the backend
+
+From the repository root:
+
+```powershell
+.\venv\Scripts\python.exe .\backend\manage.py runserver 0.0.0.0:8000
+```
+
+Or from the `backend/` directory:
+
+```powershell
+..\venv\Scripts\python.exe manage.py runserver 0.0.0.0:8000
+```
+
+## 7. Run the clients
+
+### React frontend
+
+From the repository root:
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run dev
+```
+
+If the terminal is already inside `frontend/`, use this instead:
+
+```powershell
+npm run dev
+```
+
+Do not run `npm --prefix frontend run dev` from inside `frontend/`; that makes
+npm look for `frontend/frontend/package.json` and causes the ENOENT error.
+
+### Flutter client
+
+From `flutter_app/`:
+
+```powershell
+flutter pub get
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
+```
+
+The Flutter app defaults to:
+
+```text
+http://127.0.0.1:8000/api
+```
+
+For an Android emulator use:
+
+```powershell
+flutter run -d emulator-5554 --dart-define=API_BASE_URL=http://10.0.2.2:8000/api
+```
+
+## 8. Verification commands
+
+Run the relevant checks after every focused update.
+
+### Backend
+
+```powershell
+.\venv\Scripts\python.exe .\backend\manage.py check
+.\venv\Scripts\python.exe .\backend\manage.py makemigrations --check --dry-run
+.\venv\Scripts\python.exe .\backend\manage.py test
+```
+
+The backend test suite needs a working PostgreSQL connection. Test database
+creation permissions may be required for the configured PostgreSQL user.
+
+### React
+
+```powershell
+npm --prefix frontend run lint
+npm --prefix frontend run build
+npm --prefix frontend run test:e2e
+```
+
+The Playwright browser may need to be installed once:
+
+```powershell
+npx playwright install chromium
+```
+
+### Flutter
+
+From `flutter_app/`:
+
+```powershell
+flutter analyze
+flutter test
+flutter build web
+```
+
+Latest completed Flutter update validation for commit `bf3a407`:
+
+- `flutter analyze`: passed.
+- `flutter test`: passed, 7 tests.
+- `flutter build web`: passed.
+
+## 9. Commit and update workflow
+
+For every future feature update:
+
+1. Read this file and inspect the latest commit/status.
+2. Confirm the feature number and backend/web contract.
+3. Implement one focused Flutter feature.
+4. Add loading, empty, error, retry, and responsive states where relevant.
+5. Add or update model/widget tests.
+6. Run the appropriate analyzer, tests, and build.
+7. Update this file: status table, current milestone, validation, and next feature.
+8. Stage only the feature files and documentation that belong to that update.
+9. Create a separate commit with a clear message.
+
+Recommended commit format:
+
+```text
+feat: add public campaign discovery
+feat: add charity registration flow
+fix: handle expired donation checkout session
+test: cover public campaign repository
+docs: update project handoff status
+```
+
+## 10. Current working-tree note
+
+At the time this handoff was written, the only pre-existing uncommitted change
+outside the Flutter feature work was:
+
+```text
+ M frontend/package-lock.json
+```
+
+That file belongs to the existing project changes. Do not revert it, stage it, or
+include it in a Flutter feature commit unless the user explicitly requests that
+work.
+
+## 11. Pending production concerns
+
+These are not part of the completed Flutter milestones and still need attention
+before a real public launch:
+
+- Configure durable private object storage for uploaded documents.
+- Configure production PostgreSQL backups and restore verification.
+- Set `DEBUG=False` and exact production CORS/CSRF origins.
+- Configure Razorpay credentials and webhook secrets securely.
+- Add monitoring, error reporting, and operational alerts.
+- Complete privacy retention, donation/tax policy, and beneficiary-consent review.
+- Run full backend tests and frontend end-to-end tests against staging data.
+- Complete accessibility, responsive, security, and release checks for all clients.
+
+## 12. Handoff instruction for the next update
+
+When this file is provided in a future request, start by reading the latest
+**Flutter feature status** and **Next feature sequence** sections. Unless the
+user changes direction, implement the first pending feature, update the status
+table, run validation, and create one separate commit.

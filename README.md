@@ -43,6 +43,7 @@ docs/
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Project guide](docs/PROJECT_GUIDE.md)
+- [Project status and future handoff](PROJECT_STATUS_README.md)
 - [Deployment](DEPLOYMENT.md)
 - [Backend testing](backend/TESTING.md)
 
