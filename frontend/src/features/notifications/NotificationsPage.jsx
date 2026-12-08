@@ -3,6 +3,7 @@ import {
   Bell,
   CheckCheck,
   Clock,
+  ExternalLink,
   Eye,
   Loader2,
   MailOpen,
@@ -149,6 +150,21 @@ function NotificationsPage() {
     } finally {
       setActionLoadingKey("");
     }
+  }
+
+  async function openNotification(notification) {
+    const target = notification.target_url;
+    if (!target || !target.startsWith("/")) return;
+
+    if (!notification.is_read) {
+      try {
+        await axiosInstance.post(`/notifications/${notification.id}/read/`);
+      } catch {
+        // Navigation remains useful even if marking the item read fails.
+      }
+    }
+
+    navigate(target);
   }
 
   const summary = useMemo(() => {
@@ -311,6 +327,7 @@ function NotificationsPage() {
                 actionLoadingKey={actionLoadingKey}
                 onMarkRead={markAsRead}
                 onDelete={setDeleteTarget}
+                onOpen={openNotification}
               />
             ))}
           </div>
@@ -340,6 +357,7 @@ function NotificationItem({
   actionLoadingKey,
   onMarkRead,
   onDelete,
+  onOpen,
 }) {
   const isUnread = !notification.is_read;
 
@@ -400,6 +418,18 @@ function NotificationItem({
         </div>
 
         <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          {notification.target_url?.startsWith("/") && (
+            <button
+              type="button"
+              onClick={() => onOpen(notification)}
+              disabled={Boolean(actionLoadingKey)}
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-bold text-blue-700 hover:bg-blue-100 disabled:opacity-60"
+            >
+              <ExternalLink size={16} />
+              Open
+            </button>
+          )}
+
           {isUnread && (
             <button
               type="button"
