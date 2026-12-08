@@ -16,6 +16,7 @@ function MyDonationHistoryPage() {
   const [donations, setDonations] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -100,8 +101,10 @@ function MyDonationHistoryPage() {
   const filteredDonations = donations.filter((donation) => {
     const matchesType =
       typeFilter === "ALL" || donation.donation_type === typeFilter;
+    const matchesStatus =
+      statusFilter === "ALL" || donation.status === statusFilter;
 
-    if (!matchesType) return false;
+    if (!matchesType || !matchesStatus) return false;
 
     if (!searchTerm.trim()) return true;
 
@@ -222,6 +225,19 @@ function MyDonationHistoryPage() {
               active={typeFilter === "HELP_REQUEST"}
               onClick={() => setTypeFilter("HELP_REQUEST")}
             />
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              aria-label="Filter donations by status"
+              className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+            >
+              <option value="ALL">All statuses</option>
+              <option value="SUCCESS">Successful</option>
+              <option value="PENDING">Pending</option>
+              <option value="FAILED">Failed</option>
+              <option value="CANCELLED">Cancelled</option>
+              <option value="REFUNDED">Refunded</option>
+            </select>
           </div>
         </div>
       </section>
