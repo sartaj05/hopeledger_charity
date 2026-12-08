@@ -7,6 +7,9 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.charities.models import CharityCampaign, CharityOrganization
+from apps.help_requests.models import HelpRequest
+
 from .models import Donation, DonationTransaction, PublicLedgerEntry
 
 
@@ -125,9 +128,47 @@ def mark_donation_successful_after_payment(
     raw_response=None,
 ):
     with transaction.atomic():
+        donation = (
+            Donation.objects.select_for_update()
+            .select_related("donor")
+            .get(pk=donation.pk)
+        )
+
+        if donation.status == Donation.DonationStatus.SUCCESS:
+            return donation
+
+        if donation.status != Donation.DonationStatus.PENDING:
+            raise ValueError("Only pending donations can be marked successful.")
+
+        help_request = None
+        charity = None
+        campaign = None
+
+        if donation.help_request_id:
+            help_request = HelpRequest.objects.select_for_update().get(
+                pk=donation.help_request_id
+            )
+            donation.help_request = help_request
+
+        if donation.campaign_id:
+            campaign = CharityCampaign.objects.select_for_update().get(
+                pk=donation.campaign_id
+            )
+            charity = CharityOrganization.objects.select_for_update().get(
+                pk=campaign.charity_id
+            )
+            campaign.charity = charity
+            donation.campaign = campaign
+            donation.charity = charity
+        elif donation.charity_id:
+            charity = CharityOrganization.objects.select_for_update().get(
+                pk=donation.charity_id
+            )
+            donation.charity = charity
+
         donation.status = Donation.DonationStatus.SUCCESS
         donation.donated_at = timezone.now()
-        if donation.charity and donation.charity.is_80g_eligible and donation.charity.tax_approval_number:
+        if charity and charity.is_80g_eligible and charity.tax_approval_number:
             donation.tax_receipt_number = f"HL-{timezone.now().year}-{uuid.uuid4().hex[:12].upper()}"
             donation.tax_receipt_issued_at = timezone.now()
         donation.save(
@@ -154,26 +195,26 @@ def mark_donation_successful_after_payment(
             ]
         )
 
-        if donation.help_request:
-            donation.help_request.received_amount += donation.amount
-            donation.help_request.save(
+        if help_request:
+            help_request.received_amount += donation.amount
+            help_request.save(
                 update_fields=["received_amount", "updated_at"]
             )
 
-        if donation.campaign:
-            donation.campaign.collected_amount += donation.amount
-            donation.campaign.save(
+        if campaign:
+            campaign.collected_amount += donation.amount
+            campaign.save(
                 update_fields=["collected_amount", "updated_at"]
             )
 
-            donation.campaign.charity.total_received_amount += donation.amount
-            donation.campaign.charity.save(
+            charity.total_received_amount += donation.amount
+            charity.save(
                 update_fields=["total_received_amount", "updated_at"]
             )
 
-        elif donation.charity:
-            donation.charity.total_received_amount += donation.amount
-            donation.charity.save(
+        elif charity:
+            charity.total_received_amount += donation.amount
+            charity.save(
                 update_fields=["total_received_amount", "updated_at"]
             )
 

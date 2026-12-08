@@ -11,6 +11,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
+from apps.charities.models import CharityOrganization
 
 from .models import Donation, DonationTransaction, PublicLedgerEntry
 from .services import (
@@ -190,6 +191,51 @@ class RazorpayPaymentTests(APITestCase):
         self.assertEqual(
             PublicLedgerEntry.objects.get(donation=self.donation).amount,
             Decimal("250.00"),
+        )
+
+    def test_payment_settlement_is_idempotent_for_receiver_totals(self):
+        charity_user = User.objects.create_user(
+            email="settlement-charity@example.com",
+            username="settlement-charity",
+            password="StrongPass123!",
+            role=User.UserRole.CHARITY,
+            is_active=True,
+            is_verified=True,
+        )
+        charity = CharityOrganization.objects.create(
+            user=charity_user,
+            organization_name="Settlement Charity",
+            registration_number="SETTLEMENT-001",
+            contact_person_name="Settlement Owner",
+            contact_email=charity_user.email,
+            contact_phone="9876543210",
+            address="1 Settlement Road",
+            city="Noida",
+            state="Uttar Pradesh",
+            pincode="201301",
+            mission="Testing settlement integrity.",
+            verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            is_verified=True,
+        )
+        self.donation.charity = charity
+        self.donation.save(update_fields=["charity"])
+
+        mark_donation_successful_after_payment(
+            donation=self.donation,
+            gateway_payment_id="pay_idempotent",
+            gateway_signature="signature",
+        )
+        mark_donation_successful_after_payment(
+            donation=self.donation,
+            gateway_payment_id="pay_idempotent",
+            gateway_signature="signature",
+        )
+
+        charity.refresh_from_db()
+        self.assertEqual(charity.total_received_amount, Decimal("250.00"))
+        self.assertEqual(
+            PublicLedgerEntry.objects.filter(donation=self.donation).count(),
+            1,
         )
 
     def test_mock_donation_can_be_refunded_and_removed_from_public_ledger(self):
