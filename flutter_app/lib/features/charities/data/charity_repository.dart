@@ -1,0 +1,73 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_client.dart';
+import 'charity_models.dart';
+
+final charityRepositoryProvider = Provider<CharityRepository>(
+  (ref) => CharityRepository(ref.watch(apiClientProvider)),
+);
+
+class CharityRepository {
+  CharityRepository(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  Future<List<CharitySummary>> loadCharities() async {
+    try {
+      final response = await _apiClient.dio.get('/charities/');
+      return _asList(response.data)
+          .map(CharitySummary.fromJson)
+          .where((charity) => !charity.isBlocked)
+          .toList();
+    } on DioException catch (error) {
+      throw CharityFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<CharitySummary> loadCharity(int charityId) async {
+    try {
+      final response = await _apiClient.dio.get('/charities/$charityId/');
+      return CharitySummary.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw CharityFailure(_messageFromDio(error));
+    }
+  }
+}
+
+class CharityFailure implements Exception {
+  const CharityFailure(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+List<Map<String, dynamic>> _asList(Object? value) {
+  if (value is List) return value.map(_asMap).toList();
+  if (value is Map) {
+    final results = value['results'];
+    if (results is List) return results.map(_asMap).toList();
+  }
+  return const [];
+}
+
+Map<String, dynamic> _asMap(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return value.map((key, item) => MapEntry('$key', item));
+  }
+  return <String, dynamic>{};
+}
+
+String _messageFromDio(DioException error) {
+  final data = _asMap(error.response?.data);
+  final detail = data['detail'] ?? data['message'];
+  if (detail is List && detail.isNotEmpty) return '${detail.first}';
+  if (detail != null && '$detail'.trim().isNotEmpty) return '$detail';
+  if (error.response?.statusCode == 404) {
+    return 'This charity profile is no longer available.';
+  }
+  return 'Unable to load approved charities. Please try again.';
+}

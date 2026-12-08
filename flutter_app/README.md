@@ -26,7 +26,7 @@ PostgreSQL port. For an Android emulator, use
 
 ## Current milestone
 
-The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, and help-request milestones include:
+The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, help-request, and public-charity milestones include:
 
 - Material 3 theme and responsive landing screen.
 - GoRouter navigation for the landing and sign-in routes.
@@ -45,9 +45,11 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Authenticated help-request listing, funding progress, status badges, and close-request action.
 - Help-request creation with category-specific business/livelihood validation.
 - Supporting-document upload with PDF/image filtering, 5 MB validation, and authenticated download.
+- Anonymous approved-charity directory with client-side search, location filters, verification badges, and responsive cards.
+- Public charity profiles backed by the approved charity detail endpoint.
 - Widget and model tests for the first two milestones.
 
-The next milestone will add public charity discovery and profiles.
+The next milestone will add public campaign discovery.
 
 ## Planned feature order
 

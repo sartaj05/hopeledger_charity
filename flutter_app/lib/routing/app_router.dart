@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/session_page.dart';
+import '../features/charities/presentation/charities_page.dart';
+import '../features/charities/presentation/charity_detail_page.dart';
 import '../features/donor/presentation/donor_dashboard_page.dart';
 import '../features/home/presentation/landing_page.dart';
 import '../features/help_requests/presentation/my_help_requests_page.dart';
@@ -27,16 +29,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final authState = ref.read(authControllerProvider);
       final location = state.matchedLocation;
+      final isCharityWorkspace =
+          location == '/charity' || location.startsWith('/charity/');
+      final isSuperAdminWorkspace =
+          location == '/superadmin' || location.startsWith('/superadmin/');
+      final isUserWorkspace =
+          location == '/user' || location.startsWith('/user/');
       final isProtected =
-          location.startsWith('/user') ||
-          location.startsWith('/charity') ||
-          location.startsWith('/superadmin');
+          isUserWorkspace || isCharityWorkspace || isSuperAdminWorkspace;
       final isAuthPage = location == '/login' || location == '/session';
-      final requiredRole = location.startsWith('/charity')
+      final requiredRole = isCharityWorkspace
           ? 'CHARITY'
-          : location.startsWith('/superadmin')
+          : isSuperAdminWorkspace
           ? 'ADMIN'
-          : location.startsWith('/user')
+          : isUserWorkspace
           ? 'NORMAL_USER'
           : null;
 
@@ -61,6 +67,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     },
     routes: [
       GoRoute(path: '/', builder: (context, state) => const LandingPage()),
+      GoRoute(
+        path: '/charities',
+        builder: (context, state) => const CharitiesPage(),
+      ),
+      GoRoute(
+        path: '/charities/:charityId',
+        builder: (context, state) => CharityDetailPage(
+          charityId: int.parse(state.pathParameters['charityId']!),
+        ),
+      ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(
         path: '/session',
