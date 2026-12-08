@@ -56,6 +56,14 @@ class DonationCreateAPIView(generics.CreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def create(self, request, *args, **kwargs):
+        if not settings.DEBUG:
+            return Response(
+                {
+                    "message": "Mock donations are disabled outside development."
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = self.get_serializer(
             data=request.data,
             context={"request": request},

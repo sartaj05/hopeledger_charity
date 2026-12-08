@@ -44,6 +44,26 @@ class RazorpayPaymentTests(APITestCase):
         )
         self.client.force_authenticate(user=self.user)
 
+    @override_settings(DEBUG=False)
+    def test_mock_donation_endpoint_is_disabled_in_production(self):
+        response = self.client.post(
+            reverse("donations:donation_create"),
+            {},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.data["message"],
+            "Mock donations are disabled outside development.",
+        )
+        self.assertFalse(
+            Donation.objects.filter(
+                donor=self.user,
+                status=Donation.DonationStatus.SUCCESS,
+            ).exists()
+        )
+
     @override_settings(RAZORPAY_KEY_SECRET="test-secret")
     def test_signature_verification_accepts_only_matching_signature(self):
         import hashlib
