@@ -1,6 +1,8 @@
 import {
   ArrowLeft,
+  CalendarDays,
   ClipboardList,
+  ImagePlus,
   IndianRupee,
   Send,
   Target,
@@ -14,13 +16,15 @@ const initialFormData = {
   title: "",
   description: "",
   goal_amount: "",
-  is_active: true,
+  start_date: "",
+  end_date: "",
 };
 
 function CreateCharityCampaignPage() {
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState(initialFormData);
+  const [imageFile, setImageFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -31,6 +35,10 @@ function CreateCharityCampaignPage() {
       ...prev,
       [name]: type === "checkbox" ? checked : value,
     }));
+  }
+
+  function handleImageChange(event) {
+    setImageFile(event.target.files?.[0] || null);
   }
 
   function getApiError(err) {
@@ -71,12 +79,17 @@ function CreateCharityCampaignPage() {
     setLoading(true);
 
     try {
-      const payload = {
-        ...formData,
-        goal_amount: Number(formData.goal_amount).toFixed(2),
-      };
+      const payload = new FormData();
+      payload.append("title", formData.title);
+      payload.append("description", formData.description);
+      payload.append("goal_amount", Number(formData.goal_amount).toFixed(2));
+      if (formData.start_date) payload.append("start_date", formData.start_date);
+      if (formData.end_date) payload.append("end_date", formData.end_date);
+      if (imageFile) payload.append("image", imageFile);
 
-      await axiosInstance.post("/charities/campaigns/", payload);
+      await axiosInstance.post("/charities/campaigns/", payload, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
 
       navigate("/charity/campaigns");
     } catch (err) {
@@ -146,6 +159,25 @@ function CreateCharityCampaignPage() {
             placeholder="50000"
           />
 
+          <div className="grid gap-5 md:grid-cols-2">
+            <InputWithIcon
+              label="Start Date"
+              icon={CalendarDays}
+              type="date"
+              name="start_date"
+              value={formData.start_date}
+              onChange={handleChange}
+            />
+            <InputWithIcon
+              label="End Date"
+              icon={CalendarDays}
+              type="date"
+              name="end_date"
+              value={formData.end_date}
+              onChange={handleChange}
+            />
+          </div>
+
           <div>
             <label className="mb-2 block text-sm font-bold text-slate-700">
               Campaign Description
@@ -162,23 +194,10 @@ function CreateCharityCampaignPage() {
             />
           </div>
 
-          <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-200 bg-[#f8fbff] p-4">
-            <input
-              type="checkbox"
-              name="is_active"
-              checked={formData.is_active}
-              onChange={handleChange}
-              className="h-4 w-4 accent-blue-700"
-            />
-
-            <div>
-              <p className="text-sm font-bold text-slate-800">
-                Mark campaign as active
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                Active campaigns can appear for donation after public integration.
-              </p>
-            </div>
+          <label className="block rounded-2xl border border-slate-200 bg-[#f8fbff] p-4 text-sm font-bold text-slate-700">
+            <span className="flex items-center gap-2"><ImagePlus size={17} className="text-blue-700" /> Cover image</span>
+            <input type="file" accept=".jpg,.jpeg,.png,.webp" onChange={handleImageChange} className="mt-3 block w-full text-sm font-medium text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-blue-50 file:px-4 file:py-2 file:font-bold file:text-blue-700" />
+            <span className="mt-2 block text-xs font-medium text-slate-500">Optional JPG, PNG, or WEBP image up to 5 MB.</span>
           </label>
 
           <button
