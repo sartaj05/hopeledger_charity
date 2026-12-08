@@ -61,6 +61,31 @@ class AuthRepository {
     }
   }
 
+  Future<AuthUser?> restoreSession() async {
+    try {
+      final access = await _tokenStorage.readAccessToken();
+      final refresh = await _tokenStorage.readRefreshToken();
+
+      if (access == null ||
+          access.isEmpty ||
+          refresh == null ||
+          refresh.isEmpty) {
+        return null;
+      }
+
+      final user = await loadProfile();
+      await _tokenStorage.saveUser(jsonEncode(user.toJson()));
+      return user;
+    } on AuthFailure {
+      await _tokenStorage.clearSession();
+      return null;
+    } catch (_) {
+      // Plugin initialization can fail in a test host or before secure storage
+      // is available. Treat that as a signed-out state for this launch.
+      return null;
+    }
+  }
+
   Future<void> logout() async {
     final refresh = await _tokenStorage.readRefreshToken();
 

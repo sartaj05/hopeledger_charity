@@ -26,7 +26,7 @@ PostgreSQL port. For an Android emulator, use
 
 ## Current milestone
 
-The foundation and authentication milestone include:
+The foundation, authentication, and session milestone include:
 
 - Material 3 theme and responsive landing screen.
 - GoRouter navigation for the landing and sign-in routes.
@@ -34,10 +34,12 @@ The foundation and authentication milestone include:
 - Secure token storage for access token, refresh token, and profile data.
 - Login integration with `POST /api/accounts/login/`.
 - Logout integration with `POST /api/accounts/logout/`.
+- Automatic access-token refresh through `POST /api/accounts/token/refresh/`.
+- Session restoration from secure storage when the app launches.
 - A signed-in session screen that confirms the returned profile and role.
 - Widget and model tests for the first two milestones.
 
-The next milestone will restore saved sessions and refresh expired access tokens.
+The next milestone will add protected routes and role-specific shells.
 
 ## Planned feature order
 

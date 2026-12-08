@@ -12,6 +12,10 @@ class SessionPage extends ConsumerWidget {
     final authState = ref.watch(authControllerProvider);
     final user = authState.user;
 
+    if (authState.isRestoring) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
     if (user == null) {
       return Scaffold(
         appBar: AppBar(),

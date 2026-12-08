@@ -7,7 +7,7 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(
   AuthController.new,
 );
 
-enum AuthStatus { unauthenticated, authenticated }
+enum AuthStatus { restoring, unauthenticated, authenticated }
 
 class AuthState {
   const AuthState({
@@ -15,6 +15,7 @@ class AuthState {
     this.user,
     this.error,
     this.isSubmitting = false,
+    this.isRestoring = false,
   });
 
   const AuthState.unauthenticated({String? error})
@@ -24,6 +25,7 @@ class AuthState {
   final AuthUser? user;
   final String? error;
   final bool isSubmitting;
+  final bool isRestoring;
 }
 
 class AuthController extends Notifier<AuthState> {
@@ -54,6 +56,20 @@ class AuthController extends Notifier<AuthState> {
       );
       return false;
     }
+  }
+
+  Future<void> restoreSession() async {
+    if (state.status == AuthStatus.authenticated || state.isRestoring) return;
+
+    state = const AuthState(status: AuthStatus.restoring, isRestoring: true);
+
+    final user = await _repository.restoreSession();
+    if (user == null) {
+      state = const AuthState.unauthenticated();
+      return;
+    }
+
+    state = AuthState(status: AuthStatus.authenticated, user: user);
   }
 
   Future<void> logout() async {
