@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.common.file_validation import validate_document_file
 
 from .models import HelpRequest, HelpRequestDocument
 
@@ -287,21 +288,10 @@ class HelpRequestDocumentUploadSerializer(serializers.ModelSerializer):
         )
 
     def validate_file(self, value):
-        max_size_mb = 5
-        max_size_bytes = max_size_mb * 1024 * 1024
-
-        if value.size > max_size_bytes:
-            raise serializers.ValidationError(
-                f"File size cannot be greater than {max_size_mb} MB."
-            )
-
-        allowed_extensions = [".pdf", ".jpg", ".jpeg", ".png"]
-        file_name = value.name.lower()
-
-        if not any(file_name.endswith(ext) for ext in allowed_extensions):
-            raise serializers.ValidationError(
-                "Only PDF, JPG, JPEG, and PNG files are allowed."
-            )
+        try:
+            validate_document_file(value, max_size_mb=5)
+        except ValueError as error:
+            raise serializers.ValidationError(str(error)) from error
 
         return value
 

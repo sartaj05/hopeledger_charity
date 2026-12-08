@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import User
+from apps.common.file_validation import validate_document_file
 
 from .models import CharityCampaign, CharityOrganization, CharityVerificationDocument
 
@@ -247,10 +248,10 @@ class CharityVerificationDocumentSerializer(serializers.ModelSerializer):
         )
 
     def validate_file(self, value):
-        if value.size > 10 * 1024 * 1024:
-            raise serializers.ValidationError("Document cannot be greater than 10 MB.")
-        if not value.name.lower().endswith((".pdf", ".jpg", ".jpeg", ".png")):
-            raise serializers.ValidationError("Only PDF, JPG, JPEG, and PNG files are allowed.")
+        try:
+            validate_document_file(value, max_size_mb=10)
+        except ValueError as error:
+            raise serializers.ValidationError(str(error)) from error
         return value
 
     @extend_schema_field(str)

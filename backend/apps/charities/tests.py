@@ -84,7 +84,11 @@ class CharityPrivacyApiTests(APITestCase):
             {
                 "document_type": "PAN_CARD",
                 "title": "Organization PAN",
-                "file": SimpleUploadedFile("pan.pdf", b"pan proof", content_type="application/pdf"),
+                "file": SimpleUploadedFile(
+                    "pan.pdf",
+                    b"%PDF-1.7\npan proof",
+                    content_type="application/pdf",
+                ),
             },
             format="multipart",
         )
@@ -106,4 +110,25 @@ class CharityPrivacyApiTests(APITestCase):
             reverse("charities:verification_document_download", kwargs={"pk": document_id})
         )
         self.assertEqual(download_response.status_code, status.HTTP_200_OK)
-        self.assertEqual(b"".join(download_response.streaming_content), b"pan proof")
+        self.assertEqual(
+            b"".join(download_response.streaming_content), b"%PDF-1.7\npan proof"
+        )
+
+    def test_verification_document_rejects_spoofed_pdf_upload(self):
+        self.client.force_authenticate(user=self.charity_user)
+        response = self.client.post(
+            reverse("charities:verification_document_list_create"),
+            {
+                "document_type": "PAN_CARD",
+                "title": "Spoofed document",
+                "file": SimpleUploadedFile(
+                    "spoofed.pdf",
+                    b"not a pdf",
+                    content_type="application/pdf",
+                ),
+            },
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("file", response.data)
