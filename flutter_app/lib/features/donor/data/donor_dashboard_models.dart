@@ -107,6 +107,11 @@ class NotificationSummary {
     required this.message,
     required this.isRead,
     required this.createdAt,
+    this.notificationType,
+    this.targetModel,
+    this.targetId,
+    this.targetUrl,
+    this.readAt,
   });
 
   factory NotificationSummary.fromJson(Map<String, dynamic> json) {
@@ -116,6 +121,13 @@ class NotificationSummary {
       message: _text(json['message'], fallback: 'You have a new update.'),
       isRead: _bool(json['is_read']),
       createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
+      notificationType:
+          _nullableText(json['notification_type_label']) ??
+          _nullableText(json['notification_type']),
+      targetModel: _nullableText(json['target_model']),
+      targetId: int.tryParse('${json['target_id'] ?? ''}'),
+      targetUrl: _nullableText(json['target_url']),
+      readAt: DateTime.tryParse('${json['read_at'] ?? ''}'),
     );
   }
 
@@ -124,6 +136,11 @@ class NotificationSummary {
   final String message;
   final bool isRead;
   final DateTime? createdAt;
+  final String? notificationType;
+  final String? targetModel;
+  final int? targetId;
+  final String? targetUrl;
+  final DateTime? readAt;
 }
 
 String _text(Object? value, {required String fallback}) {

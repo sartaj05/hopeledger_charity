@@ -24,6 +24,11 @@ class DonorDashboardPage extends ConsumerWidget {
             icon: const Icon(Icons.account_circle_outlined),
           ),
           IconButton(
+            tooltip: 'Notifications',
+            onPressed: () => context.go('/user/notifications'),
+            icon: const Icon(Icons.notifications_none_outlined),
+          ),
+          IconButton(
             tooltip: 'Sign out',
             onPressed: () async {
               await ref.read(authControllerProvider.notifier).logout();
