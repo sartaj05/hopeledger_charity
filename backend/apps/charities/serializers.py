@@ -357,6 +357,26 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
     def get_is_active(self, obj) -> bool:
         return obj.status == CharityCampaign.CampaignStatus.ACTIVE
 
+    def validate(self, attrs):
+        instance = self.instance
+        goal_amount = attrs.get("goal_amount", instance.goal_amount if instance else None)
+        start_date = attrs.get("start_date", instance.start_date if instance else None)
+        end_date = attrs.get("end_date", instance.end_date if instance else None)
+
+        if goal_amount is not None and goal_amount <= 0:
+            raise serializers.ValidationError(
+                {"goal_amount": "Campaign goal must be greater than zero."}
+            )
+        if instance and goal_amount is not None and goal_amount < instance.collected_amount:
+            raise serializers.ValidationError(
+                {"goal_amount": "Campaign goal cannot be lower than the amount already collected."}
+            )
+        if start_date and end_date and end_date < start_date:
+            raise serializers.ValidationError(
+                {"end_date": "End date must be on or after the start date."}
+            )
+        return attrs
+
     def validate_image(self, value):
         if value.size > 5 * 1024 * 1024:
             raise serializers.ValidationError(
