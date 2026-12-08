@@ -3,6 +3,7 @@ import {
   Bell,
   Building2,
   ClipboardList,
+  FileCheck,
   HandCoins,
   Home,
   LogOut,
@@ -31,6 +32,11 @@ const menuItems = [
     label: "Registration Status",
     path: "/charity/profile",
     icon: BadgeCheck,
+  },
+  {
+    label: "KYC Documents",
+    path: "/charity/documents",
+    icon: FileCheck,
   },
   {
     label: "Create Campaign",
