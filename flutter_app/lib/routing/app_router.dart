@@ -1,13 +1,58 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/session_page.dart';
 import '../features/home/presentation/landing_page.dart';
+import '../features/shell/presentation/role_home_page.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
-  return GoRouter(
+  final refresh = ValueNotifier<int>(0);
+  ref.listen(authControllerProvider, (previous, next) {
+    refresh.value++;
+  });
+  ref.onDispose(refresh.dispose);
+
+  final router = GoRouter(
     initialLocation: '/',
+    refreshListenable: refresh,
+    redirect: (context, state) {
+      final authState = ref.read(authControllerProvider);
+      final location = state.matchedLocation;
+      final isProtected =
+          location.startsWith('/user') ||
+          location.startsWith('/charity') ||
+          location.startsWith('/superadmin');
+      final isAuthPage = location == '/login' || location == '/session';
+      final requiredRole = location.startsWith('/charity')
+          ? 'CHARITY'
+          : location.startsWith('/superadmin')
+          ? 'ADMIN'
+          : location.startsWith('/user')
+          ? 'NORMAL_USER'
+          : null;
+
+      if (authState.status == AuthStatus.authenticated && isAuthPage) {
+        return roleHomePath(authState.user!.role);
+      }
+
+      if (isProtected && authState.status != AuthStatus.authenticated) {
+        return '/login';
+      }
+
+      if (requiredRole != null &&
+          authState.status == AuthStatus.authenticated) {
+        final role = authState.user!.role;
+        final allowed = requiredRole == 'ADMIN'
+            ? role == 'SUPERADMIN' || role == 'VERIFICATION_OFFICER'
+            : role == requiredRole;
+        if (!allowed) return roleHomePath(role);
+      }
+
+      return null;
+    },
     routes: [
       GoRoute(path: '/', builder: (context, state) => const LandingPage()),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
@@ -15,6 +60,30 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/session',
         builder: (context, state) => const SessionPage(),
       ),
+      GoRoute(path: '/user', redirect: (context, state) => '/user/dashboard'),
+      GoRoute(
+        path: '/user/dashboard',
+        builder: (context, state) => const RoleHomePage(role: 'NORMAL_USER'),
+      ),
+      GoRoute(
+        path: '/charity',
+        redirect: (context, state) => '/charity/dashboard',
+      ),
+      GoRoute(
+        path: '/charity/dashboard',
+        builder: (context, state) => const RoleHomePage(role: 'CHARITY'),
+      ),
+      GoRoute(
+        path: '/superadmin',
+        redirect: (context, state) => '/superadmin/dashboard',
+      ),
+      GoRoute(
+        path: '/superadmin/dashboard',
+        builder: (context, state) => const RoleHomePage(role: 'SUPERADMIN'),
+      ),
     ],
   );
+
+  ref.onDispose(router.dispose);
+  return router;
 });

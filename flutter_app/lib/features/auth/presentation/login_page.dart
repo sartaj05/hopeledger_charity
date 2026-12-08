@@ -117,8 +117,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                         password: _passwordController.text,
                                       );
 
-                                  if (success && context.mounted) {
-                                    context.go('/session');
+                                  final user = ref
+                                      .read(authControllerProvider)
+                                      .user;
+                                  if (success &&
+                                      user != null &&
+                                      context.mounted) {
+                                    context.go(roleHomePath(user.role));
                                   }
                                 },
                           child: authState.isSubmitting

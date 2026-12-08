@@ -9,6 +9,18 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(
 
 enum AuthStatus { restoring, unauthenticated, authenticated }
 
+String roleHomePath(String role) {
+  switch (role) {
+    case 'CHARITY':
+      return '/charity/dashboard';
+    case 'SUPERADMIN':
+    case 'VERIFICATION_OFFICER':
+      return '/superadmin/dashboard';
+    default:
+      return '/user/dashboard';
+  }
+}
+
 class AuthState {
   const AuthState({
     required this.status,

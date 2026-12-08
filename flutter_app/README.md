@@ -26,7 +26,7 @@ PostgreSQL port. For an Android emulator, use
 
 ## Current milestone
 
-The foundation, authentication, and session milestone include:
+The foundation, authentication, session, and role-shell milestones include:
 
 - Material 3 theme and responsive landing screen.
 - GoRouter navigation for the landing and sign-in routes.
@@ -37,9 +37,11 @@ The foundation, authentication, and session milestone include:
 - Automatic access-token refresh through `POST /api/accounts/token/refresh/`.
 - Session restoration from secure storage when the app launches.
 - A signed-in session screen that confirms the returned profile and role.
+- Protected donor, charity, and administration routes.
+- Responsive role-specific workspace shells.
 - Widget and model tests for the first two milestones.
 
-The next milestone will add protected routes and role-specific shells.
+The next milestone will connect the donor dashboard to the existing dashboard API.
 
 ## Planned feature order
 
