@@ -42,6 +42,7 @@ docs/
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Project guide](docs/PROJECT_GUIDE.md)
 - [Deployment](DEPLOYMENT.md)
 - [Backend testing](backend/TESTING.md)
 

@@ -217,6 +217,12 @@ celerybeat.pid
 # DOCUMENTS GENERATED LATER
 # ============================================================
 
+# Office documents are maintained outside the source repository. Keep project
+# guidance in Markdown under docs/ so it can be reviewed and versioned cleanly.
+*.docx
+*.doc
+*.rtf
+
 generated_reports/
 project_reports/
 backend/generated_reports/
