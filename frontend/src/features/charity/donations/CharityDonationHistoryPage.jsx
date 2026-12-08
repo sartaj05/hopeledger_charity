@@ -11,6 +11,8 @@ function CharityDonationHistoryPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
   const [selectedDonation, setSelectedDonation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -54,6 +56,9 @@ function CharityDonationHistoryPage() {
   const filteredDonations = donations.filter((donation) => {
     if (statusFilter !== "ALL" && donation.status !== statusFilter) return false;
     if (typeFilter !== "ALL" && donation.donation_type !== typeFilter) return false;
+    const donationDate = new Date(donation.donated_at || donation.created_at);
+    if (fromDate && donationDate < new Date(`${fromDate}T00:00:00`)) return false;
+    if (toDate && donationDate > new Date(`${toDate}T23:59:59`)) return false;
     if (!searchTerm.trim()) return true;
     const search = searchTerm.toLowerCase();
     return [donation.transaction_id, donation.donor_email, donation.receiver_name, donation.campaign_title, donation.help_request_title, donation.status]
@@ -85,6 +90,8 @@ function CharityDonationHistoryPage() {
           <div className="relative min-w-0 flex-1"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} /><input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Search transaction, donor, campaign..." className="w-full rounded-full border border-slate-300 py-3 pl-11 pr-4 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" /></div>
           <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 outline-none"><option value="ALL">All types</option><option value="CAMPAIGN">Campaign</option><option value="CHARITY">Charity</option><option value="HELP_REQUEST">Help request</option></select>
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 outline-none"><option value="ALL">All status</option><option value="SUCCESS">Successful</option><option value="PENDING">Pending</option><option value="FAILED">Failed</option></select>
+          <label className="flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">From <input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} aria-label="Received donations from date" className="bg-transparent font-medium outline-none" /></label>
+          <label className="flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">To <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} aria-label="Received donations to date" className="bg-transparent font-medium outline-none" /></label>
         </div>
       </section>
       <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
