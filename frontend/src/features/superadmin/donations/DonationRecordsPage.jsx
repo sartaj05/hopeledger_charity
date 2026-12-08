@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   ClipboardList,
+  Download,
   HandCoins,
   IndianRupee,
   RefreshCw,
@@ -28,6 +29,7 @@ function DonationRecordsPage() {
   const [error, setError] = useState("");
   const [refundTarget, setRefundTarget] = useState(null);
   const [refundLoading, setRefundLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   async function fetchDonationRecords() {
     try {
@@ -97,6 +99,33 @@ function DonationRecordsPage() {
     }
   }
 
+  async function exportDonationRecords() {
+    try {
+      setExporting(true);
+      const queryParams = new URLSearchParams();
+      if (typeFilter !== "ALL") queryParams.append("donation_type", typeFilter);
+      if (statusFilter !== "ALL") queryParams.append("status", statusFilter);
+      if (searchTerm.trim()) queryParams.append("search", searchTerm.trim());
+      const query = queryParams.toString();
+      const response = await axiosInstance.get(
+        query ? `/donations/admin/export.csv?${query}` : "/donations/admin/export.csv",
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "admin-donations.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Unable to export donation records.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   useEffect(() => {
     fetchDonationRecords();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,14 +178,16 @@ function DonationRecordsPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={fetchDonationRecords}
-          className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
-        >
-          <RefreshCw size={17} />
-          Refresh
-        </button>
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button type="button" onClick={exportDonationRecords} disabled={exporting} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            <Download size={17} />
+            {exporting ? "Exporting..." : "Export CSV"}
+          </button>
+          <button type="button" onClick={fetchDonationRecords} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">
+            <RefreshCw size={17} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
