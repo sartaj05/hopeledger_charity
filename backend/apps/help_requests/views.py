@@ -112,7 +112,7 @@ class HelpRequestCreateListAPIView(generics.ListCreateAPIView):
     def get_queryset(self):
         return HelpRequest.objects.filter(
             requester=self.request.user
-        ).order_by("-created_at")
+        ).prefetch_related("documents").order_by("-created_at")
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
@@ -168,7 +168,7 @@ class MyHelpRequestListAPIView(generics.ListAPIView):
     def get_queryset(self):
         return HelpRequest.objects.filter(
             requester=self.request.user
-        ).order_by("-created_at")
+        ).prefetch_related("documents").order_by("-created_at")
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)

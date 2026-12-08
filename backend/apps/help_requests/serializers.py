@@ -162,6 +162,7 @@ class HelpRequestListSerializer(serializers.ModelSerializer):
     )
     funding_percentage = serializers.FloatField(read_only=True)
     can_receive_donations = serializers.BooleanField(read_only=True)
+    documents = HelpRequestDocumentSerializer(many=True, read_only=True)
 
     class Meta:
         model = HelpRequest
@@ -190,6 +191,7 @@ class HelpRequestListSerializer(serializers.ModelSerializer):
             "is_urgent",
             "is_blocked",
             "can_receive_donations",
+            "documents",
             "created_at",
             "updated_at",
         )
