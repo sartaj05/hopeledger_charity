@@ -1,4 +1,5 @@
 from django.urls import reverse
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -28,6 +29,7 @@ class HelpRequestDocumentSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    @extend_schema_field(str)
     def get_download_url(self, obj) -> str:
         request = self.context.get("request")
         path = reverse(

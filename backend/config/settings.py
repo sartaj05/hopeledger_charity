@@ -337,6 +337,8 @@ SPECTACULAR_SETTINGS = {
         "DonationStatus": "apps.donations.models.Donation.DonationStatus",
         "DonationType": "apps.donations.models.Donation.DonationType",
         "FraudStatus": "apps.fraud.models.FraudAlert.Status",
+        "CharityVerificationDocumentType": "apps.charities.models.CharityVerificationDocument.DocumentType",
+        "HelpRequestDocumentType": "apps.help_requests.models.HelpRequestDocument.DocumentType",
     },
 }
 

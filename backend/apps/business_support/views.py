@@ -2,6 +2,7 @@ from django.utils import timezone
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema_field
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
@@ -41,6 +42,7 @@ class SupportTicketSerializer(serializers.ModelSerializer):
             "status", "resolution_note", "resolved_at", "created_at", "updated_at",
         )
 
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
     def get_messages(self, obj):
         return SupportTicketMessageSerializer(
             obj.messages.all(), many=True, context=self.context

@@ -1,6 +1,7 @@
 import re
 
 from django.urls import reverse
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -208,6 +209,7 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
+    @extend_schema_field(str)
     def get_certificate_download_url(self, obj):
         if not obj.certificate_document:
             return None
@@ -251,6 +253,7 @@ class CharityVerificationDocumentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Only PDF, JPG, JPEG, and PNG files are allowed.")
         return value
 
+    @extend_schema_field(str)
     def get_download_url(self, obj):
         request = self.context.get("request")
         path = reverse("charities:verification_document_download", kwargs={"pk": obj.id})
