@@ -945,7 +945,7 @@ class PublicLedgerExportAPIView(APIView):
                     entry.donated_at,
                     entry.donor_display_name,
                     entry.receiver_display_name,
-                    entry.get_donation_type_display(),
+                    entry.donation.get_donation_type_display(),
                     entry.amount,
                 ]
             )
