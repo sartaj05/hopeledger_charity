@@ -323,23 +323,31 @@ class _RequestCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (request.verificationStatus != 'CLOSED') ...[
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: OutlinedButton.icon(
-                  onPressed: closing ? null : onClose,
-                  icon: closing
-                      ? const SizedBox(
-                          width: 17,
-                          height: 17,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.close),
-                  label: Text(closing ? 'Closing...' : 'Close request'),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      context.go('/user/help-requests/${request.id}/documents'),
+                  icon: const Icon(Icons.folder_outlined),
+                  label: const Text('Documents'),
                 ),
-              ),
-            ],
+                if (request.verificationStatus != 'CLOSED')
+                  OutlinedButton.icon(
+                    onPressed: closing ? null : onClose,
+                    icon: closing
+                        ? const SizedBox(
+                            width: 17,
+                            height: 17,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.close),
+                    label: Text(closing ? 'Closing...' : 'Close request'),
+                  ),
+              ],
+            ),
           ],
         ),
       ),

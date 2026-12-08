@@ -1,5 +1,8 @@
 import 'package:dio/dio.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'dart:typed_data';
 
 import '../../../core/network/api_client.dart';
 import '../../donor/data/donor_dashboard_models.dart';
@@ -41,6 +44,66 @@ class HelpRequestRepository {
       throw HelpRequestFailure(_messageFromDio(error));
     }
   }
+
+  Future<HelpRequestDocumentSummary> uploadDocument({
+    required int requestId,
+    required String documentType,
+    required String title,
+    required PlatformFile file,
+  }) async {
+    final fileSize = file.lengthSync() ?? await file.length();
+    if (fileSize != null && fileSize > 5 * 1024 * 1024) {
+      throw const HelpRequestFailure('File size must be 5 MB or smaller.');
+    }
+
+    try {
+      final bytes = await file.readAsBytes();
+      final response = await _apiClient.dio.post(
+        '/help-requests/my/$requestId/documents/upload/',
+        data: FormData.fromMap({
+          'document_type': documentType,
+          'title': title.trim(),
+          'file': MultipartFile.fromBytes(bytes, filename: file.name),
+        }),
+      );
+      return HelpRequestDocumentSummary.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw HelpRequestFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<String> downloadDocument({
+    required int requestId,
+    required HelpRequestDocumentSummary document,
+  }) async {
+    try {
+      final response = await _apiClient.dio.get<List<int>>(
+        '/help-requests/$requestId/documents/${document.id}/download/',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final bytes = Uint8List.fromList(response.data ?? const <int>[]);
+      if (bytes.isEmpty) {
+        throw const HelpRequestFailure('Downloaded file is empty.');
+      }
+
+      final fileName = _fileNameFromHeaders(
+        response.headers.value('content-disposition'),
+        document.title,
+      );
+      final extension = _fileExtension(fileName);
+      final name = extension == null
+          ? fileName
+          : fileName.substring(0, fileName.length - extension.length - 1);
+      return FileSaver.instance.saveFile(
+        name: name,
+        bytes: bytes,
+        fileExtension: extension ?? 'bin',
+        mimeType: _mimeType(extension),
+      );
+    } on DioException catch (error) {
+      throw HelpRequestFailure(_messageFromDio(error));
+    }
+  }
 }
 
 class HelpRequestFailure implements Exception {
@@ -75,4 +138,35 @@ String _messageFromDio(DioException error) {
   if (detail is List && detail.isNotEmpty) return '${detail.first}';
   if (detail != null && '$detail'.trim().isNotEmpty) return '$detail';
   return 'Unable to load your help requests. Please try again.';
+}
+
+String _fileNameFromHeaders(String? header, String fallback) {
+  if (header == null) return _safeFileName(fallback);
+  final match = RegExp(r'filename="?([^";]+)"?').firstMatch(header);
+  return _safeFileName(match?.group(1) ?? fallback);
+}
+
+String _safeFileName(String value) {
+  final clean = value.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_').trim();
+  return clean.isEmpty ? 'supporting-document' : clean;
+}
+
+String? _fileExtension(String fileName) {
+  final dot = fileName.lastIndexOf('.');
+  if (dot <= 0 || dot == fileName.length - 1) return null;
+  return fileName.substring(dot + 1).toLowerCase();
+}
+
+MimeType _mimeType(String? extension) {
+  switch (extension) {
+    case 'pdf':
+      return MimeType.pdf;
+    case 'jpg':
+    case 'jpeg':
+      return MimeType.jpeg;
+    case 'png':
+      return MimeType.png;
+    default:
+      return MimeType.other;
+  }
 }

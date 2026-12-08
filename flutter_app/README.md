@@ -44,9 +44,10 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Notification search, read/unread filtering, mark-one-read, mark-all-read, and delete actions.
 - Authenticated help-request listing, funding progress, status badges, and close-request action.
 - Help-request creation with category-specific business/livelihood validation.
+- Supporting-document upload with PDF/image filtering, 5 MB validation, and authenticated download.
 - Widget and model tests for the first two milestones.
 
-The next milestone will add help-request document upload and secure download.
+The next milestone will add public charity discovery and profiles.
 
 ## Planned feature order
 
