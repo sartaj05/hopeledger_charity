@@ -1,0 +1,52 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hopeledger_app/features/donor/data/donor_dashboard_models.dart';
+
+void main() {
+  test('computes donor dashboard totals from Django response fields', () {
+    final data = DonorDashboardData(
+      helpRequests: [
+        HelpRequestSummary.fromJson({
+          'id': 1,
+          'title': 'School fees',
+          'verification_status': 'PENDING',
+          'required_amount': '1000.00',
+          'received_amount': '250.00',
+          'is_urgent': true,
+          'created_at': '2026-12-08T10:00:00Z',
+        }),
+        HelpRequestSummary.fromJson({
+          'id': 2,
+          'title': 'Medical support',
+          'verification_status': 'VERIFIED',
+          'required_amount': 2000,
+          'received_amount': 1200,
+          'is_urgent': false,
+        }),
+      ],
+      donations: [
+        DonationSummary.fromJson({
+          'id': 5,
+          'transaction_id': 'HL-5',
+          'amount': '75.50',
+          'status': 'SUCCESS',
+          'donation_type': 'CHARITY',
+          'charity_name': 'Hope Foundation',
+        }),
+      ],
+      notifications: [
+        NotificationSummary.fromJson({
+          'id': 7,
+          'title': 'Request verified',
+          'message': 'Your request was verified.',
+          'is_read': false,
+        }),
+      ],
+    );
+
+    expect(data.pendingRequests, 1);
+    expect(data.verifiedRequests, 1);
+    expect(data.totalDonated, 75.5);
+    expect(data.donations.single.destination, 'Hope Foundation');
+    expect(data.notifications.single.isRead, isFalse);
+  });
+}

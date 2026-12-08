@@ -1,0 +1,463 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../auth/application/auth_controller.dart';
+import '../application/donor_dashboard_provider.dart';
+import '../data/donor_dashboard_models.dart';
+
+class DonorDashboardPage extends ConsumerWidget {
+  const DonorDashboardPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final dashboard = ref.watch(donorDashboardProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('HopeLedger'),
+        actions: [
+          IconButton(
+            tooltip: 'Sign out',
+            onPressed: () async {
+              await ref.read(authControllerProvider.notifier).logout();
+              if (context.mounted) context.go('/');
+            },
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+      body: dashboard.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => _DashboardError(
+          message: 'Unable to load your dashboard right now.',
+          onRetry: () => ref.invalidate(donorDashboardProvider),
+        ),
+        data: (data) => _DashboardContent(data: data),
+      ),
+    );
+  }
+}
+
+class _DashboardContent extends StatelessWidget {
+  const _DashboardContent({required this.data});
+
+  final DonorDashboardData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 960),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _WelcomeCard(data: data),
+                const SizedBox(height: 24),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 760 ? 4 : 2;
+                    final spacing = 14 * (columns - 1);
+                    final width = (constraints.maxWidth - spacing) / columns;
+                    final stats = [
+                      _StatItem(
+                        label: 'Total requests',
+                        value: '${data.helpRequests.length}',
+                        icon: Icons.assignment_outlined,
+                      ),
+                      _StatItem(
+                        label: 'Pending review',
+                        value: '${data.pendingRequests}',
+                        icon: Icons.pending_actions_outlined,
+                      ),
+                      _StatItem(
+                        label: 'Verified requests',
+                        value: '${data.verifiedRequests}',
+                        icon: Icons.verified_outlined,
+                      ),
+                      _StatItem(
+                        label: 'Total donated',
+                        value: _money(data.totalDonated),
+                        icon: Icons.volunteer_activism_outlined,
+                      ),
+                    ];
+
+                    return Wrap(
+                      spacing: 14,
+                      runSpacing: 14,
+                      children: [
+                        for (final stat in stats)
+                          SizedBox(
+                            width: width,
+                            child: _StatCard(stat: stat),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 24),
+                _SectionCard(
+                  title: 'Recent notifications',
+                  icon: Icons.notifications_none_outlined,
+                  child: data.notifications.isEmpty
+                      ? const _EmptyState(text: 'You are all caught up.')
+                      : Column(
+                          children: [
+                            for (final notification in data.notifications)
+                              _NotificationTile(notification: notification),
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 24),
+                _SectionCard(
+                  title: 'My help requests',
+                  icon: Icons.assignment_outlined,
+                  child: data.helpRequests.isEmpty
+                      ? const _EmptyState(
+                          text: 'Your help requests will appear here.',
+                        )
+                      : Column(
+                          children: [
+                            for (final request in data.helpRequests.take(3))
+                              _HelpRequestTile(request: request),
+                          ],
+                        ),
+                ),
+                const SizedBox(height: 24),
+                _SectionCard(
+                  title: 'Recent donations',
+                  icon: Icons.volunteer_activism_outlined,
+                  child: data.donations.isEmpty
+                      ? const _EmptyState(
+                          text: 'Your donation history will appear here.',
+                        )
+                      : Column(
+                          children: [
+                            for (final donation in data.donations.take(3))
+                              _DonationTile(donation: donation),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WelcomeCard extends StatelessWidget {
+  const _WelcomeCard({required this.data});
+
+  final DonorDashboardData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isWide = constraints.maxWidth >= 650;
+            final copy = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Donor workspace',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'Create requests, follow verification, and keep every contribution visible in one place.',
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Colors.blueGrey.shade700,
+                    height: 1.5,
+                  ),
+                ),
+              ],
+            );
+            final trust = Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.shield_outlined, color: AppTheme.primary),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      '${data.verifiedRequests} verified request${data.verifiedRequests == 1 ? '' : 's'} in your history',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            );
+
+            if (isWide) {
+              return Row(
+                children: [
+                  Expanded(child: copy),
+                  const SizedBox(width: 24),
+                  SizedBox(width: 260, child: trust),
+                ],
+              );
+            }
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [copy, const SizedBox(height: 20), trust],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _StatItem {
+  const _StatItem({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+}
+
+class _StatCard extends StatelessWidget {
+  const _StatCard({required this.stat});
+
+  final _StatItem stat;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(stat.icon, color: AppTheme.primary),
+            const SizedBox(height: 16),
+            Text(
+              stat.label,
+              style: Theme.of(
+                context,
+              ).textTheme.labelLarge?.copyWith(color: Colors.blueGrey.shade600),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              stat.value,
+              style: Theme.of(
+                context,
+              ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    required this.title,
+    required this.icon,
+    required this.child,
+  });
+
+  final String title;
+  final IconData icon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, color: AppTheme.primary),
+                const SizedBox(width: 10),
+                Text(
+                  title,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _NotificationTile extends StatelessWidget {
+  const _NotificationTile({required this.notification});
+
+  final NotificationSummary notification;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      decoration: BoxDecoration(
+        color: notification.isRead ? null : AppTheme.pageBackground,
+        border: Border(bottom: BorderSide(color: Colors.blueGrey.shade50)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            notification.title,
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(notification.message),
+          const SizedBox(height: 5),
+          Text(
+            _date(notification.createdAt),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: Colors.blueGrey.shade500),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HelpRequestTile extends StatelessWidget {
+  const _HelpRequestTile({required this.request});
+
+  final HelpRequestSummary request;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        request.isUrgent ? Icons.priority_high : Icons.assignment_outlined,
+        color: request.isUrgent ? Colors.deepOrange : AppTheme.primary,
+      ),
+      title: Text(
+        request.title,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: Text(
+        '${request.verificationStatus} · ${_money(request.receivedAmount)} of ${_money(request.requiredAmount)}',
+      ),
+      trailing: const Icon(Icons.chevron_right),
+    );
+  }
+}
+
+class _DonationTile extends StatelessWidget {
+  const _DonationTile({required this.donation});
+
+  final DonationSummary donation;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(
+        Icons.volunteer_activism_outlined,
+        color: AppTheme.primary,
+      ),
+      title: Text(
+        donation.destination,
+        style: const TextStyle(fontWeight: FontWeight.w700),
+      ),
+      subtitle: Text('${donation.status} · ${_date(donation.donatedAt)}'),
+      trailing: Text(
+        _money(donation.amount),
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w800,
+          color: AppTheme.primary,
+        ),
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppTheme.pageBackground,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Text(text, textAlign: TextAlign.center),
+    );
+  }
+}
+
+class _DashboardError extends StatelessWidget {
+  const _DashboardError({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.cloud_off_outlined, size: 44),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _money(double value) => '₹${value.toStringAsFixed(2)}';
+
+String _date(DateTime? value) {
+  if (value == null) return 'Recently';
+  final day = value.day.toString().padLeft(2, '0');
+  final month = value.month.toString().padLeft(2, '0');
+  return '$day/$month/${value.year}';
+}
