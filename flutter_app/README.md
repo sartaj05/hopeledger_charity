@@ -26,7 +26,7 @@ PostgreSQL port. For an Android emulator, use
 
 ## Current milestone
 
-The foundation, authentication, session, role-shell, donor-dashboard, profile, and notification milestones include:
+The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, and help-request milestones include:
 
 - Material 3 theme and responsive landing screen.
 - GoRouter navigation for the landing and sign-in routes.
@@ -42,9 +42,10 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, a
 - Donor dashboard data from help requests, donations, and notifications APIs.
 - Profile loading, username/phone/address updates, and password changes.
 - Notification search, read/unread filtering, mark-one-read, mark-all-read, and delete actions.
+- Authenticated help-request listing, funding progress, status badges, and close-request action.
 - Widget and model tests for the first two milestones.
 
-The next milestone will add authenticated help-request listing and details.
+The next milestone will add authenticated help-request creation.
 
 ## Planned feature order
 

@@ -11,6 +11,19 @@ void main() {
           'verification_status': 'PENDING',
           'required_amount': '1000.00',
           'received_amount': '250.00',
+          'remaining_amount': '750.00',
+          'funding_percentage': 25,
+          'category': 'EDUCATION',
+          'city': 'Pune',
+          'state': 'Maharashtra',
+          'documents': [
+            {
+              'id': 12,
+              'document_type': 'IDENTITY',
+              'title': 'Identity proof',
+              'is_verified': false,
+            },
+          ],
           'is_urgent': true,
           'created_at': '2026-12-08T10:00:00Z',
         }),
@@ -46,6 +59,8 @@ void main() {
     expect(data.pendingRequests, 1);
     expect(data.verifiedRequests, 1);
     expect(data.totalDonated, 75.5);
+    expect(data.helpRequests.first.remainingAmount, 750);
+    expect(data.helpRequests.first.documents.single.title, 'Identity proof');
     expect(data.donations.single.destination, 'Hope Foundation');
     expect(data.notifications.single.isRead, isFalse);
   });

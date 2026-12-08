@@ -30,6 +30,15 @@ class HelpRequestSummary {
     required this.receivedAmount,
     required this.isUrgent,
     required this.createdAt,
+    this.category,
+    this.city,
+    this.state,
+    this.remainingAmount = 0,
+    this.fundingPercentage = 0,
+    this.isPublic = false,
+    this.isBlocked = false,
+    this.canReceiveDonations = false,
+    this.documents = const [],
   });
 
   factory HelpRequestSummary.fromJson(Map<String, dynamic> json) {
@@ -44,6 +53,15 @@ class HelpRequestSummary {
       receivedAmount: _number(json['received_amount']),
       isUrgent: _bool(json['is_urgent']),
       createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
+      category: _nullableText(json['category']),
+      city: _nullableText(json['city']),
+      state: _nullableText(json['state']),
+      remainingAmount: _number(json['remaining_amount']),
+      fundingPercentage: _number(json['funding_percentage']),
+      isPublic: _bool(json['is_public']),
+      isBlocked: _bool(json['is_blocked']),
+      canReceiveDonations: _bool(json['can_receive_donations']),
+      documents: _documents(json['documents']),
     );
   }
 
@@ -53,6 +71,69 @@ class HelpRequestSummary {
   final double requiredAmount;
   final double receivedAmount;
   final bool isUrgent;
+  final DateTime? createdAt;
+  final String? category;
+  final String? city;
+  final String? state;
+  final double remainingAmount;
+  final double fundingPercentage;
+  final bool isPublic;
+  final bool isBlocked;
+  final bool canReceiveDonations;
+  final List<HelpRequestDocumentSummary> documents;
+
+  HelpRequestSummary copyWith({
+    String? verificationStatus,
+    bool? isPublic,
+    bool? canReceiveDonations,
+  }) {
+    return HelpRequestSummary(
+      id: id,
+      title: title,
+      verificationStatus: verificationStatus ?? this.verificationStatus,
+      requiredAmount: requiredAmount,
+      receivedAmount: receivedAmount,
+      isUrgent: isUrgent,
+      createdAt: createdAt,
+      category: category,
+      city: city,
+      state: state,
+      remainingAmount: remainingAmount,
+      fundingPercentage: fundingPercentage,
+      isPublic: isPublic ?? this.isPublic,
+      isBlocked: isBlocked,
+      canReceiveDonations: canReceiveDonations ?? this.canReceiveDonations,
+      documents: documents,
+    );
+  }
+}
+
+class HelpRequestDocumentSummary {
+  const HelpRequestDocumentSummary({
+    required this.id,
+    required this.documentType,
+    required this.title,
+    required this.downloadUrl,
+    required this.isVerified,
+    required this.createdAt,
+  });
+
+  factory HelpRequestDocumentSummary.fromJson(Map<String, dynamic> json) {
+    return HelpRequestDocumentSummary(
+      id: int.tryParse('${json['id'] ?? 0}') ?? 0,
+      documentType: _text(json['document_type'], fallback: 'DOCUMENT'),
+      title: _text(json['title'], fallback: 'Supporting document'),
+      downloadUrl: _nullableText(json['download_url']),
+      isVerified: _bool(json['is_verified']),
+      createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
+    );
+  }
+
+  final int id;
+  final String documentType;
+  final String title;
+  final String? downloadUrl;
+  final bool isVerified;
   final DateTime? createdAt;
 }
 
@@ -154,6 +235,20 @@ String? _nullableText(Object? value) {
 }
 
 double _number(Object? value) => double.tryParse('$value') ?? 0;
+
+List<HelpRequestDocumentSummary> _documents(Object? value) {
+  if (value is! List) return const [];
+  return value
+      .map((item) {
+        if (item is Map<String, dynamic>) return item;
+        if (item is Map) {
+          return item.map((key, value) => MapEntry('$key', value));
+        }
+        return <String, dynamic>{};
+      })
+      .map(HelpRequestDocumentSummary.fromJson)
+      .toList();
+}
 
 bool _bool(Object? value) {
   if (value is bool) return value;
