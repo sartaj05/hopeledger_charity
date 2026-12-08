@@ -15,6 +15,10 @@ function ProfilePage() {
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpMessage, setOtpMessage] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -76,6 +80,44 @@ function ProfilePage() {
       setError(getApiError(err));
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function requestPhoneVerification() {
+    setOtpSending(true);
+    setOtpMessage("");
+    setError("");
+
+    try {
+      const response = await axiosInstance.post("/accounts/phone/request/", {
+        phone_number: form.phone_number,
+      });
+      const debugSuffix = response.data.debug_code
+        ? ` Development code: ${response.data.debug_code}`
+        : "";
+      setOtpMessage(`${response.data.message}${debugSuffix}`);
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setOtpSending(false);
+    }
+  }
+
+  async function verifyPhone(event) {
+    event.preventDefault();
+    setOtpVerifying(true);
+    setOtpMessage("");
+    setError("");
+
+    try {
+      await axiosInstance.post("/accounts/phone/verify/", { code: otp });
+      setProfile((current) => ({ ...current, phone_verified: true }));
+      setOtp("");
+      setOtpMessage("Mobile number verified successfully.");
+    } catch (err) {
+      setError(getApiError(err));
+    } finally {
+      setOtpVerifying(false);
     }
   }
 
@@ -153,6 +195,52 @@ function ProfilePage() {
               onChange={updateField}
               placeholder="10-digit Indian mobile number"
             />
+            {!profile?.phone_verified && (
+              <div className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-bold text-slate-900">
+                      Verify your mobile number
+                    </p>
+                    <p className="mt-1 text-xs leading-5 text-slate-600">
+                      We will send a six-digit code to your account email.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={requestPhoneVerification}
+                    disabled={otpSending || !form.phone_number}
+                    className="rounded-full bg-blue-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
+                  >
+                    {otpSending ? "Sending..." : "Send code"}
+                  </button>
+                </div>
+                {otpMessage && (
+                  <p className="mt-3 text-xs font-medium text-blue-800">
+                    {otpMessage}
+                  </p>
+                )}
+                <form onSubmit={verifyPhone} className="mt-4 flex gap-3">
+                  <input
+                    value={otp}
+                    onChange={(event) => setOtp(event.target.value)}
+                    inputMode="numeric"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    placeholder="6-digit code"
+                    aria-label="Mobile verification code"
+                    className="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-4 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+                  />
+                  <button
+                    type="submit"
+                    disabled={otpVerifying || otp.length !== 6}
+                    className="rounded-full border border-blue-700 px-4 py-2.5 text-xs font-bold text-blue-700 hover:bg-white disabled:border-slate-300 disabled:text-slate-400"
+                  >
+                    {otpVerifying ? "Checking..." : "Verify"}
+                  </button>
+                </form>
+              </div>
+            )}
             <label className="block text-sm font-bold text-slate-700">
               Address
               <textarea

@@ -351,6 +351,17 @@ class UserProfileSerializer(serializers.ModelSerializer):
             )
 
         return value
+
+    def validate_phone_number(self, value):
+        if not value:
+            return value
+        return RegisterSerializer.normalize_indian_phone(value)
+
+    def update(self, instance, validated_data):
+        phone_number = validated_data.get("phone_number", instance.phone_number)
+        if phone_number != instance.phone_number:
+            validated_data["phone_verified"] = False
+        return super().update(instance, validated_data)
         
         
 from rest_framework import serializers

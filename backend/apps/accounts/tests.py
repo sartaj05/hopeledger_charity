@@ -64,6 +64,29 @@ class AccountApiTests(APITestCase):
         self.assertEqual(user.phone_number, "9876543210")
         self.assertEqual(user.address, "Updated HopeLedger address")
 
+    def test_changing_phone_number_clears_previous_verification(self):
+        user = User.objects.create_user(
+            email="phone-change@example.com",
+            username="phone-change",
+            password="StrongPass123!",
+            phone_number="9876543210",
+            phone_verified=True,
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.patch(
+            reverse("accounts:profile"),
+            {"phone_number": "9876543211"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertEqual(user.phone_number, "9876543211")
+        self.assertFalse(user.phone_verified)
+
     def test_charity_registration_stores_indian_kyc_references(self):
         response = self.client.post(
             reverse("accounts:register"),
