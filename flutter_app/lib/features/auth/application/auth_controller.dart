@@ -84,6 +84,10 @@ class AuthController extends Notifier<AuthState> {
     state = AuthState(status: AuthStatus.authenticated, user: user);
   }
 
+  void setUser(AuthUser user) {
+    state = AuthState(status: AuthStatus.authenticated, user: user);
+  }
+
   Future<void> logout() async {
     await _repository.logout();
     state = const AuthState.unauthenticated();

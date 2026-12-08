@@ -19,6 +19,11 @@ class DonorDashboardPage extends ConsumerWidget {
         title: const Text('HopeLedger'),
         actions: [
           IconButton(
+            tooltip: 'Profile settings',
+            onPressed: () => context.go('/user/profile'),
+            icon: const Icon(Icons.account_circle_outlined),
+          ),
+          IconButton(
             tooltip: 'Sign out',
             onPressed: () async {
               await ref.read(authControllerProvider.notifier).logout();
