@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
   ClipboardList,
+  Download,
+  FileCheck,
   FileUp,
   IndianRupee,
   PlusCircle,
@@ -14,6 +16,7 @@ function MyHelpRequestsPage() {
   const [helpRequests, setHelpRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [downloadingId, setDownloadingId] = useState(null);
 
   async function fetchRequests() {
     try {
@@ -36,6 +39,26 @@ function MyHelpRequestsPage() {
   useEffect(() => {
     fetchRequests();
   }, []);
+
+  async function downloadDocument(request, document) {
+    try {
+      setDownloadingId(document.id);
+      const response = await axiosInstance.get(
+        `/help-requests/${request.id}/documents/${document.id}/download/`,
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(response.data);
+      const link = window.document.createElement("a");
+      link.href = url;
+      link.download = document.title || "supporting-document";
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Unable to download this document.");
+    } finally {
+      setDownloadingId(null);
+    }
+  }
 
   if (loading) {
     return <LoadingSpinner text="Loading your help requests..." />;
@@ -157,6 +180,30 @@ function MyHelpRequestsPage() {
                     Upload Documents
                   </Link>
                 </div>
+
+                {request.documents?.length > 0 && (
+                  <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex items-center gap-2">
+                      <FileCheck size={17} className="text-blue-700" />
+                      <p className="text-sm font-bold text-slate-950">Document review status</p>
+                    </div>
+                    <div className="mt-3 space-y-2">
+                      {request.documents.map((document) => (
+                        <div key={document.id} className="flex flex-col gap-2 rounded-xl bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-slate-800">{document.title}</p>
+                            <p className={`mt-1 text-xs font-bold ${document.is_verified ? "text-teal-700" : "text-amber-700"}`}>
+                              {document.is_verified ? "Verified" : "Awaiting review"}
+                            </p>
+                          </div>
+                          <button type="button" onClick={() => downloadDocument(request, document)} disabled={downloadingId === document.id} className="inline-flex w-fit items-center gap-2 rounded-full border border-slate-300 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+                            <Download size={14} /> {downloadingId === document.id ? "Downloading..." : "Download"}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             );
           })}
