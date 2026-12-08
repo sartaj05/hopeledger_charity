@@ -30,6 +30,7 @@ from apps.notifications.services import create_notification, notify_superadmins
 from .models import PhoneVerificationCode, User
 from .serializers import (
     LoginSerializer,
+    PasswordChangeSerializer,
     PasswordResetConfirmSerializer,
     PasswordResetRequestSerializer,
     PhoneOtpRequestSerializer,
@@ -228,6 +229,33 @@ class PasswordResetRequestAPIView(generics.GenericAPIView):
 
         return Response(
             {"message": "If the account exists, a password reset link has been sent."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordChangeAPIView(generics.GenericAPIView):
+    serializer_class = PasswordChangeSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = self.get_serializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+
+        request.user.set_password(serializer.validated_data["new_password"])
+        request.user.save(update_fields=["password", "updated_at"])
+        create_audit_log(
+            request=request,
+            actor=request.user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message="User password was changed from an authenticated session.",
+            metadata={"event": "PASSWORD_CHANGED", "user_id": request.user.id},
+        )
+        return Response(
+            {"message": "Password changed successfully."},
             status=status.HTTP_200_OK,
         )
 
