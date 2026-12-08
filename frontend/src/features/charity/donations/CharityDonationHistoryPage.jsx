@@ -1,4 +1,4 @@
-import { CalendarDays, Eye, HandCoins, IndianRupee, RefreshCw, Search, Users } from "lucide-react";
+import { CalendarDays, Download, Eye, HandCoins, IndianRupee, RefreshCw, Search, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
 import ActionModal from "../../../components/common/ActionModal";
@@ -14,6 +14,7 @@ function CharityDonationHistoryPage() {
   const [selectedDonation, setSelectedDonation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [exporting, setExporting] = useState(false);
 
   async function fetchDonations() {
     try {
@@ -30,6 +31,25 @@ function CharityDonationHistoryPage() {
   }
 
   useEffect(() => { fetchDonations(); }, []);
+
+  async function exportDonations() {
+    try {
+      setExporting(true);
+      const response = await axiosInstance.get("/donations/charity/export.csv", { responseType: "blob" });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "charity-donations.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Unable to export received donations.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const filteredDonations = donations.filter((donation) => {
     if (statusFilter !== "ALL" && donation.status !== statusFilter) return false;
@@ -51,7 +71,7 @@ function CharityDonationHistoryPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div><p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">Charity</p><h1 className="mt-2 text-3xl font-bold text-slate-950">Received donations</h1><p className="mt-2 text-sm text-slate-500">Track donations received by your organization and campaigns.</p></div>
-        <button type="button" onClick={fetchDonations} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><RefreshCw size={17} /> Refresh</button>
+        <div className="flex flex-col gap-3 sm:flex-row"><button type="button" onClick={exportDonations} disabled={exporting} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download size={17} /> {exporting ? "Exporting..." : "Export CSV"}</button><button type="button" onClick={fetchDonations} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><RefreshCw size={17} /> Refresh</button></div>
       </div>
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</div>}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

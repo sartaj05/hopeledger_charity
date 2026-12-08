@@ -539,6 +539,60 @@ class CharityDonationListAPIView(generics.ListAPIView):
         return response
 
 
+class CharityDonationExportAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        charity = getattr(request.user, "charity_profile", None)
+        donations = Donation.objects.none()
+        if charity:
+            donations = Donation.objects.filter(
+                Q(charity=charity) | Q(campaign__charity=charity)
+            ).select_related(
+                "donor", "charity", "campaign", "help_request"
+            ).order_by("-created_at")
+
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="charity-donations.csv"'
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                "Transaction ID",
+                "Donation Date",
+                "Donor",
+                "Donation Type",
+                "Purpose",
+                "Amount",
+                "Status",
+                "Message",
+            ]
+        )
+        for donation in donations:
+            writer.writerow(
+                [
+                    donation.transaction_id,
+                    donation.donated_at or donation.created_at,
+                    "Anonymous donor" if donation.is_anonymous else donation.donor.email,
+                    donation.get_donation_type_display(),
+                    donation.receiver_name,
+                    donation.amount,
+                    donation.get_status_display(),
+                    donation.message or "",
+                ]
+            )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="Donation",
+            target_display="Charity donation CSV export",
+            message="A charity downloaded its received donation export.",
+            metadata={"record_count": donations.count(), "export": "csv"},
+        )
+        return response
+
+
 class SuperAdminDonationListAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 

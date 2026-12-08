@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     CharityDonationListAPIView,
+    CharityDonationExportAPIView,
     DonationCreateAPIView,
     MyDonationDetailAPIView,
     MyDonationHistoryAPIView,
@@ -55,6 +56,11 @@ urlpatterns = [
         "charity/",
         CharityDonationListAPIView.as_view(),
         name="charity_donations",
+    ),
+    path(
+        "charity/export.csv",
+        CharityDonationExportAPIView.as_view(),
+        name="charity_donation_export",
     ),
 
     # Public transparency ledger APIs

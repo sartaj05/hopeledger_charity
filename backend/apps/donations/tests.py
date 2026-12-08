@@ -342,6 +342,47 @@ class RazorpayPaymentTests(APITestCase):
         self.assertIn("Transaction ID", content)
         self.assertIn(self.donation.transaction_id, content)
 
+    def test_charity_can_export_received_donations(self):
+        charity_user = User.objects.create_user(
+            email="export-charity@example.com",
+            username="export-charity",
+            password="StrongPass123!",
+            role=User.UserRole.CHARITY,
+            is_active=True,
+            is_verified=True,
+        )
+        charity = CharityOrganization.objects.create(
+            user=charity_user,
+            organization_name="Export Charity",
+            registration_number="EXPORT-001",
+            contact_person_name="Export Owner",
+            contact_email=charity_user.email,
+            contact_phone="9876543210",
+            address="1 Export Road",
+            city="Noida",
+            state="Uttar Pradesh",
+            pincode="201301",
+            mission="Testing charity exports.",
+            verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            is_verified=True,
+        )
+        donation = Donation.objects.create(
+            donor=self.user,
+            charity=charity,
+            donation_type=Donation.DonationType.CHARITY,
+            amount=Decimal("75.00"),
+            status=Donation.DonationStatus.SUCCESS,
+        )
+        self.client.force_authenticate(user=charity_user)
+
+        response = self.client.get(reverse("donations:charity_donation_export"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        content = response.content.decode()
+        self.assertIn("Transaction ID", content)
+        self.assertIn(donation.transaction_id, content)
+        self.assertIn(self.user.email, content)
+
     def test_donor_can_download_pdf_receipt(self):
         mark_donation_successful_after_payment(
             donation=self.donation,
