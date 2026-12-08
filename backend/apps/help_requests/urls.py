@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     BlockHelpRequestAPIView,
+    CloseMyHelpRequestAPIView,
     HelpRequestCreateListAPIView,
     HelpRequestDocumentUploadAPIView,
     HelpRequestDocumentDownloadAPIView,
@@ -30,6 +31,11 @@ urlpatterns = [
         "my/<int:pk>/",
         MyHelpRequestDetailAPIView.as_view(),
         name="my_help_request_detail",
+    ),
+    path(
+        "my/<int:pk>/close/",
+        CloseMyHelpRequestAPIView.as_view(),
+        name="close_my_help_request",
     ),
     path(
         "my/<int:pk>/documents/upload/",

@@ -205,6 +205,52 @@ class MyHelpRequestDetailAPIView(generics.RetrieveAPIView):
         return response
 
 
+class CloseMyHelpRequestAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        help_request = generics.get_object_or_404(
+            HelpRequest,
+            pk=pk,
+            requester=request.user,
+        )
+        if help_request.verification_status == HelpRequest.VerificationStatus.CLOSED:
+            return Response(
+                {"message": "This help request is already closed."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        help_request.verification_status = HelpRequest.VerificationStatus.CLOSED
+        help_request.is_public = False
+        help_request.save(
+            update_fields=["verification_status", "is_public", "updated_at"]
+        )
+        create_audit_log(
+            request=request,
+            target=help_request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Help request '{help_request.title}' was closed by its requester.",
+            metadata={
+                "event": "HELP_REQUEST_CLOSED_BY_REQUESTER",
+                "help_request_id": help_request.id,
+                "received_amount": str(help_request.received_amount),
+            },
+        )
+        notify_superadmins(
+            notification_type=Notification.NotificationType.GENERAL,
+            title="Help request closed by requester",
+            message=f"Help request '{help_request.title}' is no longer accepting donations.",
+            target=help_request,
+            target_url="/superadmin/help-requests",
+            metadata={"help_request_id": help_request.id},
+        )
+        return Response(
+            {"message": "Help request closed successfully."},
+            status=status.HTTP_200_OK,
+        )
+
+
 class PublicVerifiedHelpRequestListAPIView(generics.ListAPIView):
     serializer_class = HelpRequestListSerializer
     permission_classes = [permissions.AllowAny]
