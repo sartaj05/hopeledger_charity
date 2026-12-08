@@ -200,6 +200,25 @@ class AccountApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("phone_number", response.data)
 
+    def test_public_registration_cannot_create_verification_officer(self):
+        response = self.client.post(
+            reverse("accounts:register"),
+            {
+                "username": "unauthorized-reviewer",
+                "email": "unauthorized-reviewer@example.com",
+                "role": User.UserRole.VERIFICATION_OFFICER,
+                "password": "StrongPass123!",
+                "confirm_password": "StrongPass123!",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("role", response.data)
+        self.assertFalse(
+            User.objects.filter(email="unauthorized-reviewer@example.com").exists()
+        )
+
     def test_superadmin_is_excluded_from_user_management_list(self):
         admin = User.objects.create_superuser(
             email="admin-list@example.com",

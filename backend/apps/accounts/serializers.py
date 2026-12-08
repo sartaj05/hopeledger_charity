@@ -103,9 +103,12 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate_role(self, value):
-        if value == User.UserRole.SUPERADMIN:
+        if value not in {
+            User.UserRole.NORMAL_USER,
+            User.UserRole.CHARITY,
+        }:
             raise serializers.ValidationError(
-                "SuperAdmin account cannot be created from public registration."
+                "Only normal user and charity accounts can be created from public registration."
             )
         return value
 
