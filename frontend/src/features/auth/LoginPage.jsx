@@ -440,9 +440,6 @@ function LoginPage() {
                         {trackingResult.registration_number}
                       </p>
 
-                      <p className="mt-1 text-slate-500">
-                        {trackingResult.email}
-                      </p>
                     </div>
 
                     <span

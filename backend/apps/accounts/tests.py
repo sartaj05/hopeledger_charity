@@ -219,6 +219,35 @@ class AccountApiTests(APITestCase):
             User.objects.filter(email="unauthorized-reviewer@example.com").exists()
         )
 
+    def test_public_charity_tracking_returns_status_without_account_details(self):
+        user = User.objects.create_user(
+            email="tracked-charity@example.com",
+            username="tracked-charity",
+            password="StrongPass123!",
+            role=User.UserRole.CHARITY,
+            charity_registration_number="CHR-2026-000123",
+            is_active=False,
+            is_verified=False,
+            is_blocked=False,
+        )
+
+        response = self.client.get(
+            reverse(
+                "accounts:charity_registration_track",
+                kwargs={"registration_number": user.charity_registration_number},
+            )
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["approval_status"], "PENDING")
+        self.assertFalse(response.data["can_login"])
+        self.assertNotIn("email", response.data)
+        self.assertNotIn("username", response.data)
+        self.assertNotIn("is_verified", response.data)
+        self.assertNotIn("is_active", response.data)
+        self.assertNotIn("is_blocked", response.data)
+        self.assertNotIn("created_at", response.data)
+
     def test_superadmin_is_excluded_from_user_management_list(self):
         admin = User.objects.create_superuser(
             email="admin-list@example.com",
