@@ -8,8 +8,8 @@ import {
   Target,
   Type,
 } from "lucide-react";
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import axiosInstance from "../../../api/axiosInstance";
 
 const initialFormData = {
@@ -22,11 +22,38 @@ const initialFormData = {
 
 function CreateCharityCampaignPage() {
   const navigate = useNavigate();
+  const { campaignId } = useParams();
+  const isEditing = Boolean(campaignId);
 
   const [formData, setFormData] = useState(initialFormData);
   const [imageFile, setImageFile] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [loadingCampaign, setLoadingCampaign] = useState(isEditing);
+
+  useEffect(() => {
+    if (!campaignId) return;
+
+    async function loadCampaign() {
+      try {
+        const response = await axiosInstance.get(`/charities/campaigns/${campaignId}/`);
+        const campaign = response.data;
+        setFormData({
+          title: campaign.title || "",
+          description: campaign.description || "",
+          goal_amount: campaign.goal_amount || "",
+          start_date: campaign.start_date || "",
+          end_date: campaign.end_date || "",
+        });
+      } catch (err) {
+        setError(getApiError(err));
+      } finally {
+        setLoadingCampaign(false);
+      }
+    }
+
+    loadCampaign();
+  }, [campaignId]);
 
   function handleChange(event) {
     const { name, value, type, checked } = event.target;
@@ -87,9 +114,15 @@ function CreateCharityCampaignPage() {
       if (formData.end_date) payload.append("end_date", formData.end_date);
       if (imageFile) payload.append("image", imageFile);
 
-      await axiosInstance.post("/charities/campaigns/", payload, {
-        headers: { "Content-Type": "multipart/form-data" },
-      });
+      const request = isEditing
+        ? axiosInstance.patch(`/charities/campaigns/${campaignId}/`, payload, {
+            headers: { "Content-Type": "multipart/form-data" },
+          })
+        : axiosInstance.post("/charities/campaigns/", payload, {
+            headers: { "Content-Type": "multipart/form-data" },
+          });
+
+      await request;
 
       navigate("/charity/campaigns");
     } catch (err) {
@@ -97,6 +130,10 @@ function CreateCharityCampaignPage() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (loadingCampaign) {
+    return <div className="rounded-3xl border border-slate-200 bg-white p-10 text-center text-sm font-bold text-slate-600">Loading campaign...</div>;
   }
 
   return (
@@ -120,7 +157,7 @@ function CreateCharityCampaignPage() {
           </p>
 
           <h1 className="mt-3 text-3xl font-bold text-slate-950">
-            Create charity campaign
+            {isEditing ? "Edit charity campaign" : "Create charity campaign"}
           </h1>
 
           <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-500">
@@ -205,7 +242,7 @@ function CreateCharityCampaignPage() {
             disabled={loading}
             className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-6 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-blue-300"
           >
-            {loading ? "Creating Campaign..." : "Create Campaign"}
+            {loading ? (isEditing ? "Saving Campaign..." : "Creating Campaign...") : isEditing ? "Save Campaign" : "Create Campaign"}
             {!loading && <Send size={17} />}
           </button>
         </form>

@@ -116,6 +116,10 @@ function AppRoutes() {
             path="campaigns/create"
             element={<CreateCharityCampaignPage />}
           />
+          <Route
+            path="campaigns/:campaignId/edit"
+            element={<CreateCharityCampaignPage />}
+          />
           <Route path="donations" element={<CharityDonationHistoryPage />} />
         </Route>
       </Route>

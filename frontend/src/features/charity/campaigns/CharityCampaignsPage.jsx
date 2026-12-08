@@ -1,5 +1,6 @@
 import {
   ClipboardList,
+  Edit3,
   IndianRupee,
   PlusCircle,
   RefreshCw,
@@ -243,6 +244,16 @@ function CampaignCard({ campaign }) {
         <InfoBox label="Created" value={formatDate(campaign.created_at)} />
         <InfoBox label="Updated" value={formatDate(campaign.updated_at)} />
       </div>
+
+      {["PENDING", "REJECTED"].includes(campaign.status) && (
+        <Link
+          to={`/charity/campaigns/${campaign.id}/edit`}
+          className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-bold text-blue-700 hover:bg-blue-100"
+        >
+          <Edit3 size={17} />
+          Edit and resubmit
+        </Link>
+      )}
     </div>
   );
 }
