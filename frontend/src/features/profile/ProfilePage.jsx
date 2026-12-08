@@ -1,4 +1,4 @@
-import { MapPin, Phone, Save, ShieldCheck, UserCircle } from "lucide-react";
+import { Camera, MapPin, Phone, Save, ShieldCheck, UserCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import axiosInstance from "../../api/axiosInstance";
@@ -13,6 +13,8 @@ const initialForm = {
 function ProfilePage() {
   const [profile, setProfile] = useState(null);
   const [form, setForm] = useState(initialForm);
+  const [profileImageFile, setProfileImageFile] = useState(null);
+  const [profileImagePreview, setProfileImagePreview] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [otp, setOtp] = useState("");
@@ -33,6 +35,7 @@ function ProfilePage() {
         phone_number: response.data.phone_number || "",
         address: response.data.address || "",
       });
+      setProfileImagePreview(response.data.profile_image || "");
     } catch (err) {
       setError(
         err.response?.data?.detail ||
@@ -55,6 +58,14 @@ function ProfilePage() {
     }));
   }
 
+  function selectProfileImage(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setProfileImageFile(file);
+    setProfileImagePreview(URL.createObjectURL(file));
+  }
+
   function getApiError(err) {
     const data = err.response?.data;
     if (!data) return "Unable to save your profile.";
@@ -73,8 +84,18 @@ function ProfilePage() {
     setError("");
 
     try {
-      const response = await axiosInstance.patch("/accounts/profile/", form);
+      const payload = new FormData();
+      Object.entries(form).forEach(([key, value]) => payload.append(key, value));
+      if (profileImageFile) {
+        payload.append("profile_image", profileImageFile);
+      }
+
+      const response = await axiosInstance.patch("/accounts/profile/", payload, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
       setProfile(response.data);
+      setProfileImageFile(null);
+      setProfileImagePreview(response.data.profile_image || "");
       setMessage("Profile updated successfully.");
     } catch (err) {
       setError(getApiError(err));
@@ -150,9 +171,18 @@ function ProfilePage() {
 
       <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
         <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
-            <UserCircle size={30} />
+          <div className="relative flex h-20 w-20 items-center justify-center overflow-hidden rounded-3xl bg-blue-50 text-blue-700">
+            {profileImagePreview ? (
+              <img src={profileImagePreview} alt="Profile" className="h-full w-full object-cover" />
+            ) : (
+              <UserCircle size={38} />
+            )}
+            <label className="absolute bottom-1 right-1 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-slate-950 text-white shadow-lg hover:bg-blue-700" title="Choose profile image">
+              <Camera size={15} />
+              <input type="file" accept=".jpg,.jpeg,.png,.webp" onChange={selectProfileImage} className="sr-only" />
+            </label>
           </div>
+          <p className="mt-3 text-xs font-medium text-slate-500">JPG, PNG, or WEBP up to 2 MB.</p>
           <h2 className="mt-5 text-xl font-bold text-slate-950">
             Account identity
           </h2>
