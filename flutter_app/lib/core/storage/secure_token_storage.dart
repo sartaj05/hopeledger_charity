@@ -1,0 +1,34 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+class SecureTokenStorage {
+  SecureTokenStorage({FlutterSecureStorage? storage})
+    : _storage = storage ?? const FlutterSecureStorage();
+
+  static const accessTokenKey = 'hopeledger_access_token';
+  static const refreshTokenKey = 'hopeledger_refresh_token';
+  static const userKey = 'hopeledger_user';
+
+  final FlutterSecureStorage _storage;
+
+  Future<String?> readAccessToken() => _storage.read(key: accessTokenKey);
+
+  Future<String?> readRefreshToken() => _storage.read(key: refreshTokenKey);
+
+  Future<String?> readUser() => _storage.read(key: userKey);
+
+  Future<void> saveSession({
+    required String accessToken,
+    required String refreshToken,
+    required String userJson,
+  }) async {
+    await _storage.write(key: accessTokenKey, value: accessToken);
+    await _storage.write(key: refreshTokenKey, value: refreshToken);
+    await _storage.write(key: userKey, value: userJson);
+  }
+
+  Future<void> clearSession() async {
+    await _storage.delete(key: accessTokenKey);
+    await _storage.delete(key: refreshTokenKey);
+    await _storage.delete(key: userKey);
+  }
+}

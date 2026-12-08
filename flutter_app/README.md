@@ -1,0 +1,51 @@
+# HopeLedger Flutter client
+
+This folder is the Flutter client for the existing HopeLedger platform. It is being
+implemented feature-by-feature against the current Django API in `../backend` and the
+current web experience in `../frontend`.
+
+## First setup
+
+From this folder:
+
+```powershell
+flutter pub get
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
+```
+
+Start the existing backend from the repository root in another terminal:
+
+```powershell
+.\venv\Scripts\python.exe .\backend\manage.py runserver 0.0.0.0:8000
+```
+
+The backend uses the PostgreSQL settings in `backend/.env`, including the configured
+PostgreSQL port. For an Android emulator, use
+`--dart-define=API_BASE_URL=http://10.0.2.2:8000/api`; for an iOS simulator or desktop,
+`http://127.0.0.1:8000/api` is appropriate.
+
+## Current milestone
+
+The foundation includes:
+
+- Material 3 theme and responsive landing screen.
+- GoRouter navigation for the landing and sign-in routes.
+- Dio API client configured for the existing Django API.
+- Secure token storage ready for authentication.
+- A widget smoke test for the first screen.
+
+The sign-in form is intentionally not connected yet. The next milestone will map the
+existing authentication endpoint and persist the returned session.
+
+## Planned feature order
+
+1. Authentication and session restoration.
+2. Role-aware donor, charity, and administrator shells.
+3. Notifications and profile settings.
+4. Help requests and supporting documents.
+5. Charity verification, campaigns, and approvals.
+6. Donations, Razorpay checkout, receipts, and public ledger.
+7. Administration, audit history, analytics, and responsive polish.
+
+The Flutter app consumes the same backend contracts; it does not create a second database
+or duplicate Django business rules.
