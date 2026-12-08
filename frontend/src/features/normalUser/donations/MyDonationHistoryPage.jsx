@@ -17,6 +17,8 @@ function MyDonationHistoryPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [fromDate, setFromDate] = useState("");
+  const [toDate, setToDate] = useState("");
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -103,8 +105,11 @@ function MyDonationHistoryPage() {
       typeFilter === "ALL" || donation.donation_type === typeFilter;
     const matchesStatus =
       statusFilter === "ALL" || donation.status === statusFilter;
+    const donationDate = new Date(donation.donated_at || donation.created_at);
+    const matchesFromDate = !fromDate || donationDate >= new Date(`${fromDate}T00:00:00`);
+    const matchesToDate = !toDate || donationDate <= new Date(`${toDate}T23:59:59`);
 
-    if (!matchesType || !matchesStatus) return false;
+    if (!matchesType || !matchesStatus || !matchesFromDate || !matchesToDate) return false;
 
     if (!searchTerm.trim()) return true;
 
@@ -238,6 +243,14 @@ function MyDonationHistoryPage() {
               <option value="CANCELLED">Cancelled</option>
               <option value="REFUNDED">Refunded</option>
             </select>
+            <label className="flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">
+              From
+              <input type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} aria-label="Donations from date" className="bg-transparent font-medium outline-none" />
+            </label>
+            <label className="flex items-center gap-2 rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700">
+              To
+              <input type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} aria-label="Donations to date" className="bg-transparent font-medium outline-none" />
+            </label>
           </div>
         </div>
       </section>
