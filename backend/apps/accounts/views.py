@@ -312,6 +312,22 @@ class PhoneOtpRequestAPIView(generics.GenericAPIView):
         if not phone_number:
             raise serializers.ValidationError({"phone_number": "A mobile number is required."})
 
+        recent_verification = PhoneVerificationCode.objects.filter(
+            user=request.user,
+        ).first()
+        if recent_verification and recent_verification.created_at > timezone.now() - timedelta(seconds=60):
+            retry_after = max(
+                1,
+                60 - int((timezone.now() - recent_verification.created_at).total_seconds()),
+            )
+            return Response(
+                {
+                    "message": "Please wait before requesting another code.",
+                    "retry_after": retry_after,
+                },
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
         request.user.phone_number = phone_number
         request.user.phone_verified = False
         request.user.save(update_fields=["phone_number", "phone_verified", "updated_at"])
