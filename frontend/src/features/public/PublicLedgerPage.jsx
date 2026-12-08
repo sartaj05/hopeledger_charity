@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   BadgeCheck,
   CalendarDays,
+  Download,
   Eye,
   HandCoins,
   HeartHandshake,
@@ -27,6 +28,7 @@ function PublicLedgerPage() {
 
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
 
   async function fetchLedger() {
@@ -79,6 +81,32 @@ function PublicLedgerPage() {
   async function handleSearch(event) {
     event.preventDefault();
     await fetchLedger();
+  }
+
+  async function exportLedger() {
+    try {
+      setExporting(true);
+      const params = new URLSearchParams();
+      if (typeFilter !== "ALL") params.append("donation_type", typeFilter);
+      if (searchTerm.trim()) params.append("search", searchTerm.trim());
+      const query = params.toString();
+      const response = await axiosInstance.get(
+        query ? `/donations/ledger/export.csv?${query}` : "/donations/ledger/export.csv",
+        { responseType: "blob" },
+      );
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "public-donation-ledger.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError("Unable to export the public ledger.");
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function openLedgerDetail(entry) {
@@ -278,14 +306,10 @@ function PublicLedgerPage() {
                 </p>
               </div>
 
-              <button
-                type="button"
-                onClick={fetchLedger}
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"
-              >
-                <RefreshCw size={17} />
-                Refresh
-              </button>
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button type="button" onClick={exportLedger} disabled={exporting} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50"><Download size={17} /> {exporting ? "Exporting..." : "Export CSV"}</button>
+            <button type="button" onClick={fetchLedger} className="inline-flex items-center justify-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><RefreshCw size={17} /> Refresh</button>
+          </div>
             </div>
           </div>
 

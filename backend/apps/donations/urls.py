@@ -9,6 +9,7 @@ from .views import (
     DonationReceiptAPIView,
     DonationReceiptPdfAPIView,
     PublicLedgerDetailAPIView,
+    PublicLedgerExportAPIView,
     PublicLedgerListAPIView,
     RazorpayOrderCreateAPIView,
     RazorpayPaymentVerifyAPIView,
@@ -65,6 +66,7 @@ urlpatterns = [
 
     # Public transparency ledger APIs
     path("ledger/", PublicLedgerListAPIView.as_view(), name="public_ledger"),
+    path("ledger/export.csv", PublicLedgerExportAPIView.as_view(), name="public_ledger_export"),
     path(
         "ledger/<str:transaction_id>/",
         PublicLedgerDetailAPIView.as_view(),

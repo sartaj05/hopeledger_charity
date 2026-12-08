@@ -813,6 +813,63 @@ class PublicLedgerListAPIView(generics.ListAPIView):
         return response
 
 
+class PublicLedgerExportAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        queryset = PublicLedgerEntry.objects.filter(
+            is_public=True
+        ).select_related("donation").order_by("-donated_at")
+        search = request.query_params.get("search", "").strip()
+        donation_type = request.query_params.get("donation_type", "").strip()
+
+        if search:
+            queryset = queryset.filter(
+                Q(transaction_id__icontains=search)
+                | Q(donor_display_name__icontains=search)
+                | Q(receiver_display_name__icontains=search)
+                | Q(donation__message__icontains=search)
+            )
+        if donation_type:
+            queryset = queryset.filter(donation_type=donation_type)
+
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="public-donation-ledger.csv"'
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                "Transaction ID",
+                "Donation Date",
+                "Donor Display Name",
+                "Receiver",
+                "Donation Type",
+                "Amount",
+            ]
+        )
+        for entry in queryset:
+            writer.writerow(
+                [
+                    entry.transaction_id,
+                    entry.donated_at,
+                    entry.donor_display_name,
+                    entry.receiver_display_name,
+                    entry.get_donation_type_display(),
+                    entry.amount,
+                ]
+            )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="PublicLedgerEntry",
+            target_display="Public ledger CSV export",
+            message="The public donation ledger was exported.",
+            metadata={"record_count": queryset.count(), "export": "csv"},
+        )
+        return response
+
+
 class PublicLedgerDetailAPIView(generics.RetrieveAPIView):
     serializer_class = PublicLedgerSerializer
     permission_classes = [permissions.AllowAny]

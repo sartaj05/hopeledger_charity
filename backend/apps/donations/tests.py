@@ -383,6 +383,26 @@ class RazorpayPaymentTests(APITestCase):
         self.assertIn(donation.transaction_id, content)
         self.assertIn(self.user.email, content)
 
+    def test_public_ledger_can_be_exported(self):
+        PublicLedgerEntry.objects.create(
+            donation=self.donation,
+            transaction_id=self.donation.transaction_id,
+            donor_display_name="Public Donor",
+            receiver_display_name="Public Charity",
+            donation_type=self.donation.donation_type,
+            amount=self.donation.amount,
+            donated_at=self.donation.created_at,
+            is_public=True,
+        )
+
+        response = self.client.get(reverse("donations:public_ledger_export"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        content = response.content.decode()
+        self.assertIn("Donor Display Name", content)
+        self.assertIn("Public Donor", content)
+        self.assertIn(self.donation.transaction_id, content)
+
     def test_donor_can_download_pdf_receipt(self):
         mark_donation_successful_after_payment(
             donation=self.donation,
