@@ -17,6 +17,7 @@ from .views import (
     RefundDonationAPIView,
     MyDonationExportAPIView,
     SuperAdminDonationListAPIView,
+    SuperAdminDonationExportAPIView,
     SuperAdminDonationSummaryAPIView,
     TaxDonationExportAPIView,
 )
@@ -75,6 +76,7 @@ urlpatterns = [
 
     # SuperAdmin dashboard APIs
     path("admin/", SuperAdminDonationListAPIView.as_view(), name="admin_donations"),
+    path("admin/export.csv", SuperAdminDonationExportAPIView.as_view(), name="admin_donation_export"),
     path("admin/<int:pk>/refund/", RefundDonationAPIView.as_view(), name="admin_donation_refund"),
     path(
         "admin/summary/",

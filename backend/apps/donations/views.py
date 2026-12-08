@@ -787,6 +787,79 @@ class SuperAdminDonationSummaryAPIView(APIView):
         )
 
 
+class SuperAdminDonationExportAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        donations = Donation.objects.select_related(
+            "donor", "charity", "campaign", "help_request"
+        ).order_by("-created_at")
+        search = request.query_params.get("search", "").strip()
+        donation_type = request.query_params.get("donation_type", "").strip()
+        status_filter = request.query_params.get("status", "").strip()
+
+        if search:
+            donations = donations.filter(
+                Q(transaction_id__icontains=search)
+                | Q(donor__email__icontains=search)
+                | Q(charity__organization_name__icontains=search)
+                | Q(campaign__title__icontains=search)
+                | Q(help_request__title__icontains=search)
+            )
+        if donation_type:
+            donations = donations.filter(donation_type=donation_type)
+        if status_filter:
+            donations = donations.filter(status=status_filter)
+
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="admin-donations.csv"'
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                "Transaction ID",
+                "Donation Date",
+                "Donor",
+                "Donation Type",
+                "Receiver",
+                "Amount",
+                "Status",
+                "Anonymous",
+                "Public Ledger",
+            ]
+        )
+        for donation in donations:
+            writer.writerow(
+                [
+                    donation.transaction_id,
+                    donation.donated_at or donation.created_at,
+                    donation.donor.email,
+                    donation.get_donation_type_display(),
+                    donation.receiver_name,
+                    donation.amount,
+                    donation.get_status_display(),
+                    "YES" if donation.is_anonymous else "NO",
+                    "YES" if donation.is_public else "NO",
+                ]
+            )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            target_model="Donation",
+            target_display="SuperAdmin donation CSV export",
+            message="SuperAdmin exported donation records.",
+            metadata={
+                "record_count": donations.count(),
+                "export": "csv",
+                "search_used": bool(search),
+                "donation_type": donation_type,
+                "status": status_filter,
+            },
+        )
+        return response
+
+
 class DonationStatsAPIView(SuperAdminDonationSummaryAPIView):
     pass
 
