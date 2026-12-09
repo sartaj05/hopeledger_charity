@@ -53,9 +53,10 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Authenticated donation history with pending/success/refunded states and PDF receipt saving.
 - Public donation ledger with server-side search, type/date filters, pagination, and read-only transaction detail.
 - Charity organization registration, editable profile details, KYC metadata fields, and approval/rejection status.
+- Private charity verification document upload, download, and reviewer status display.
 - Widget and model tests for the first two milestones.
 
-The next milestone will add charity verification document upload and review status.
+The next milestone will add charity campaign management.
 
 ## Planned feature order
 

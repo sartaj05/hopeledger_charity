@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `b3c9d11 feat: add Flutter charity registration and profile`
+Latest feature commit: `eb97ab0 feat: add Flutter charity verification documents`
 
 ## 1. Project purpose
 
@@ -64,6 +64,7 @@ These milestones are complete in `flutter_app/`:
 | 14 | Donation history and receipts | Done | `89b07b8` |
 | 15 | Public donation ledger | Done | `e15c45a` |
 | 16 | Charity registration and charity profile flow | Done | `b3c9d11` |
+| 17 | Charity verification document upload and review view | Done | `eb97ab0` |
 
 ### What the current Flutter app can do
 
@@ -88,6 +89,7 @@ These milestones are complete in `flutter_app/`:
 - Browse the public donation ledger with server-side search, type/date filters, pagination, and read-only transaction details.
 - Register or update a charity organization profile with contact, address, mission, and KYC metadata fields.
 - View pending, approved, rejected, verified, blocked, and donation eligibility status from the charity workspace.
+- Upload private registration, PAN, NGO Darpan, tax, bank, and other proof documents, then view reviewer status and rejection notes.
 
 ### Current Flutter structure
 
@@ -105,7 +107,7 @@ flutter_app/
       profile/      profile loading and updates
       notifications/
       help_requests/
-      charities/    public directory, profile details, and charity-owner registration/profile
+      charities/    public directory, owner registration/profile, and private verification documents
       campaigns/    public campaign directory and detail views
       payments/     Razorpay order creation, checkout adapter, and verification
       donations/    authenticated history and receipt downloads
@@ -126,15 +128,15 @@ Continue in this order unless the user explicitly changes the priority:
 | 14 | Donation history and receipts | Done (`89b07b8`) |
 | 15 | Public donation ledger | Done (`e15c45a`) |
 | 16 | Charity registration and charity profile flow | Done (`b3c9d11`) |
-| 17 | Charity verification document upload and review view | Next update |
-| 18 | Charity campaign management | Pending Flutter implementation |
+| 17 | Charity verification document upload and review view | Done (`eb97ab0`) |
+| 18 | Charity campaign management | Next update |
 | 19 | Admin approvals, audit, fraud, and analytics screens | Pending Flutter implementation |
 | 20 | Final responsive polish, accessibility, and release checks | Pending |
 
-### Recommended next update: #17 Charity verification document upload and review view
+### Recommended next update: #18 Charity campaign management
 
-Connect the Flutter charity workspace to the existing private document list,
-upload, download, and review-status APIs.
+Connect the Flutter charity workspace to the existing campaign create, list,
+detail, and approval-state APIs.
 
 ## 5. Existing backend and web capabilities
 
@@ -323,10 +325,10 @@ flutter test
 flutter build web
 ```
 
-Latest completed Flutter update validation for commit `b3c9d11`:
+Latest completed Flutter update validation for commit `eb97ab0`:
 
 - `flutter analyze --no-pub`: passed.
-- `flutter test --no-pub`: passed, 16 tests.
+- `flutter test --no-pub`: passed, 18 tests.
 - `flutter build web --no-pub`: passed.
 
 ## 9. Commit and update workflow
