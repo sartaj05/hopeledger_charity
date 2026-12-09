@@ -1,8 +1,8 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Count, Sum
-from django.db.models.functions import TruncDate
+from django.db.models import Count, F, Sum
+from django.db.models.functions import TruncDate, TruncMonth
 from django.utils import timezone
 
 from rest_framework import permissions, status
@@ -107,6 +107,122 @@ def get_help_request_status_breakdown():
             "value": HelpRequest.objects.count(),
         }
     ]
+
+
+class PublicImpactReportAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        try:
+            period_days = int(request.query_params.get("days", 365))
+        except (TypeError, ValueError):
+            period_days = 365
+
+        if period_days not in {30, 90, 365}:
+            period_days = 365
+
+        period_start = timezone.now() - timedelta(days=period_days - 1)
+        successful_donations = Donation.objects.filter(
+            status=Donation.DonationStatus.SUCCESS,
+            donated_at__gte=period_start,
+        )
+
+        help_request_ids = list(
+            successful_donations.filter(help_request_id__isnull=False)
+            .values_list("help_request_id", flat=True)
+            .distinct()
+        )
+        campaigns_supported = successful_donations.filter(
+            campaign_id__isnull=False
+        ).values("campaign_id").distinct().count()
+        charities_supported = successful_donations.filter(
+            charity_id__isnull=False
+        ).values("charity_id").distinct().count()
+
+        donation_type_labels = dict(Donation.DonationType.choices)
+        donation_type_breakdown = []
+        for row in (
+            successful_donations.values("donation_type")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("donation_type")
+        ):
+            donation_type_breakdown.append(
+                {
+                    "label": donation_type_labels.get(
+                        row["donation_type"], row["donation_type"]
+                    ),
+                    "type": row["donation_type"],
+                    "count": row["count"],
+                    "amount": safe_decimal(row["amount"]),
+                }
+            )
+
+        category_labels = dict(HelpRequest.RequestCategory.choices)
+        category_breakdown = []
+        for row in (
+            successful_donations.filter(help_request__isnull=False)
+            .values("help_request__category")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("help_request__category")
+        ):
+            category = row["help_request__category"]
+            category_breakdown.append(
+                {
+                    "label": category_labels.get(category, category),
+                    "category": category,
+                    "count": row["count"],
+                    "amount": safe_decimal(row["amount"]),
+                }
+            )
+
+        monthly_trend = []
+        for row in (
+            successful_donations.annotate(month=TruncMonth("donated_at"))
+            .values("month")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("month")
+        ):
+            month = row["month"]
+            monthly_trend.append(
+                {
+                    "month": month.date().isoformat() if month else None,
+                    "label": month.strftime("%b %Y") if month else "Unknown",
+                    "count": row["count"],
+                    "amount": safe_decimal(row["amount"]),
+                }
+            )
+
+        total_amount = safe_decimal(
+            successful_donations.aggregate(total=Sum("amount"))["total"]
+        )
+        funded_help_requests = HelpRequest.objects.filter(
+            id__in=help_request_ids,
+            received_amount__gte=F("required_amount"),
+        ).count()
+
+        return Response(
+            {
+                "message": "Public impact report loaded successfully.",
+                "period_days": period_days,
+                "period_start": period_start.date().isoformat(),
+                "period_end": timezone.now().date().isoformat(),
+                "overview": {
+                    "successful_donations": successful_donations.count(),
+                    "total_amount": total_amount,
+                    "donors_reached": successful_donations.values("donor_id")
+                    .distinct()
+                    .count(),
+                    "help_requests_supported": len(help_request_ids),
+                    "help_requests_funded": funded_help_requests,
+                    "campaigns_supported": campaigns_supported,
+                    "charities_supported": charities_supported,
+                },
+                "donation_type_breakdown": donation_type_breakdown,
+                "category_breakdown": category_breakdown,
+                "monthly_trend": monthly_trend,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class DashboardOverviewAPIView(APIView):

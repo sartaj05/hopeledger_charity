@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     DashboardOverviewAPIView,
     DonationStatsAPIView,
+    PublicImpactReportAPIView,
     PendingApprovalsAPIView,
     RecentActivityAPIView,
     SuperAdminAnalyticsAPIView,
@@ -13,6 +14,7 @@ from .views import (
 app_name = "dashboard"
 
 urlpatterns = [
+    path("impact/", PublicImpactReportAPIView.as_view(), name="public_impact"),
     path("overview/", DashboardOverviewAPIView.as_view(), name="dashboard_overview"),
     path(
         "pending-approvals/",

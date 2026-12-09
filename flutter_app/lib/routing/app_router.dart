@@ -26,6 +26,7 @@ import '../features/home/presentation/landing_page.dart';
 import '../features/help_requests/presentation/my_help_requests_page.dart';
 import '../features/help_requests/presentation/create_help_request_page.dart';
 import '../features/help_requests/presentation/help_request_documents_page.dart';
+import '../features/impact/presentation/impact_report_page.dart';
 import '../features/ledger/data/ledger_models.dart';
 import '../features/ledger/presentation/public_ledger_detail_page.dart';
 import '../features/ledger/presentation/public_ledger_page.dart';
@@ -142,6 +143,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               ? state.extra as PublicLedgerEntry
               : null,
         ),
+      ),
+      GoRoute(
+        path: '/impact',
+        builder: (context, state) => const ImpactReportPage(),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(
