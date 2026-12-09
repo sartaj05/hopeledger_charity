@@ -138,7 +138,7 @@ flutter_app/
       campaigns/    public directory/detail views and charity campaign management
       admin/        protected overview, approval queues, fraud, audit, and analytics screens
       payments/     Razorpay order creation, checkout adapter, and verification
-      donations/    authenticated history and receipt downloads
+      donations/    history, receipts, and recurring subscriptions
       ledger/       public ledger search, pagination, and detail views
       impact/       public aggregate impact reporting and trend summaries
       home/         public landing screen
@@ -166,14 +166,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 21 | Payment recovery and webhook reconciliation | Done (`a560e97`) |
 | 22 | Durable storage, monitoring, backups, and privacy controls | Done (`355b702`) |
 | 23a | Public impact reporting | Done (`9e5570a`) |
-| 23b | Recurring donations | Next update |
-| 23c | Multilingual support | Planned |
+| 23b | Recurring donations | Done (`a6662f4`) |
+| 23c | Multilingual support | Next update |
 | 23d | Push notifications | Planned |
 
-### Recommended next update: #23b Recurring donations
+### Recommended next update: #23c Multilingual support
 
-Extend the platform beyond one-time giving with recurring donation lifecycle
-support, localized client content, and reliable push-notification delivery.
+Extend the platform with localized client content and reliable push-notification
+delivery.
 
 ## 5. Existing backend and web capabilities
 
@@ -189,6 +189,8 @@ Existing product areas include:
 - Charity and campaign approval workflows.
 - Donations, Razorpay payment verification, webhooks, refunds, receipts, and exports.
 - Public donation ledger.
+- Recurring Razorpay subscriptions with authorization, installment webhooks,
+  pause/resume/cancel controls, and recurring donation history.
 - Public aggregate impact reporting with period filters, donation/cause
   breakdowns, and monthly giving trends.
 - Notifications.
@@ -364,14 +366,17 @@ flutter test
 flutter build web
 ```
 
-Latest completed update validation for commit `9e5570a`:
+Latest completed update validation for commit `a6662f4`:
 
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
-- `python manage.py test apps.dashboard`: passed, 2 tests.
+- `python manage.py test`: passed, 59 tests.
 - `flutter analyze --no-pub`: passed.
-- `flutter test --no-pub`: passed, 27 tests.
+- `flutter test --no-pub`: passed, 29 tests.
 - `flutter build web --no-pub`: passed.
+- Android debug APK compilation remains blocked by the existing
+  `android_file_picker`/`file_saver` Kotlin incremental-cache failure when the
+  project is on `D:` and the Pub cache is on `C:`.
 - The authenticated Flutter smoke harness is wired into CI and installs
   ChromeDriver when staging credentials are configured; local execution still
   requires a running ChromeDriver and staging credentials.

@@ -69,11 +69,12 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Donation history actions to check Razorpay status after a lost callback and retry pending, failed, or cancelled payments.
 - Backend payment recovery endpoints that reuse a donation record while issuing a fresh Razorpay order.
 - Durable Razorpay webhook event records with event-ID idempotency, captured amount/order validation, and explicit processing outcomes.
+- Recurring Razorpay donation subscriptions with monthly/yearly authorization,
+  installment reconciliation, and donor pause/resume/cancel controls.
 - Widget and model tests for the first two milestones.
 
-Public impact reporting is now available from the landing page. The next
-milestone will add recurring donations, followed by multilingual support and
-push notifications.
+Public impact reporting and recurring donations are now available. The next
+milestone is multilingual support, followed by push notifications.
 
 ## Planned feature order
 
