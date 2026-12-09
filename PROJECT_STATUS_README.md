@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `e72d532 feat: add push notification delivery`
+Latest feature commit: `fff98c3 feat: add production push notification rollout`
 
 ## 1. Project purpose
 
@@ -74,6 +74,7 @@ These milestones are complete in `flutter_app/`:
 | 23b | Recurring donations | Done | `a6662f4` |
 | 23c | Multilingual support | Done | `7d337f8` |
 | 23d | Push notifications | Done | `e72d532` |
+| 23e | Production Firebase push rollout and scheduler | Done | `fff98c3` |
 
 ### What the current Flutter app can do
 
@@ -127,6 +128,8 @@ These milestones are complete in `flutter_app/`:
 - Show foreground push banners, route notification taps to safe in-app paths, and unregister the device on logout.
 - Queue one durable push delivery per active device, retry transient FCM failures with bounded backoff, and deactivate invalid tokens.
 - Run `dispatch_push_notifications` from a scheduler or worker to deliver queued notifications.
+- Validate Firebase credentials with `check_push_notification_readiness` before enabling production delivery.
+- Run the Render-managed five-minute UTC cron dispatcher for queued push notifications.
 
 ### Current Flutter structure
 
@@ -181,12 +184,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 23b | Recurring donations | Done (`a6662f4`) |
 | 23c | Multilingual support | Done (`7d337f8`) |
 | 23d | Push notifications | Done (`e72d532`) |
+| 23e | Production Firebase push rollout and scheduler | Done (`fff98c3`) |
 
-### Recommended next update: production push rollout
+### Recommended next update: donor favorites and saved charities
 
-Provision Firebase credentials and platform configuration, then schedule
-`python manage.py dispatch_push_notifications --limit 100` in staging and
-production. Validate a real device token and the invalid-token cleanup path.
+The production push rollout is now represented in `render.yaml`. Provision the
+Firebase credentials and platform configuration in the API and cron service
+secret stores, run the readiness check, and validate a real device token before
+turning delivery on.
 
 ## 5. Existing backend and web capabilities
 

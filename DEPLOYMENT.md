@@ -24,9 +24,10 @@ npm run test:e2e
 
 ## Render deployment
 
-The root `render.yaml` defines one Docker web service for Django and one static
-site for Vite. Create the services from the repository blueprint, then provide
-the values marked `sync: false` in the Render dashboard.
+The root `render.yaml` defines one Docker web service for Django, one Render
+cron service for queued push delivery, and one static site for Vite. Create the
+services from the repository blueprint, then provide the values marked
+`sync: false` in the Render dashboard.
 
 Use an external managed PostgreSQL provider for the database. Configure the
 backend with `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`.
@@ -41,11 +42,27 @@ environment. Keep the service-account JSON in the deployment secret store; do
 not commit it.
 
 The API queues one durable delivery per active device. Run the dispatcher from
-a scheduler or worker at the desired interval:
+the Render cron service (or another scheduler) at the desired interval:
 
 ```powershell
 python manage.py dispatch_push_notifications --limit 100
 ```
+
+The Render Blueprint schedules that command every five minutes in UTC. The
+cron service has its own environment variables, so copy the production
+database, Razorpay, storage, and Firebase values into that service as well.
+Keep `PUSH_NOTIFICATIONS_ENABLED=False` until the Firebase credentials and
+Flutter platform configuration are ready on both the API and cron services.
+
+Before enabling delivery, run the readiness check from the cron service:
+
+```powershell
+python manage.py check_push_notification_readiness --require-enabled
+```
+
+For a safe deployment smoke check while push remains disabled, omit
+`--require-enabled`. The command validates the project ID, service-account
+JSON, project ID inside the service account, and positive FCM request timeout.
 
 The command retries transient provider failures with bounded backoff and
 deactivates tokens that Firebase reports as invalid. Flutter Android/iOS builds
@@ -90,6 +107,8 @@ alerting check without exposing secrets.
 - a managed PostgreSQL backup policy with a tested restore and a current
   `BACKUP_VERIFICATION_OBJECT` marker
 - `python manage.py check_operational_readiness --require-backup-marker` passes
+- `python manage.py check_push_notification_readiness --require-enabled` passes
+  before enabling the push dispatcher
 - request and application logs are collected from stdout by the hosting platform
 - the current `PRIVACY_POLICY_VERSION` is accepted by users before production
   donation traffic

@@ -80,7 +80,7 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 
 Public impact reporting, recurring donations, multilingual support, and push
 notifications are now available. Production still requires Firebase platform
-configuration and a scheduled backend delivery command.
+configuration and the deployment secrets described below.
 
 ## Planned feature order
 
@@ -121,4 +121,8 @@ flutter build web --dart-define=FIREBASE_API_KEY=... `
 
 After a signed-in user grants permission, the client registers its FCM token
 with `/api/notifications/devices/`. The backend dispatcher sends queued
-notifications and retries transient delivery failures.
+notifications and retries transient delivery failures. The production Render
+Blueprint runs it every five minutes in UTC. Configure the same database,
+storage, and Firebase secrets on the API and cron services, then run
+`python manage.py check_push_notification_readiness --require-enabled` before
+enabling push delivery.
