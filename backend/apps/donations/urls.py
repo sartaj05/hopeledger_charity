@@ -12,6 +12,8 @@ from .views import (
     PublicLedgerExportAPIView,
     PublicLedgerListAPIView,
     RazorpayOrderCreateAPIView,
+    RazorpayPaymentReconcileAPIView,
+    RazorpayPaymentRetryAPIView,
     RazorpayPaymentVerifyAPIView,
     RazorpayWebhookAPIView,
     RefundDonationAPIView,
@@ -39,6 +41,16 @@ urlpatterns = [
         "razorpay/verify/",
         RazorpayPaymentVerifyAPIView.as_view(),
         name="razorpay_payment_verify",
+    ),
+    path(
+        "my/<int:pk>/payment/retry/",
+        RazorpayPaymentRetryAPIView.as_view(),
+        name="razorpay_payment_retry",
+    ),
+    path(
+        "my/<int:pk>/payment/reconcile/",
+        RazorpayPaymentReconcileAPIView.as_view(),
+        name="razorpay_payment_reconcile",
     ),
     path(
         "razorpay/webhook/",

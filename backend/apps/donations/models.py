@@ -178,6 +178,45 @@ class DonationTransaction(TimeStampedModel):
         return f"{self.gateway_provider} - {self.donation.transaction_id}"
 
 
+class RazorpayWebhookEvent(TimeStampedModel):
+    class ProcessingStatus(models.TextChoices):
+        RECEIVED = "RECEIVED", "Received"
+        PROCESSED = "PROCESSED", "Processed"
+        IGNORED = "IGNORED", "Ignored"
+        REJECTED = "REJECTED", "Rejected"
+        FAILED = "FAILED", "Failed"
+
+    donation_transaction = models.ForeignKey(
+        DonationTransaction,
+        on_delete=models.SET_NULL,
+        related_name="webhook_events",
+        blank=True,
+        null=True,
+    )
+    event_id = models.CharField(max_length=255, unique=True)
+    event_name = models.CharField(max_length=100)
+    processing_status = models.CharField(
+        max_length=20,
+        choices=ProcessingStatus.choices,
+        default=ProcessingStatus.RECEIVED,
+    )
+    raw_payload = models.JSONField(default=dict, blank=True)
+    processed_at = models.DateTimeField(blank=True, null=True)
+    error_message = models.TextField(blank=True, null=True)
+
+    class Meta:
+        verbose_name = "Razorpay Webhook Event"
+        verbose_name_plural = "Razorpay Webhook Events"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["processing_status", "created_at"]),
+            models.Index(fields=["event_name", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.event_name} - {self.event_id}"
+
+
 class PublicLedgerEntry(TimeStampedModel):
     donation = models.OneToOneField(
         Donation,

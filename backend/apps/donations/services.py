@@ -68,12 +68,32 @@ def create_razorpay_order_for_donation(donation):
 
     order = client.order.create(data=order_data)
 
-    DonationTransaction.objects.create(
+    transaction_obj, _ = DonationTransaction.objects.get_or_create(
         donation=donation,
-        gateway_provider=DonationTransaction.GatewayProvider.RAZORPAY,
-        gateway_order_id=order.get("id"),
-        raw_response=order,
-        is_verified=False,
+        defaults={
+            "gateway_provider": DonationTransaction.GatewayProvider.RAZORPAY,
+        },
+    )
+    transaction_obj.gateway_provider = DonationTransaction.GatewayProvider.RAZORPAY
+    transaction_obj.gateway_order_id = order.get("id")
+    transaction_obj.gateway_payment_id = None
+    transaction_obj.gateway_event_id = None
+    transaction_obj.gateway_signature = None
+    transaction_obj.raw_response = order
+    transaction_obj.is_verified = False
+    transaction_obj.verified_at = None
+    transaction_obj.save(
+        update_fields=[
+            "gateway_provider",
+            "gateway_order_id",
+            "gateway_payment_id",
+            "gateway_event_id",
+            "gateway_signature",
+            "raw_response",
+            "is_verified",
+            "verified_at",
+            "updated_at",
+        ]
     )
 
     return order
@@ -106,6 +126,19 @@ def verify_razorpay_webhook_signature(*, payload, signature):
 
 
 def reconcile_razorpay_payment(*, payment_id, expected_order_id, expected_amount):
+    payment = fetch_razorpay_payment(
+        payment_id=payment_id,
+        expected_order_id=expected_order_id,
+        expected_amount=expected_amount,
+    )
+
+    if payment.get("status") != "captured":
+        raise ValueError("Razorpay payment is not captured yet.")
+
+    return payment
+
+
+def fetch_razorpay_payment(*, payment_id, expected_order_id, expected_amount):
     payment = get_razorpay_client().payment.fetch(payment_id)
 
     if payment.get("order_id") != expected_order_id:
@@ -113,9 +146,6 @@ def reconcile_razorpay_payment(*, payment_id, expected_order_id, expected_amount
 
     if int(payment.get("amount", 0)) != amount_to_paise(expected_amount):
         raise ValueError("Razorpay payment amount does not match the donation amount.")
-
-    if payment.get("status") != "captured":
-        raise ValueError("Razorpay payment is not captured yet.")
 
     return payment
 
@@ -240,6 +270,67 @@ def mark_donation_successful_after_payment(
         )
 
     return donation
+
+
+def mark_donation_failed_after_payment(*, donation, raw_response=None):
+    with transaction.atomic():
+        donation = Donation.objects.select_for_update().get(pk=donation.pk)
+
+        if donation.status in {
+            Donation.DonationStatus.SUCCESS,
+            Donation.DonationStatus.REFUNDED,
+        }:
+            return donation
+
+        donation.status = Donation.DonationStatus.FAILED
+        donation.save(update_fields=["status", "updated_at"])
+
+        transaction_obj = getattr(donation, "transaction", None)
+        if transaction_obj and raw_response is not None:
+            transaction_obj.raw_response = raw_response
+            transaction_obj.save(update_fields=["raw_response", "updated_at"])
+
+    return donation
+
+
+def reconcile_pending_donation_payment(*, donation):
+    if donation.status in {
+        Donation.DonationStatus.SUCCESS,
+        Donation.DonationStatus.REFUNDED,
+    }:
+        return donation, None
+
+    transaction_obj = getattr(donation, "transaction", None)
+    if not transaction_obj:
+        return donation, None
+
+    if transaction_obj.gateway_provider != DonationTransaction.GatewayProvider.RAZORPAY:
+        raise ValueError("This donation does not use Razorpay.")
+
+    if not transaction_obj.gateway_payment_id:
+        return donation, None
+
+    payment = fetch_razorpay_payment(
+        payment_id=transaction_obj.gateway_payment_id,
+        expected_order_id=transaction_obj.gateway_order_id,
+        expected_amount=donation.amount,
+    )
+    payment_status = payment.get("status")
+
+    if payment_status == "captured":
+        donation = mark_donation_successful_after_payment(
+            donation=donation,
+            gateway_payment_id=transaction_obj.gateway_payment_id,
+            gateway_signature=transaction_obj.gateway_signature or "reconciled",
+            raw_response={"reconciliation": payment},
+        )
+    elif payment_status in {"failed", "cancelled"}:
+        donation = mark_donation_failed_after_payment(
+            donation=donation,
+            raw_response={"reconciliation": payment},
+        )
+
+    return donation, payment
 
 
 def refund_donation(*, donation, requested_by):

@@ -5,6 +5,7 @@ from io import BytesIO
 
 from django.db.models import Q, Sum
 from django.http import HttpResponse
+from django.utils import timezone
 from django.utils.html import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -23,7 +24,12 @@ from apps.audit.services import create_audit_log
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
-from .models import Donation, DonationTransaction, PublicLedgerEntry
+from .models import (
+    Donation,
+    DonationTransaction,
+    PublicLedgerEntry,
+    RazorpayWebhookEvent,
+)
 from .serializers import (
     DonationCreateSerializer,
     DonationDetailSerializer,
@@ -61,13 +67,34 @@ from .serializers import (
 )
 
 from .services import (
+    amount_to_paise,
     create_razorpay_order_for_donation,
+    mark_donation_failed_after_payment,
     mark_donation_successful_after_payment,
     verify_razorpay_signature,
     refund_donation,
+    reconcile_pending_donation_payment,
     reconcile_razorpay_payment,
     verify_razorpay_webhook_signature,
 )
+
+
+def razorpay_order_response(*, message, order, donation, response_status):
+    return Response(
+        {
+            "message": message,
+            "key_id": settings.RAZORPAY_KEY_ID,
+            "order": {
+                "id": order.get("id"),
+                "amount": order.get("amount"),
+                "currency": order.get("currency"),
+                "receipt": order.get("receipt"),
+                "status": order.get("status"),
+            },
+            "donation": DonationRecordSerializer(donation).data,
+        },
+        status=response_status,
+    )
 class DonationCreateAPIView(generics.CreateAPIView):
     serializer_class = DonationCreateSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -1061,20 +1088,159 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
             },
         )
 
+        return razorpay_order_response(
+            message="Razorpay order created successfully.",
+            order=order,
+            donation=donation,
+            response_status=status.HTTP_201_CREATED,
+        )
+
+
+class RazorpayPaymentRetryAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related(
+                "donor", "charity", "campaign", "campaign__charity", "help_request"
+            ),
+            pk=pk,
+            donor=request.user,
+        )
+
+        if donation.status == Donation.DonationStatus.SUCCESS:
+            return Response(
+                {
+                    "message": "This donation has already been completed.",
+                    "donation": DonationRecordSerializer(donation).data,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        if donation.status not in {
+            Donation.DonationStatus.PENDING,
+            Donation.DonationStatus.FAILED,
+            Donation.DonationStatus.CANCELLED,
+        }:
+            return Response(
+                {"message": "This donation cannot be retried."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        transaction_obj = getattr(donation, "transaction", None)
+        if transaction_obj and transaction_obj.gateway_payment_id:
+            return Response(
+                {
+                    "message": (
+                        "This payment already has a gateway payment ID. "
+                        "Check its status before retrying."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        donation.status = Donation.DonationStatus.PENDING
+        donation.save(update_fields=["status", "updated_at"])
+
+        try:
+            order = create_razorpay_order_for_donation(donation)
+        except Exception as exc:
+            mark_donation_failed_after_payment(donation=donation)
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_GATEWAY_FAILED,
+                severity=AuditLog.Severity.CRITICAL,
+                message=f"Razorpay recovery order failed for donation {donation.transaction_id}.",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "gateway": "RAZORPAY",
+                    "error_type": exc.__class__.__name__,
+                    "recovery": True,
+                },
+            )
+            return Response(
+                {"message": "Unable to restart the payment. Please try again."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        create_audit_log(
+            request=request,
+            target=donation,
+            action_type=AuditLog.ActionType.PAYMENT_ORDER_CREATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Razorpay recovery order was created for donation {donation.transaction_id}.",
+            metadata={
+                "donation_id": donation.id,
+                "transaction_id": donation.transaction_id,
+                "gateway_order_id": order.get("id"),
+                "gateway": "RAZORPAY",
+                "recovery": True,
+            },
+        )
+
+        return razorpay_order_response(
+            message="Razorpay recovery order created successfully.",
+            order=order,
+            donation=donation,
+            response_status=status.HTTP_201_CREATED,
+        )
+
+
+class RazorpayPaymentReconcileAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related(
+                "donor", "charity", "campaign", "campaign__charity", "help_request"
+            ),
+            pk=pk,
+            donor=request.user,
+        )
+
+        try:
+            donation, payment = reconcile_pending_donation_payment(
+                donation=donation,
+            )
+        except Exception as exc:
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_GATEWAY_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=f"Razorpay payment reconciliation failed for donation {donation.transaction_id}.",
+                metadata={
+                    "donation_id": donation.id,
+                    "transaction_id": donation.transaction_id,
+                    "gateway": "RAZORPAY",
+                    "error_type": exc.__class__.__name__,
+                    "manual_reconciliation": True,
+                },
+            )
+            return Response(
+                {"message": "Unable to check this payment with Razorpay."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        payment_status = payment.get("status") if payment else None
+        if donation.status == Donation.DonationStatus.SUCCESS:
+            message = "Payment confirmed successfully."
+        elif donation.status == Donation.DonationStatus.FAILED:
+            message = "Razorpay reported that this payment failed."
+        elif payment_status:
+            message = f"Razorpay payment is currently {payment_status}."
+        else:
+            message = "This donation is still waiting for payment confirmation."
+
         return Response(
             {
-                "message": "Razorpay order created successfully.",
-                "key_id": settings.RAZORPAY_KEY_ID,
-                "order": {
-                    "id": order.get("id"),
-                    "amount": order.get("amount"),
-                    "currency": order.get("currency"),
-                    "receipt": order.get("receipt"),
-                    "status": order.get("status"),
-                },
+                "message": message,
+                "payment_status": payment_status,
                 "donation": DonationRecordSerializer(donation).data,
             },
-            status=status.HTTP_201_CREATED,
+            status=status.HTTP_200_OK,
         )
 
 
@@ -1148,6 +1314,20 @@ class RazorpayPaymentVerifyAPIView(APIView):
                     "message": "Razorpay order ID does not match donation transaction.",
                 },
                 status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if donation.status == Donation.DonationStatus.SUCCESS:
+            if transaction_obj.gateway_payment_id == razorpay_payment_id:
+                return Response(
+                    {
+                        "message": "Payment was already verified.",
+                        "donation": DonationRecordSerializer(donation).data,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+            return Response(
+                {"message": "This donation has already been completed."},
+                status=status.HTTP_409_CONFLICT,
             )
 
         is_valid_signature = verify_razorpay_signature(
@@ -1366,24 +1546,126 @@ class RazorpayWebhookAPIView(APIView):
         except (UnicodeDecodeError, json.JSONDecodeError):
             return Response({"message": "Invalid webhook payload."}, status=400)
 
-        event_id = request.headers.get("X-Razorpay-Event-Id", "")
-        if event_id and DonationTransaction.objects.filter(gateway_event_id=event_id).exists():
-            return Response({"message": "Webhook already processed."}, status=200)
+        event_id = str(
+            request.headers.get("X-Razorpay-Event-Id", "")
+            or event.get("id", "")
+            or ""
+        ).strip()
+        if not event_id:
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                severity=AuditLog.Severity.CRITICAL,
+                target_model="RazorpayWebhookEvent",
+                target_display="Razorpay webhook",
+                message="Razorpay webhook event ID was missing.",
+            )
+            return Response(
+                {"message": "Webhook event ID is required."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         event_name = event.get("event", "")
         payment = event.get("payload", {}).get("payment", {}).get("entity", {})
         payment_id = payment.get("id")
         order_id = payment.get("order_id")
-        transaction_obj = DonationTransaction.objects.filter(
-            Q(gateway_payment_id=payment_id) | Q(gateway_order_id=order_id)
-        ).select_related("donation").first()
+        webhook_event, created = RazorpayWebhookEvent.objects.get_or_create(
+            event_id=event_id,
+            defaults={
+                "event_name": event_name,
+                "raw_payload": event,
+            },
+        )
+        if not created and webhook_event.processing_status in {
+            RazorpayWebhookEvent.ProcessingStatus.PROCESSED,
+            RazorpayWebhookEvent.ProcessingStatus.IGNORED,
+            RazorpayWebhookEvent.ProcessingStatus.REJECTED,
+        }:
+            return Response({"message": "Webhook already processed."}, status=200)
+
+        webhook_event.event_name = event_name
+        webhook_event.raw_payload = event
+        webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.RECEIVED
+        webhook_event.error_message = None
+        webhook_event.save(
+            update_fields=[
+                "event_name",
+                "raw_payload",
+                "processing_status",
+                "error_message",
+                "updated_at",
+            ]
+        )
+
+        transaction_lookup = Q()
+        has_transaction_lookup = False
+        if payment_id:
+            transaction_lookup |= Q(gateway_payment_id=payment_id)
+            has_transaction_lookup = True
+        if order_id:
+            transaction_lookup |= Q(gateway_order_id=order_id)
+            has_transaction_lookup = True
+
+        transaction_obj = (
+            DonationTransaction.objects.filter(transaction_lookup)
+            .select_related("donation")
+            .first()
+            if has_transaction_lookup
+            else None
+        )
 
         if not transaction_obj:
+            webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.IGNORED
+            webhook_event.processed_at = timezone.now()
+            webhook_event.save(update_fields=["processing_status", "processed_at", "updated_at"])
             return Response({"message": "Webhook acknowledged."}, status=200)
 
         donation = transaction_obj.donation
+        webhook_event.donation_transaction = transaction_obj
+        webhook_event.save(update_fields=["donation_transaction", "updated_at"])
+
+        if event_name == "payment.captured":
+            try:
+                payment_amount = int(payment.get("amount", 0))
+            except (TypeError, ValueError):
+                payment_amount = -1
+            if (
+                not payment_id
+                or not order_id
+                or transaction_obj.gateway_order_id != order_id
+                or payment_amount != amount_to_paise(donation.amount)
+            ):
+                message = "Razorpay captured payment did not match the donation order or amount."
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.REJECTED
+                webhook_event.error_message = message
+                webhook_event.processed_at = timezone.now()
+                webhook_event.save(
+                    update_fields=[
+                        "processing_status",
+                        "error_message",
+                        "processed_at",
+                        "updated_at",
+                    ]
+                )
+                create_audit_log(
+                    request=request,
+                    target=donation,
+                    action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                    severity=AuditLog.Severity.CRITICAL,
+                    message=f"Razorpay webhook amount/order mismatch for donation {donation.transaction_id}.",
+                    metadata={
+                        "event_id": event_id,
+                        "gateway_payment_id": payment_id,
+                        "gateway_order_id": order_id,
+                    },
+                )
+                return Response(
+                    {"message": message},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
         transaction_obj.gateway_payment_id = payment_id or transaction_obj.gateway_payment_id
-        transaction_obj.gateway_event_id = event_id or transaction_obj.gateway_event_id
+        transaction_obj.gateway_event_id = event_id
         transaction_obj.raw_response = {
             **(transaction_obj.raw_response or {}),
             "last_webhook": event,
@@ -1392,23 +1674,52 @@ class RazorpayWebhookAPIView(APIView):
             update_fields=["gateway_payment_id", "gateway_event_id", "raw_response", "updated_at"]
         )
 
-        if event_name == "payment.captured" and donation.status == Donation.DonationStatus.PENDING:
-            donation = mark_donation_successful_after_payment(
-                donation=donation,
-                gateway_payment_id=payment_id,
-                gateway_signature="webhook-verified",
-                raw_response=event,
+        try:
+            if event_name == "payment.captured":
+                if donation.status == Donation.DonationStatus.PENDING:
+                    donation = mark_donation_successful_after_payment(
+                        donation=donation,
+                        gateway_payment_id=payment_id,
+                        gateway_signature="webhook-verified",
+                        raw_response=event,
+                    )
+                create_audit_log(
+                    request=request,
+                    target=donation,
+                    action_type=AuditLog.ActionType.PAYMENT_VERIFIED,
+                    severity=AuditLog.Severity.MEDIUM,
+                    message=f"Razorpay webhook reconciled donation {donation.transaction_id}.",
+                    metadata={"event_id": event_id, "gateway_payment_id": payment_id},
+                )
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.PROCESSED
+            elif event_name == "payment.failed":
+                if donation.status == Donation.DonationStatus.PENDING:
+                    donation = mark_donation_failed_after_payment(
+                        donation=donation,
+                        raw_response=event,
+                    )
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.PROCESSED
+            else:
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.IGNORED
+            webhook_event.processed_at = timezone.now()
+            webhook_event.save(update_fields=["processing_status", "processed_at", "updated_at"])
+        except Exception as exc:
+            webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.FAILED
+            webhook_event.error_message = str(exc)
+            webhook_event.save(
+                update_fields=["processing_status", "error_message", "updated_at"]
             )
             create_audit_log(
                 request=request,
                 target=donation,
-                action_type=AuditLog.ActionType.PAYMENT_VERIFIED,
-                severity=AuditLog.Severity.MEDIUM,
-                message=f"Razorpay webhook reconciled donation {donation.transaction_id}.",
-                metadata={"event_id": event_id, "gateway_payment_id": payment_id},
+                action_type=AuditLog.ActionType.PAYMENT_GATEWAY_FAILED,
+                severity=AuditLog.Severity.CRITICAL,
+                message=f"Razorpay webhook processing failed for donation {donation.transaction_id}.",
+                metadata={"event_id": event_id, "error_type": exc.__class__.__name__},
             )
-        elif event_name == "payment.failed" and donation.status == Donation.DonationStatus.PENDING:
-            donation.status = Donation.DonationStatus.FAILED
-            donation.save(update_fields=["status", "updated_at"])
+            return Response(
+                {"message": "Webhook processing failed."},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
 
         return Response({"message": "Webhook processed."}, status=200)

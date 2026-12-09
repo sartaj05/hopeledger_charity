@@ -1,8 +1,13 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../auth/application/auth_controller.dart';
 import '../../donor/data/donor_dashboard_models.dart';
+import '../../payments/data/payment_gateway.dart';
+import '../../payments/data/payment_models.dart';
+import '../../payments/data/payment_repository.dart';
 import '../data/donation_history_repository.dart';
 
 class DonationHistoryPage extends ConsumerStatefulWidget {
@@ -18,12 +23,21 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
   String? _error;
   String? _success;
   int? _downloadingReceiptId;
+  int? _processingPaymentId;
   bool _loading = true;
+  late final RazorpayGateway _gateway;
 
   @override
   void initState() {
     super.initState();
+    _gateway = RazorpayGateway();
     Future<void>.microtask(_loadHistory);
+  }
+
+  @override
+  void dispose() {
+    _gateway.dispose();
+    super.dispose();
   }
 
   Future<void> _loadHistory() async {
@@ -76,6 +90,127 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
         _error = error.message;
       });
     }
+  }
+
+  Future<void> _checkPaymentStatus(DonationSummary donation) async {
+    setState(() {
+      _processingPaymentId = donation.id;
+      _error = null;
+      _success = null;
+    });
+
+    try {
+      final receipt = await ref
+          .read(paymentRepositoryProvider)
+          .reconcilePayment(donationId: donation.id);
+      if (!mounted) return;
+      setState(() {
+        _processingPaymentId = null;
+        _success = receipt.isSuccessful
+            ? 'Payment confirmed successfully.'
+            : 'Payment is still waiting for gateway confirmation.';
+      });
+      await _loadHistory();
+    } on PaymentFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _processingPaymentId = null;
+        _error = error.message;
+      });
+    }
+  }
+
+  Future<void> _retryPayment(DonationSummary donation) async {
+    if (kIsWeb) {
+      setState(() {
+        _error =
+            'Payment recovery is available in the Android and iOS Flutter apps.';
+      });
+      return;
+    }
+
+    final user = ref.read(authControllerProvider).user;
+    if (user == null) {
+      setState(() {
+        _error = 'Please sign in again before retrying this payment.';
+      });
+      return;
+    }
+
+    setState(() {
+      _processingPaymentId = donation.id;
+      _error = null;
+      _success = null;
+    });
+
+    try {
+      final order = await ref
+          .read(paymentRepositoryProvider)
+          .retryPayment(donationId: donation.id);
+      if (!mounted) return;
+      setState(() {
+        _success = 'Complete the payment in the Razorpay checkout.';
+      });
+      _gateway.open(
+        keyId: order.keyId,
+        amountInMinorUnits: order.amountInMinorUnits,
+        currency: order.currency,
+        orderId: order.orderId,
+        description: donation.destination,
+        donorName: user.displayName,
+        donorEmail: user.email,
+        donorPhone: user.phoneNumber ?? '',
+        notes: {
+          'donation_id': '${order.donationId}',
+          'transaction_id': order.transactionId,
+          'recovery': 'true',
+        },
+        onSuccess: (payment) => _verifyRecoveredPayment(order, payment),
+        onError: _handleGatewayError,
+      );
+    } on PaymentFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _processingPaymentId = null;
+        _error = error.message;
+      });
+    }
+  }
+
+  Future<void> _verifyRecoveredPayment(
+    RazorpayOrder order,
+    PaymentGatewaySuccess payment,
+  ) async {
+    try {
+      final receipt = await ref
+          .read(paymentRepositoryProvider)
+          .verifyPayment(donationId: order.donationId, payment: payment);
+      if (!mounted) return;
+      setState(() {
+        _processingPaymentId = null;
+        _success = receipt.isSuccessful
+            ? 'Donation recorded successfully.'
+            : 'Payment received and is being reconciled.';
+      });
+      await _loadHistory();
+    } on PaymentFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _processingPaymentId = null;
+        _error = error.message;
+        _success = 'Payment completed, but confirmation needs another check.';
+      });
+    }
+  }
+
+  void _handleGatewayError(String message) {
+    if (!mounted) return;
+    setState(() {
+      _processingPaymentId = null;
+      _error = message;
+      _success =
+          'The donation remains pending until the payment is reconciled.';
+    });
   }
 
   @override
@@ -136,8 +271,21 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
                                   donation: donation,
                                   isDownloading:
                                       _downloadingReceiptId == donation.id,
+                                  isProcessingPayment:
+                                      _processingPaymentId == donation.id,
                                   onDownload: donation.receiptAvailable
                                       ? () => _downloadReceipt(donation)
+                                      : null,
+                                  onCheckPayment: donation.status == 'PENDING'
+                                      ? () => _checkPaymentStatus(donation)
+                                      : null,
+                                  onRetryPayment:
+                                      const {
+                                        'PENDING',
+                                        'FAILED',
+                                        'CANCELLED',
+                                      }.contains(donation.status)
+                                      ? () => _retryPayment(donation)
                                       : null,
                                 ),
                               ),
@@ -278,12 +426,18 @@ class _DonationHistoryCard extends StatelessWidget {
   const _DonationHistoryCard({
     required this.donation,
     required this.isDownloading,
+    required this.isProcessingPayment,
     required this.onDownload,
+    required this.onCheckPayment,
+    required this.onRetryPayment,
   });
 
   final DonationSummary donation;
   final bool isDownloading;
+  final bool isProcessingPayment;
   final VoidCallback? onDownload;
+  final VoidCallback? onCheckPayment;
+  final VoidCallback? onRetryPayment;
 
   @override
   Widget build(BuildContext context) {
@@ -386,6 +540,33 @@ class _DonationHistoryCard extends StatelessWidget {
                       ),
                     ),
             ),
+            if (onCheckPayment != null || onRetryPayment != null) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  if (onCheckPayment != null)
+                    OutlinedButton.icon(
+                      onPressed: isProcessingPayment ? null : onCheckPayment,
+                      icon: isProcessingPayment
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.sync_outlined),
+                      label: const Text('Check payment status'),
+                    ),
+                  if (onRetryPayment != null)
+                    FilledButton.icon(
+                      onPressed: isProcessingPayment ? null : onRetryPayment,
+                      icon: const Icon(Icons.refresh_outlined),
+                      label: const Text('Retry payment'),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

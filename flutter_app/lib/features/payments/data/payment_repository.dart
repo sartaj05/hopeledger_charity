@@ -64,6 +64,36 @@ class PaymentRepository {
       throw PaymentFailure(_messageFromDio(error));
     }
   }
+
+  Future<RazorpayOrder> retryPayment({required int donationId}) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/donations/my/$donationId/payment/retry/',
+      );
+      final order = RazorpayOrder.fromJson(_asMap(response.data));
+      if (!order.isValid) {
+        throw const PaymentFailure(
+          'The recovery order was incomplete. Please try again.',
+        );
+      }
+      return order;
+    } on DioException catch (error) {
+      throw PaymentFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<DonationPaymentReceipt> reconcilePayment({
+    required int donationId,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/donations/my/$donationId/payment/reconcile/',
+      );
+      return DonationPaymentReceipt.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw PaymentFailure(_messageFromDio(error));
+    }
+  }
 }
 
 class PaymentFailure implements Exception {
@@ -98,6 +128,9 @@ String _messageFromDio(DioException error) {
   }
   if (error.response?.statusCode == 502) {
     return 'Razorpay could not start this payment. Please try again.';
+  }
+  if (error.response?.statusCode == 409) {
+    return 'This payment is already being reconciled. Check its status first.';
   }
   return 'Unable to start or verify this payment. Please try again.';
 }

@@ -13,7 +13,12 @@ from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.charities.models import CharityOrganization
 
-from .models import Donation, DonationTransaction, PublicLedgerEntry
+from .models import (
+    Donation,
+    DonationTransaction,
+    PublicLedgerEntry,
+    RazorpayWebhookEvent,
+)
 from .services import (
     mark_donation_successful_after_payment,
     refund_donation,
@@ -198,6 +203,137 @@ class RazorpayPaymentTests(APITestCase):
         self.transaction.refresh_from_db()
         self.assertEqual(self.donation.status, Donation.DonationStatus.SUCCESS)
         self.assertEqual(self.transaction.gateway_event_id, "evt_webhook_123")
+        self.assertEqual(
+            RazorpayWebhookEvent.objects.filter(event_id="evt_webhook_123").count(),
+            1,
+        )
+
+    @override_settings(RAZORPAY_WEBHOOK_SECRET="webhook-secret")
+    def test_captured_webhook_rejects_a_mismatched_amount(self):
+        payload = {
+            "event": "payment.captured",
+            "payload": {
+                "payment": {
+                    "entity": {
+                        "id": "pay_webhook_bad_amount",
+                        "order_id": "order_test_123",
+                        "amount": 1,
+                        "status": "captured",
+                    }
+                }
+            },
+        }
+        raw_payload = json.dumps(payload).encode("utf-8")
+        signature = hmac.new(
+            b"webhook-secret",
+            raw_payload,
+            hashlib.sha256,
+        ).hexdigest()
+
+        response = self.client.post(
+            reverse("donations:razorpay_webhook"),
+            data=raw_payload,
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE=signature,
+            HTTP_X_RAZORPAY_EVENT_ID="evt_webhook_bad_amount",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.donation.refresh_from_db()
+        self.assertEqual(self.donation.status, Donation.DonationStatus.PENDING)
+        self.assertEqual(
+            RazorpayWebhookEvent.objects.get(
+                event_id="evt_webhook_bad_amount"
+            ).processing_status,
+            RazorpayWebhookEvent.ProcessingStatus.REJECTED,
+        )
+
+    @override_settings(RAZORPAY_WEBHOOK_SECRET="webhook-secret")
+    def test_webhook_requires_an_event_id_for_idempotent_processing(self):
+        payload = {
+            "event": "payment.captured",
+            "payload": {
+                "payment": {
+                    "entity": {
+                        "id": "pay_webhook_without_event_id",
+                        "order_id": "order_test_123",
+                        "amount": 25000,
+                        "status": "captured",
+                    }
+                }
+            },
+        }
+        raw_payload = json.dumps(payload).encode("utf-8")
+        signature = hmac.new(
+            b"webhook-secret",
+            raw_payload,
+            hashlib.sha256,
+        ).hexdigest()
+
+        response = self.client.post(
+            reverse("donations:razorpay_webhook"),
+            data=raw_payload,
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE=signature,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(RazorpayWebhookEvent.objects.count(), 0)
+
+    @override_settings(RAZORPAY_KEY_ID="test-key", RAZORPAY_KEY_SECRET="test-secret")
+    @patch("apps.donations.services.get_razorpay_client")
+    def test_donor_can_retry_a_failed_payment_with_a_fresh_order(self, get_client):
+        self.donation.status = Donation.DonationStatus.FAILED
+        self.donation.save(update_fields=["status", "updated_at"])
+        get_client.return_value.order.create.return_value = {
+            "id": "order_recovery_123",
+            "amount": 25000,
+            "currency": "INR",
+            "receipt": self.donation.transaction_id,
+            "status": "created",
+        }
+
+        response = self.client.post(
+            reverse(
+                "donations:razorpay_payment_retry",
+                kwargs={"pk": self.donation.id},
+            ),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.donation.refresh_from_db()
+        self.transaction.refresh_from_db()
+        self.assertEqual(self.donation.status, Donation.DonationStatus.PENDING)
+        self.assertEqual(self.transaction.gateway_order_id, "order_recovery_123")
+        self.assertFalse(self.transaction.is_verified)
+
+    @override_settings(RAZORPAY_KEY_ID="test-key", RAZORPAY_KEY_SECRET="test-secret")
+    @patch("apps.donations.services.get_razorpay_client")
+    def test_donor_can_reconcile_a_captured_payment_after_callback_loss(self, get_client):
+        self.transaction.gateway_payment_id = "pay_reconcile_123"
+        self.transaction.save(update_fields=["gateway_payment_id", "updated_at"])
+        get_client.return_value.payment.fetch.return_value = {
+            "id": "pay_reconcile_123",
+            "order_id": "order_test_123",
+            "amount": 25000,
+            "status": "captured",
+        }
+
+        response = self.client.post(
+            reverse(
+                "donations:razorpay_payment_reconcile",
+                kwargs={"pk": self.donation.id},
+            ),
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.donation.refresh_from_db()
+        self.assertEqual(self.donation.status, Donation.DonationStatus.SUCCESS)
+        self.assertTrue(
+            PublicLedgerEntry.objects.filter(donation=self.donation).exists()
+        )
 
     @override_settings(RAZORPAY_KEY_SECRET="test-secret")
     def test_invalid_payment_signature_marks_donation_failed(self):

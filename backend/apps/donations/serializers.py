@@ -372,9 +372,6 @@ class RazorpayPaymentVerifySerializer(serializers.Serializer):
         if not donation:
             raise serializers.ValidationError("Donation not found.")
 
-        if donation.status == Donation.DonationStatus.SUCCESS:
-            raise serializers.ValidationError("Donation is already successful.")
-
         self.context["donation"] = donation
 
         return value
