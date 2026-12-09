@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `3612337 feat: schedule donation reminders with push delivery`
+Latest feature commit: `c4ee1e2 feat: automate 80g tax receipt delivery`
 
 ## 1. Project purpose
 
@@ -78,6 +78,7 @@ These milestones are complete in `flutter_app/`:
 | 23f | Donor saved charities and favorites | Done | `22c84bc` |
 | 23g | Donation reminders and preference controls | Done | `b4287a1` |
 | 23h | Shared push and reminder scheduler | Done | `3612337` |
+| 23i | Automated 80G/tax receipt delivery | Done | `c4ee1e2` |
 
 ### What the current Flutter app can do
 
@@ -136,6 +137,7 @@ These milestones are complete in `flutter_app/`:
 - Save approved charities, mark saved charities as favorites, and manage them from the donor workspace.
 - Configure optional monthly, quarterly, or yearly donation reminders with push and email channel controls.
 - Run `dispatch_scheduled_notifications` to deliver both push notifications and due donation reminders.
+- Generate unique 80G receipt numbers for eligible successful donations and email retryable PDF receipts.
 
 ### Current Flutter structure
 
@@ -194,12 +196,13 @@ Continue in this order unless the user explicitly changes the priority:
 | 23f | Donor saved charities and favorites | Done (`22c84bc`) |
 | 23g | Donation reminders and preference controls | Done (`b4287a1`) |
 | 23h | Shared push and reminder scheduler | Done (`3612337`) |
+| 23i | Automated 80G/tax receipt delivery | Done (`c4ee1e2`) |
 
-### Recommended next update: automated 80G/tax receipt delivery
+### Recommended next update: charity impact updates with photos and expense proofs
 
-Donors can now save approved charities, configure scheduled giving reminders,
-and choose push/email reminder channels. The next update should automate
-receipt generation and delivery for eligible successful donations.
+Eligible successful donations now receive a durable, retryable 80G/tax receipt
+delivery workflow. The next update should let charities publish milestone,
+photo, and expense-proof impact updates against their campaigns.
 
 ## 5. Existing backend and web capabilities
 

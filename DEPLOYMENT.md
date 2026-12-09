@@ -69,6 +69,23 @@ also need the Firebase native configuration files; web builds need the
 `FIREBASE_*` and `FIREBASE_VAPID_KEY` `--dart-define` values documented in
 `flutter_app/README.md`.
 
+### Automated 80G/tax receipts
+
+Successful donations to a charity marked `is_80g_eligible=True` with a
+`tax_approval_number` receive a unique tax receipt number and enter the
+durable delivery queue. The combined scheduler runs:
+
+```powershell
+python manage.py dispatch_tax_receipts --limit 100
+```
+
+The command emails a PDF receipt through the configured SMTP transport,
+records sent/failed status and timestamps, and retries transient failures with
+a bounded backoff. Keep `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
+`EMAIL_HOST_PASSWORD`, and `EMAIL_USE_TLS` configured on the production API
+and cron services. Receipt delivery is separate from the donor's protected
+receipt download and never exposes the service-account or SMTP credentials.
+
 After the first deployment, run migrations from the service's deployment
 command or a one-off administrative environment before creating demo data.
 
@@ -108,6 +125,8 @@ alerting check without exposing secrets.
 - `python manage.py check_operational_readiness --require-backup-marker` passes
 - `python manage.py check_push_notification_readiness --require-enabled` passes
   before enabling the push dispatcher
+- the SMTP transport is configured and a successful 80G-eligible donation
+  reaches `tax_receipt_delivery_status=SENT`
 - request and application logs are collected from stdout by the hosting platform
 - the current `PRIVACY_POLICY_VERSION` is accepted by users before production
   donation traffic
