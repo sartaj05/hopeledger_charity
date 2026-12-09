@@ -26,7 +26,7 @@ PostgreSQL port. For an Android emulator, use
 
 ## Current milestone
 
-The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, help-request, public-charity, public-campaign, payment, ledger, charity-profile, verification-document, charity-campaign, administration, release-readiness, payment-recovery, impact-reporting, recurring-donation, multilingual, push-notification, and saved-charity milestones include:
+The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, help-request, public-charity, public-campaign, payment, ledger, charity-profile, verification-document, charity-campaign, administration, release-readiness, payment-recovery, impact-reporting, recurring-donation, multilingual, push-notification, saved-charity, and donation-reminder milestones include:
 
 - Material 3 theme and responsive landing screen.
 - GoRouter navigation for the landing and sign-in routes.
@@ -78,6 +78,8 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
   backend unregister on logout.
 - Donor saved charities with favorite toggles, a saved-charity workspace page,
   and public-directory save controls for authenticated normal users.
+- Optional monthly, quarterly, or yearly donation reminders with push/email
+  preference controls and a scheduled backend dispatcher.
 - Widget and model tests for the first two milestones.
 
 Public impact reporting, recurring donations, multilingual support, and push
@@ -100,6 +102,7 @@ configuration and the deployment secrets described below.
 12. Multilingual support.
 13. Push notifications (implemented; production configuration pending).
 14. Donor favorites and saved charities.
+15. Donation reminders and preference controls.
 
 The Flutter app consumes the same backend contracts; it does not create a second database
 or duplicate Django business rules.

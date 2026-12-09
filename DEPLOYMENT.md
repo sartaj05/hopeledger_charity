@@ -41,14 +41,13 @@ Firebase project ID, and the Firebase service-account JSON in the backend
 environment. Keep the service-account JSON in the deployment secret store; do
 not commit it.
 
-The API queues one durable delivery per active device. Run the dispatcher from
-the Render cron service (or another scheduler) at the desired interval:
+The Render Blueprint schedules the combined command every five minutes in UTC:
 
 ```powershell
-python manage.py dispatch_push_notifications --limit 100
+python manage.py dispatch_scheduled_notifications --limit 100
 ```
 
-The Render Blueprint schedules that command every five minutes in UTC. The
+This runs both the push dispatcher and the donation-reminder dispatcher. The
 cron service has its own environment variables, so copy the production
 database, Razorpay, storage, and Firebase values into that service as well.
 Keep `PUSH_NOTIFICATIONS_ENABLED=False` until the Firebase credentials and

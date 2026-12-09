@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `22c84bc feat: add donor saved charities and favorites`
+Latest feature commit: `3612337 feat: schedule donation reminders with push delivery`
 
 ## 1. Project purpose
 
@@ -76,6 +76,8 @@ These milestones are complete in `flutter_app/`:
 | 23d | Push notifications | Done | `e72d532` |
 | 23e | Production Firebase push rollout and scheduler | Done | `fff98c3` |
 | 23f | Donor saved charities and favorites | Done | `22c84bc` |
+| 23g | Donation reminders and preference controls | Done | `b4287a1` |
+| 23h | Shared push and reminder scheduler | Done | `3612337` |
 
 ### What the current Flutter app can do
 
@@ -132,6 +134,8 @@ These milestones are complete in `flutter_app/`:
 - Validate Firebase credentials with `check_push_notification_readiness` before enabling production delivery.
 - Run the Render-managed five-minute UTC cron dispatcher for queued push notifications.
 - Save approved charities, mark saved charities as favorites, and manage them from the donor workspace.
+- Configure optional monthly, quarterly, or yearly donation reminders with push and email channel controls.
+- Run `dispatch_scheduled_notifications` to deliver both push notifications and due donation reminders.
 
 ### Current Flutter structure
 
@@ -188,12 +192,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 23d | Push notifications | Done (`e72d532`) |
 | 23e | Production Firebase push rollout and scheduler | Done (`fff98c3`) |
 | 23f | Donor saved charities and favorites | Done (`22c84bc`) |
+| 23g | Donation reminders and preference controls | Done (`b4287a1`) |
+| 23h | Shared push and reminder scheduler | Done (`3612337`) |
 
-### Recommended next update: donation reminders and preference controls
+### Recommended next update: automated 80G/tax receipt delivery
 
-Donors can now save approved charities and mark them as favorites from the
-public directory. The next update should add reminder scheduling and explicit
-donor notification preferences on top of the existing notification delivery.
+Donors can now save approved charities, configure scheduled giving reminders,
+and choose push/email reminder channels. The next update should automate
+receipt generation and delivery for eligible successful donations.
 
 ## 5. Existing backend and web capabilities
 
