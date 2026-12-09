@@ -7,7 +7,12 @@ from rest_framework import serializers
 from apps.accounts.models import User
 from apps.common.file_validation import validate_document_file
 
-from .models import CharityCampaign, CharityOrganization, CharityVerificationDocument
+from .models import (
+    CharityCampaign,
+    CharityOrganization,
+    CharityVerificationDocument,
+    SavedCharity,
+)
 
 
 class CharityOrganizationCreateSerializer(serializers.ModelSerializer):
@@ -110,6 +115,9 @@ class CharityOrganizationCreateSerializer(serializers.ModelSerializer):
 
 
 class CharityOrganizationListSerializer(serializers.ModelSerializer):
+    is_saved = serializers.SerializerMethodField()
+    is_favorite = serializers.SerializerMethodField()
+
     class Meta:
         model = CharityOrganization
         fields = (
@@ -126,11 +134,31 @@ class CharityOrganizationListSerializer(serializers.ModelSerializer):
             "is_blocked",
             "total_received_amount",
             "created_at",
+            "is_saved",
+            "is_favorite",
         )
+
+    def get_is_saved(self, obj):
+        saved = self._saved_record(obj)
+        return saved is not None
+
+    def get_is_favorite(self, obj):
+        saved = self._saved_record(obj)
+        return bool(saved and saved.is_favorite)
+
+    def _saved_record(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not user or not user.is_authenticated:
+            return None
+        return SavedCharity.objects.filter(user=user, charity=obj).first()
 
 
 class CharityOrganizationPublicSerializer(serializers.ModelSerializer):
     """Public profile data without private KYC or direct file URLs."""
+
+    is_saved = serializers.SerializerMethodField()
+    is_favorite = serializers.SerializerMethodField()
 
     class Meta:
         model = CharityOrganization
@@ -147,7 +175,66 @@ class CharityOrganizationPublicSerializer(serializers.ModelSerializer):
             "is_verified",
             "total_received_amount",
             "created_at",
+            "is_saved",
+            "is_favorite",
         )
+
+    def get_is_saved(self, obj):
+        saved = self._saved_record(obj)
+        return saved is not None
+
+    def get_is_favorite(self, obj):
+        saved = self._saved_record(obj)
+        return bool(saved and saved.is_favorite)
+
+    def _saved_record(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not user or not user.is_authenticated:
+            return None
+        return SavedCharity.objects.filter(user=user, charity=obj).first()
+
+
+class SavedCharitySerializer(serializers.ModelSerializer):
+    charity = CharityOrganizationPublicSerializer(read_only=True)
+    charity_id = serializers.IntegerField(write_only=True)
+
+    class Meta:
+        model = SavedCharity
+        fields = (
+            "id",
+            "charity",
+            "charity_id",
+            "is_favorite",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("id", "charity", "created_at", "updated_at")
+
+    def validate_charity_id(self, value):
+        is_public = CharityOrganization.objects.filter(
+            pk=value,
+            verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            is_verified=True,
+            is_blocked=False,
+        ).exists()
+        if not is_public:
+            raise serializers.ValidationError(
+                "Only approved and verified charities can be saved."
+            )
+        return value
+
+    def create(self, validated_data):
+        request = self.context["request"]
+        charity_id = validated_data.pop("charity_id")
+        saved, _created = SavedCharity.objects.update_or_create(
+            user=request.user,
+            charity_id=charity_id,
+            defaults={
+                "is_favorite": validated_data.get("is_favorite", True),
+            },
+        )
+        return saved
 
 
 class CharityOrganizationDetailSerializer(serializers.ModelSerializer):

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../auth/application/auth_controller.dart';
 import '../data/charity_models.dart';
 import '../data/charity_repository.dart';
 
@@ -85,6 +86,8 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
   @override
   Widget build(BuildContext context) {
     final filtered = _filteredCharities;
+    final canSave =
+        ref.watch(authControllerProvider).user?.isNormalUser == true;
 
     return Scaffold(
       appBar: AppBar(
@@ -188,8 +191,10 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
                                   mainAxisSpacing: 16,
                                   mainAxisExtent: 264,
                                 ),
-                            itemBuilder: (context, index) =>
-                                _CharityCard(charity: filtered[index]),
+                            itemBuilder: (context, index) => _CharityCard(
+                              charity: filtered[index],
+                              canSave: canSave,
+                            ),
                           );
                         },
                       ),
@@ -212,13 +217,59 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
   }
 }
 
-class _CharityCard extends StatelessWidget {
-  const _CharityCard({required this.charity});
+class _CharityCard extends ConsumerStatefulWidget {
+  const _CharityCard({required this.charity, required this.canSave});
 
   final CharitySummary charity;
+  final bool canSave;
+
+  @override
+  ConsumerState<_CharityCard> createState() => _CharityCardState();
+}
+
+class _CharityCardState extends ConsumerState<_CharityCard> {
+  late bool _saved;
+  late bool _favorite;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _saved = widget.charity.isSaved;
+    _favorite = widget.charity.isFavorite;
+  }
+
+  Future<void> _toggleSaved() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      final repository = ref.read(charityRepositoryProvider);
+      if (_saved) {
+        await repository.unsaveCharity(widget.charity.id);
+        if (mounted) setState(() => _saved = false);
+      } else {
+        final saved = await repository.saveCharity(widget.charity.id);
+        if (mounted) {
+          setState(() {
+            _saved = true;
+            _favorite = saved.isFavorite;
+          });
+        }
+      }
+    } on CharityFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final charity = widget.charity;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -263,6 +314,27 @@ class _CharityCard extends StatelessWidget {
                         size: 21,
                         color: Theme.of(context).colorScheme.primary,
                       ),
+                    ),
+                  if (widget.canSave)
+                    IconButton(
+                      tooltip: _saved ? 'Remove saved charity' : 'Save charity',
+                      onPressed: _saving ? null : _toggleSaved,
+                      icon: _saving
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Icon(
+                              _saved
+                                  ? (_favorite
+                                        ? Icons.bookmark
+                                        : Icons.bookmark_added_outlined)
+                                  : Icons.bookmark_border,
+                              color: _saved && _favorite
+                                  ? Theme.of(context).colorScheme.primary
+                                  : null,
+                            ),
                     ),
                 ],
               ),

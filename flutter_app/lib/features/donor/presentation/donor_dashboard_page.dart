@@ -56,6 +56,11 @@ class DonorDashboardPage extends ConsumerWidget {
                   label: l10n.t('recurring_donations'),
                   icon: Icons.autorenew_outlined,
                 ),
+                const WorkspaceMenuEntry(
+                  value: '/user/saved-charities',
+                  label: 'Saved charities',
+                  icon: Icons.bookmark_border,
+                ),
                 WorkspaceMenuEntry(
                   value: '/ledger',
                   label: l10n.t('public_ledger'),
@@ -94,6 +99,11 @@ class DonorDashboardPage extends ConsumerWidget {
               tooltip: l10n.t('recurring_donations'),
               onPressed: () => context.go('/user/recurring-donations'),
               icon: const Icon(Icons.autorenew_outlined),
+            ),
+            IconButton(
+              tooltip: 'Saved charities',
+              onPressed: () => context.go('/user/saved-charities'),
+              icon: const Icon(Icons.bookmark_border),
             ),
             IconButton(
               tooltip: l10n.t('public_ledger'),

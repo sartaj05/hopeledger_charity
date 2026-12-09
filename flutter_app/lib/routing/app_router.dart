@@ -20,6 +20,7 @@ import '../features/charities/presentation/charities_page.dart';
 import '../features/charities/presentation/charity_detail_page.dart';
 import '../features/charities/presentation/charity_profile_page.dart';
 import '../features/charities/presentation/charity_verification_documents_page.dart';
+import '../features/charities/presentation/saved_charities_page.dart';
 import '../features/donor/presentation/donor_dashboard_page.dart';
 import '../features/donations/presentation/donation_history_page.dart';
 import '../features/donations/presentation/recurring_donations_page.dart';
@@ -171,6 +172,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/user/recurring-donations',
         builder: (context, state) => const RecurringDonationsPage(),
+      ),
+      GoRoute(
+        path: '/user/saved-charities',
+        builder: (context, state) => const SavedCharitiesPage(),
       ),
       GoRoute(
         path: '/user/profile',

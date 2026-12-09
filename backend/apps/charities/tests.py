@@ -5,7 +5,7 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 
-from .models import CharityOrganization
+from .models import CharityOrganization, SavedCharity
 
 
 class CharityPrivacyApiTests(APITestCase):
@@ -20,6 +20,14 @@ class CharityPrivacyApiTests(APITestCase):
             username="public-charity",
             password="StrongPass123!",
             role=User.UserRole.CHARITY,
+            is_active=True,
+            is_verified=True,
+        )
+        self.donor = User.objects.create_user(
+            email="charity-donor@example.com",
+            username="charity-donor",
+            password="StrongPass123!",
+            role=User.UserRole.NORMAL_USER,
             is_active=True,
             is_verified=True,
         )
@@ -132,3 +140,66 @@ class CharityPrivacyApiTests(APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("file", response.data)
+
+    def test_donor_can_save_favorite_and_remove_an_approved_charity(self):
+        self.client.force_authenticate(user=self.donor)
+
+        save_response = self.client.post(
+            reverse("charities:saved_charity_list"),
+            {"charity_id": self.charity.id, "is_favorite": True},
+            format="json",
+        )
+
+        self.assertEqual(save_response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(save_response.data["is_favorite"])
+        self.assertEqual(
+            save_response.data["charity"]["organization_name"],
+            self.charity.organization_name,
+        )
+        self.assertTrue(
+            SavedCharity.objects.filter(user=self.donor, charity=self.charity).exists()
+        )
+
+        listed = self.client.get(reverse("charities:saved_charity_list"))
+        self.assertEqual(listed.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(listed.data["results"]), 1)
+
+        detail_url = reverse(
+            "charities:saved_charity_detail",
+            kwargs={"charity_id": self.charity.id},
+        )
+        favorite_response = self.client.patch(
+            detail_url,
+            {"is_favorite": False},
+            format="json",
+        )
+        self.assertEqual(favorite_response.status_code, status.HTTP_200_OK)
+        self.assertFalse(favorite_response.data["is_favorite"])
+
+        public_detail = self.client.get(
+            reverse("charities:charity_detail", kwargs={"pk": self.charity.id})
+        )
+        self.assertTrue(public_detail.data["is_saved"])
+        self.assertFalse(public_detail.data["is_favorite"])
+
+        delete_response = self.client.delete(detail_url)
+        self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(
+            SavedCharity.objects.filter(user=self.donor, charity=self.charity).exists()
+        )
+
+    def test_saving_requires_a_normal_user_and_public_charity(self):
+        response = self.client.post(
+            reverse("charities:saved_charity_list"),
+            {"charity_id": self.charity.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+        self.client.force_authenticate(user=self.charity_user)
+        response = self.client.post(
+            reverse("charities:saved_charity_list"),
+            {"charity_id": self.charity.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)

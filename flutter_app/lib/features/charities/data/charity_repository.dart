@@ -33,6 +33,53 @@ class CharityRepository {
       throw CharityFailure(_messageFromDio(error));
     }
   }
+
+  Future<List<SavedCharity>> loadSavedCharities() async {
+    try {
+      final response = await _apiClient.dio.get('/charities/saved/');
+      return _asList(response.data).map(SavedCharity.fromJson).toList();
+    } on DioException catch (error) {
+      throw CharityFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<SavedCharity> saveCharity(
+    int charityId, {
+    bool isFavorite = true,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/charities/saved/',
+        data: {'charity_id': charityId, 'is_favorite': isFavorite},
+      );
+      return SavedCharity.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw CharityFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<SavedCharity> setFavorite(
+    int charityId, {
+    required bool isFavorite,
+  }) async {
+    try {
+      final response = await _apiClient.dio.patch(
+        '/charities/saved/$charityId/',
+        data: {'is_favorite': isFavorite},
+      );
+      return SavedCharity.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw CharityFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<void> unsaveCharity(int charityId) async {
+    try {
+      await _apiClient.dio.delete('/charities/saved/$charityId/');
+    } on DioException catch (error) {
+      throw CharityFailure(_messageFromDio(error));
+    }
+  }
 }
 
 class CharityFailure implements Exception {

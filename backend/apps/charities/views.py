@@ -13,13 +13,19 @@ from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.common.permissions import (
     IsCharityUser,
+    IsNormalUser,
     IsSuperAdmin,
     IsVerificationOfficerOrSuperAdmin,
 )
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
-from .models import CharityCampaign, CharityOrganization, CharityVerificationDocument
+from .models import (
+    CharityCampaign,
+    CharityOrganization,
+    CharityVerificationDocument,
+    SavedCharity,
+)
 from .serializers import (
     CharityApprovalSerializer,
     CharityCampaignSerializer,
@@ -28,6 +34,7 @@ from .serializers import (
     CharityOrganizationDetailSerializer,
     CharityOrganizationListSerializer,
     CharityOrganizationPublicSerializer,
+    SavedCharitySerializer,
     CharityVerificationDocumentReviewSerializer,
     CharityVerificationDocumentSerializer,
     CharityRejectionSerializer,
@@ -124,6 +131,31 @@ class CharityOrganizationDetailAPIView(generics.RetrieveAPIView):
             metadata={"charity_id": charity.id, "public_view": True},
         )
         return response
+
+
+class SavedCharityListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = SavedCharitySerializer
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+
+    def get_queryset(self):
+        return SavedCharity.objects.filter(
+            user=self.request.user,
+            charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            charity__is_verified=True,
+            charity__is_blocked=False,
+        ).select_related("charity")
+
+
+class SavedCharityDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = SavedCharitySerializer
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+    lookup_field = "charity_id"
+    lookup_url_kwarg = "charity_id"
+
+    def get_queryset(self):
+        return SavedCharity.objects.filter(user=self.request.user).select_related(
+            "charity"
+        )
 
 
 class CharityCertificateDownloadAPIView(APIView):

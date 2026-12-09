@@ -13,6 +13,8 @@ from .views import (
     CharityVerificationDocumentListCreateAPIView,
     CharityVerificationDocumentReviewAPIView,
     CharityOrganizationListAPIView,
+    SavedCharityDetailAPIView,
+    SavedCharityListCreateAPIView,
     MyCharityProfileAPIView,
     PendingCampaignListAPIView,
     PendingCharityListAPIView,
@@ -29,6 +31,8 @@ app_name = "charities"
 urlpatterns = [
     # Public APIs
     path("", CharityOrganizationListAPIView.as_view(), name="charity_list"),
+    path("saved/", SavedCharityListCreateAPIView.as_view(), name="saved_charity_list"),
+    path("saved/<int:charity_id>/", SavedCharityDetailAPIView.as_view(), name="saved_charity_detail"),
     path("<int:pk>/", CharityOrganizationDetailAPIView.as_view(), name="charity_detail"),
     path("<int:pk>/certificate/download/", CharityCertificateDownloadAPIView.as_view(), name="charity_certificate_download"),
     path("verification-documents/", CharityVerificationDocumentListCreateAPIView.as_view(), name="verification_document_list_create"),

@@ -98,6 +98,37 @@ class CharityOrganization(TimeStampedModel):
         )
 
 
+class SavedCharity(TimeStampedModel):
+    """A donor's durable saved charity, optionally marked as a favorite."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="saved_charities",
+    )
+    charity = models.ForeignKey(
+        CharityOrganization,
+        on_delete=models.CASCADE,
+        related_name="saved_by_donors",
+    )
+    is_favorite = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-is_favorite", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "charity"],
+                name="unique_saved_charity_per_user",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["user", "is_favorite", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user.email} saved {self.charity.organization_name}"
+
+
 class CharityCampaign(TimeStampedModel):
     class CampaignStatus(models.TextChoices):
         DRAFT = "DRAFT", "Draft"

@@ -13,6 +13,8 @@ class CharitySummary {
     required this.isBlocked,
     required this.totalReceivedAmount,
     required this.createdAt,
+    required this.isSaved,
+    required this.isFavorite,
   });
 
   factory CharitySummary.fromJson(Map<String, dynamic> json) {
@@ -30,6 +32,8 @@ class CharitySummary {
       isBlocked: _asBool(json['is_blocked']),
       totalReceivedAmount: _asDouble(json['total_received_amount']),
       createdAt: _asDateTime(json['created_at']),
+      isSaved: _asBool(json['is_saved']),
+      isFavorite: _asBool(json['is_favorite']),
     );
   }
 
@@ -46,6 +50,8 @@ class CharitySummary {
   final bool isBlocked;
   final double totalReceivedAmount;
   final DateTime? createdAt;
+  final bool isSaved;
+  final bool isFavorite;
 
   String get locationLabel {
     final parts = [city, state].where((value) => value.trim().isNotEmpty);
@@ -65,6 +71,29 @@ class CharitySummary {
     }
     return '${words.first[0]}${words[1][0]}'.toUpperCase();
   }
+}
+
+class SavedCharity {
+  const SavedCharity({
+    required this.id,
+    required this.charity,
+    required this.isFavorite,
+    required this.createdAt,
+  });
+
+  factory SavedCharity.fromJson(Map<String, dynamic> json) {
+    return SavedCharity(
+      id: _asInt(json['id']),
+      charity: CharitySummary.fromJson(_asMap(json['charity'])),
+      isFavorite: _asBool(json['is_favorite']),
+      createdAt: _asDateTime(json['created_at']),
+    );
+  }
+
+  final int id;
+  final CharitySummary charity;
+  final bool isFavorite;
+  final DateTime? createdAt;
 }
 
 class CharityProfile {
@@ -243,6 +272,14 @@ String? _nullableString(Object? value) {
 bool _asBool(Object? value) {
   if (value is bool) return value;
   return '$value'.toLowerCase() == 'true';
+}
+
+Map<String, dynamic> _asMap(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return value.map((key, item) => MapEntry('$key', item));
+  }
+  return <String, dynamic>{};
 }
 
 DateTime? _asDateTime(Object? value) {
