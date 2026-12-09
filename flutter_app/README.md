@@ -71,7 +71,7 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Durable Razorpay webhook event records with event-ID idempotency, captured amount/order validation, and explicit processing outcomes.
 - Widget and model tests for the first two milestones.
 
-The next milestone will add durable storage, monitoring, backups, and privacy controls for production operations.
+The next milestone will add impact reporting, recurring donations, multilingual support, and push notifications.
 
 ## Planned feature order
 
@@ -84,6 +84,7 @@ The next milestone will add durable storage, monitoring, backups, and privacy co
 7. Administration, audit history, analytics, and responsive polish.
 8. Payment recovery and webhook reconciliation.
 9. Durable storage, monitoring, backups, and privacy controls.
+10. Impact reporting, recurring donations, multilingual support, and push notifications.
 
 The Flutter app consumes the same backend contracts; it does not create a second database
 or duplicate Django business rules.

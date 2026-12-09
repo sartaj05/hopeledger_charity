@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `a560e97 feat: add payment recovery and webhook reconciliation`
+Latest feature commit: `355b702 feat: add production operations safeguards`
 
 ## 1. Project purpose
 
@@ -69,6 +69,7 @@ These milestones are complete in `flutter_app/`:
 | 19 | Admin approvals, audit, fraud, and analytics screens | Done | `2b608cd` |
 | 20 | Final responsive polish, accessibility, and release checks | Done | `87cbcc7` |
 | 21 | Payment recovery and webhook reconciliation | Done | `a560e97` |
+| 22 | Durable storage, monitoring, backups, and privacy controls | Done | `355b702` |
 
 ### What the current Flutter app can do
 
@@ -111,6 +112,10 @@ These milestones are complete in `flutter_app/`:
 - Check pending donation status against Razorpay after a lost callback and retry failed or cancelled payments from donation history.
 - Reconcile Razorpay webhooks with order/amount validation and durable, idempotent event records.
 - Keep webhook processing outcomes visible as received, processed, ignored, rejected, or failed for operational follow-up.
+- Use S3-compatible durable media storage in production with signed URLs and a storage-aware health check.
+- Stream structured request and application logs to the hosting platform for monitoring and alerting.
+- Run `check_operational_readiness --require-backup-marker` to verify database, storage, and a tested-backup marker before accepting traffic.
+- Manage donation anonymity defaults, marketing opt-in, and privacy-policy consent through the authenticated privacy API.
 
 ### Current Flutter structure
 
@@ -158,13 +163,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 19 | Admin approvals, audit, fraud, and analytics screens | Done (`2b608cd`) |
 | 20 | Final responsive polish, accessibility, and release checks | Done (`87cbcc7`) |
 | 21 | Payment recovery and webhook reconciliation | Done (`a560e97`) |
-| 22 | Durable storage, monitoring, backups, and privacy controls | Next update |
+| 22 | Durable storage, monitoring, backups, and privacy controls | Done (`355b702`) |
+| 23 | Impact reporting, recurring donations, multilingual support, and push notifications | Next update |
 
-### Recommended next update: #22 Durable storage, monitoring, backups, and privacy controls
+### Recommended next update: #23 Impact reporting, recurring donations, multilingual support, and push notifications
 
-Move the remaining launch-critical operational controls into durable production
-configuration: private object storage, backup/restore checks, monitoring and
-alerts, and explicit privacy-retention and consent safeguards.
+Extend the platform beyond one-time giving with measurable impact reports,
+recurring donation lifecycle support, localized client content, and reliable
+push-notification delivery.
 
 ## 5. Existing backend and web capabilities
 
@@ -353,14 +359,15 @@ flutter test
 flutter build web
 ```
 
-Latest completed update validation for commit `a560e97`:
+Latest completed update validation for commit `355b702`:
 
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
-- `python manage.py test apps.donations`: passed, 18 tests.
-- `flutter analyze --no-pub`: passed.
-- `flutter test --no-pub`: passed, 26 tests.
-- `flutter build web --no-pub`: passed.
+- `python manage.py check_operational_readiness`: passed locally with the
+  development filesystem and database.
+- `python manage.py test`: passed, 54 tests.
+- The previous Flutter client validation remains green: analyze passed, 26
+  tests passed, and the web release build passed for `a560e97`.
 - The authenticated Flutter smoke harness is wired into CI and installs
   ChromeDriver when staging credentials are configured; local execution still
   requires a running ChromeDriver and staging credentials.
@@ -407,11 +414,11 @@ work.
 These are not part of the completed Flutter milestones and still need attention
 before a real public launch:
 
-- Configure durable private object storage for uploaded documents.
+- Provide the production S3 bucket/credentials and confirm private uploaded-document access.
 - Configure production PostgreSQL backups and restore verification.
 - Set `DEBUG=False` and exact production CORS/CSRF origins.
 - Configure Razorpay credentials and webhook secrets securely.
-- Add monitoring, error reporting, and operational alerts.
+- Connect structured logs to monitoring, error reporting, and operational alerts.
 - Complete privacy retention, donation/tax policy, and beneficiary-consent review.
 - Run full backend tests and frontend end-to-end tests against staging data.
 - Complete accessibility, responsive, security, and release checks for all clients.

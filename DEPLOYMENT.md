@@ -39,6 +39,25 @@ command or a one-off administrative environment before creating demo data.
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 
+Set `USE_S3=True` and provide `AWS_STORAGE_BUCKET_NAME` and
+`AWS_S3_REGION_NAME` for S3-compatible durable media storage. The application
+uses private, signed media URLs and never falls back to the container
+filesystem when production mode is enabled. An IAM role can provide credentials;
+`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are optional.
+
+The public health endpoint checks both PostgreSQL and the configured media
+storage backend. Use the operational readiness command after deployment:
+
+```powershell
+python manage.py check_operational_readiness --require-backup-marker
+```
+
+Run that command from a scheduled job after a real PostgreSQL backup has been
+restored and a small JSON verification marker has been uploaded to the object
+named by `BACKUP_VERIFICATION_OBJECT`. The command fails if the database,
+storage backend, or backup marker is unavailable, making it suitable for an
+alerting check without exposing secrets.
+
 ## Production checklist
 
 - `DEBUG=False`
@@ -48,4 +67,9 @@ The container filesystem is not a permanent file store.
 - Razorpay webhook URL configured as `/api/donations/razorpay/webhook/`
 - database migrations applied
 - object storage configured for uploads
-- a backup policy tested before real donations are accepted
+- a managed PostgreSQL backup policy with a tested restore and a current
+  `BACKUP_VERIFICATION_OBJECT` marker
+- `python manage.py check_operational_readiness --require-backup-marker` passes
+- request and application logs are collected from stdout by the hosting platform
+- the current `PRIVACY_POLICY_VERSION` is accepted by users before production
+  donation traffic
