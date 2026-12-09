@@ -26,7 +26,7 @@ PostgreSQL port. For an Android emulator, use
 
 ## Current milestone
 
-The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, help-request, public-charity, public-campaign, payment, ledger, charity-profile, verification-document, charity-campaign, administration, release-readiness, and payment-recovery milestones include:
+The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, help-request, public-charity, public-campaign, payment, ledger, charity-profile, verification-document, charity-campaign, administration, release-readiness, payment-recovery, impact-reporting, recurring-donation, multilingual, and push-notification milestones include:
 
 - Material 3 theme and responsive landing screen.
 - GoRouter navigation for the landing and sign-in routes.
@@ -73,10 +73,14 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
   installment reconciliation, and donor pause/resume/cancel controls.
 - English/Hindi localization with a persisted language setting, shared language
   route, and `Accept-Language` propagation to the Django API.
+- Permission-aware Firebase Cloud Messaging registration for Android, iOS, and
+  web, including token refresh, foreground banners, deep-link targets, and
+  backend unregister on logout.
 - Widget and model tests for the first two milestones.
 
-Public impact reporting, recurring donations, and multilingual support are now
-available. The next milestone is push notifications.
+Public impact reporting, recurring donations, multilingual support, and push
+notifications are now available. Production still requires Firebase platform
+configuration and a scheduled backend delivery command.
 
 ## Planned feature order
 
@@ -92,7 +96,29 @@ available. The next milestone is push notifications.
 10. Public impact reporting.
 11. Recurring donations.
 12. Multilingual support.
-13. Push notifications.
+13. Push notifications (implemented; production configuration pending).
 
 The Flutter app consumes the same backend contracts; it does not create a second database
 or duplicate Django business rules.
+
+## Push notification configuration
+
+Android and iOS builds require the Firebase project files generated for the
+target app (`google-services.json` and `GoogleService-Info.plist`). Do not
+commit those files if the project treats them as deployment secrets.
+
+Web builds must provide Firebase options and a Web Push VAPID key:
+
+```powershell
+flutter build web --dart-define=FIREBASE_API_KEY=... `
+  --dart-define=FIREBASE_APP_ID=... `
+  --dart-define=FIREBASE_MESSAGING_SENDER_ID=... `
+  --dart-define=FIREBASE_PROJECT_ID=... `
+  --dart-define=FIREBASE_AUTH_DOMAIN=... `
+  --dart-define=FIREBASE_STORAGE_BUCKET=... `
+  --dart-define=FIREBASE_VAPID_KEY=...
+```
+
+After a signed-in user grants permission, the client registers its FCM token
+with `/api/notifications/devices/`. The backend dispatcher sends queued
+notifications and retries transient delivery failures.

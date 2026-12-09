@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `7d337f8 feat: add multilingual Flutter support`
+Latest feature commit: `e72d532 feat: add push notification delivery`
 
 ## 1. Project purpose
 
@@ -73,7 +73,7 @@ These milestones are complete in `flutter_app/`:
 | 23a | Public impact reporting | Done | `9e5570a` |
 | 23b | Recurring donations | Done | `a6662f4` |
 | 23c | Multilingual support | Done | `7d337f8` |
-| 23d | Push notifications | Next update | — |
+| 23d | Push notifications | Done | `e72d532` |
 
 ### What the current Flutter app can do
 
@@ -123,6 +123,10 @@ These milestones are complete in `flutter_app/`:
 - Switch the Flutter client between English and Hindi from a shared language settings route.
 - Persist the selected locale in secure storage and send it as `Accept-Language` on API requests.
 - Localize landing, sign-in, donor, workspace, impact-report, and recurring-donation experiences with English fallback behavior.
+- Request permission-aware Firebase Messaging access and register Android, iOS, or web device tokens with Django.
+- Show foreground push banners, route notification taps to safe in-app paths, and unregister the device on logout.
+- Queue one durable push delivery per active device, retry transient FCM failures with bounded backoff, and deactivate invalid tokens.
+- Run `dispatch_push_notifications` from a scheduler or worker to deliver queued notifications.
 
 ### Current Flutter structure
 
@@ -139,7 +143,7 @@ flutter_app/
       auth/         login, session restore, auth state
       donor/        dashboard and shared dashboard models
       profile/      profile loading and updates
-      notifications/
+      notifications/  in-app center, device registration, and push delivery
       help_requests/
       charities/    public directory, owner registration/profile, and private verification documents
       campaigns/    public directory/detail views and charity campaign management
@@ -176,12 +180,13 @@ Continue in this order unless the user explicitly changes the priority:
 | 23a | Public impact reporting | Done (`9e5570a`) |
 | 23b | Recurring donations | Done (`a6662f4`) |
 | 23c | Multilingual support | Done (`7d337f8`) |
-| 23d | Push notifications | Next update |
+| 23d | Push notifications | Done (`e72d532`) |
 
-### Recommended next update: #23d Push notifications
+### Recommended next update: production push rollout
 
-Add device-token registration, permission-aware Flutter prompts, and reliable
-push delivery for donation, campaign, verification, and payment lifecycle events.
+Provision Firebase credentials and platform configuration, then schedule
+`python manage.py dispatch_push_notifications --limit 100` in staging and
+production. Validate a real device token and the invalid-token cleanup path.
 
 ## 5. Existing backend and web capabilities
 
@@ -201,7 +206,8 @@ Existing product areas include:
   pause/resume/cancel controls, and recurring donation history.
 - Public aggregate impact reporting with period filters, donation/cause
   breakdowns, and monthly giving trends.
-- Notifications.
+- In-app notifications and opt-in Firebase push notifications with device-token
+  registration, queued delivery, bounded retries, and invalid-token cleanup.
 - Fraud monitoring and review workflow.
 - Business support tickets and grievances.
 - Audit logs and role-specific dashboards.
@@ -374,9 +380,11 @@ flutter test
 flutter build web
 ```
 
-Latest completed update validation for commit `7d337f8`:
+Latest completed update validation for commit `e72d532`:
 
-- Backend checks were unchanged and remain covered by the previous feature baseline.
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- `python manage.py test`: passed, 66 tests.
 - `flutter pub get`: passed.
 - `flutter analyze --no-pub`: passed.
 - `flutter test --no-pub`: passed, 31 tests.

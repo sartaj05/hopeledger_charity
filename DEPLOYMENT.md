@@ -33,6 +33,26 @@ backend with `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`.
 Configure the frontend `VITE_API_BASE_URL` to the deployed API URL ending in
 `/api`.
 
+### Push notification delivery
+
+Push delivery is opt-in. Configure `PUSH_NOTIFICATIONS_ENABLED=True`, the
+Firebase project ID, and the Firebase service-account JSON in the backend
+environment. Keep the service-account JSON in the deployment secret store; do
+not commit it.
+
+The API queues one durable delivery per active device. Run the dispatcher from
+a scheduler or worker at the desired interval:
+
+```powershell
+python manage.py dispatch_push_notifications --limit 100
+```
+
+The command retries transient provider failures with bounded backoff and
+deactivates tokens that Firebase reports as invalid. Flutter Android/iOS builds
+also need the Firebase native configuration files; web builds need the
+`FIREBASE_*` and `FIREBASE_VAPID_KEY` `--dart-define` values documented in
+`flutter_app/README.md`.
+
 After the first deployment, run migrations from the service's deployment
 command or a one-off administrative environment before creating demo data.
 
