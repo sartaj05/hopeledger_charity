@@ -28,6 +28,28 @@ class PushProviderError(Exception):
         self.retryable = retryable
 
 
+def get_push_configuration_errors():
+    """Return actionable Firebase configuration errors for deployment checks."""
+    errors = []
+    if not getattr(settings, "FCM_PROJECT_ID", ""):
+        errors.append("FCM_PROJECT_ID is missing.")
+
+    try:
+        service_account = _load_service_account()
+    except PushProviderUnavailable as error:
+        errors.append(str(error))
+        service_account = None
+
+    if service_account and not service_account.get("project_id"):
+        errors.append("FCM service-account JSON is missing project_id.")
+
+    timeout = getattr(settings, "FCM_SEND_TIMEOUT_SECONDS", 0)
+    if timeout <= 0:
+        errors.append("FCM_SEND_TIMEOUT_SECONDS must be greater than zero.")
+
+    return errors
+
+
 def enqueue_notification_push(notification):
     if not getattr(settings, "PUSH_NOTIFICATIONS_ENABLED", False):
         return []

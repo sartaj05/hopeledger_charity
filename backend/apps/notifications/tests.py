@@ -1,4 +1,5 @@
 from io import StringIO
+import json
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -167,3 +168,48 @@ class PushDeliveryTests(TestCase):
         call_command("dispatch_push_notifications", stdout=output)
 
         self.assertIn("processed=0", output.getvalue())
+
+
+class PushReadinessCommandTests(TestCase):
+    def test_disabled_push_delivery_is_allowed_without_require_enabled(self):
+        output = StringIO()
+
+        call_command("check_push_notification_readiness", stdout=output)
+
+        self.assertIn("push: disabled", output.getvalue())
+        self.assertIn("readiness checks passed", output.getvalue())
+
+    @override_settings(
+        PUSH_NOTIFICATIONS_ENABLED=True,
+        FCM_PROJECT_ID="hopeledger-production",
+        FCM_SERVICE_ACCOUNT_JSON=json.dumps(
+            {
+                "project_id": "hopeledger-production",
+                "client_email": "firebase-adminsdk@example.iam.gserviceaccount.com",
+                "private_key": "-----BEGIN PRIVATE KEY-----\\nkey\\n-----END PRIVATE KEY-----\\n",
+            }
+        ),
+        FCM_SEND_TIMEOUT_SECONDS=10,
+    )
+    def test_valid_firebase_configuration_passes(self):
+        output = StringIO()
+
+        call_command("check_push_notification_readiness", stdout=output)
+
+        self.assertIn("Firebase configuration ready", output.getvalue())
+
+    @override_settings(
+        PUSH_NOTIFICATIONS_ENABLED=True,
+        FCM_PROJECT_ID="",
+        FCM_SERVICE_ACCOUNT_JSON="not-json",
+    )
+    def test_invalid_firebase_configuration_fails(self):
+        output = StringIO()
+
+        with self.assertRaisesMessage(
+            Exception,
+            "Push notification readiness failed",
+        ):
+            call_command("check_push_notification_readiness", stdout=output)
+
+        self.assertIn("configuration invalid", output.getvalue())

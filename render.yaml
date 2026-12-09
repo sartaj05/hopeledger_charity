@@ -79,6 +79,87 @@ services:
       - key: EMAIL_USE_TLS
         sync: false
 
+  - type: cron
+    name: hopeledger-push-dispatcher
+    runtime: docker
+    rootDir: backend
+    plan: free
+    schedule: "*/5 * * * *"
+    dockerCommand: python manage.py dispatch_push_notifications --limit 100
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        sync: false
+      - key: ALLOWED_HOSTS
+        sync: false
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: FRONTEND_BASE_URL
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "5432"
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: RAZORPAY_CURRENCY
+        value: INR
+      - key: PUSH_NOTIFICATIONS_ENABLED
+        sync: false
+      - key: FCM_PROJECT_ID
+        sync: false
+      - key: FCM_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: FCM_SEND_TIMEOUT_SECONDS
+        value: "10"
+      - key: USE_S3
+        value: "True"
+      - key: AWS_STORAGE_BUCKET_NAME
+        sync: false
+      - key: AWS_S3_REGION_NAME
+        sync: false
+      - key: AWS_S3_ENDPOINT_URL
+        sync: false
+      - key: AWS_S3_CUSTOM_DOMAIN
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: STORAGE_HEALTHCHECK_KEY
+        value: .healthcheck/hopeledger.txt
+      - key: BACKUP_VERIFICATION_OBJECT
+        value: .ops/backup-verification.json
+      - key: PRIVACY_POLICY_VERSION
+        value: 2026-12
+      - key: LOG_LEVEL
+        value: INFO
+      - key: EMAIL_HOST
+        sync: false
+      - key: EMAIL_PORT
+        sync: false
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+      - key: EMAIL_USE_TLS
+        sync: false
+
   - type: static
     name: hopeledger-web
     rootDir: frontend
