@@ -113,6 +113,14 @@ in-app notification for each subscriber and queues push delivery only when that
 subscriber's `notify_push` preference is enabled. The existing push scheduler
 and Firebase readiness requirements apply to these notifications.
 
+### Public campaign sharing and social previews
+
+Public campaign APIs include `share_url` and `share_image_url`. Social crawlers
+can use `/api/charities/campaigns/<campaign_id>/share/`, which emits canonical,
+Open Graph, and Twitter card metadata before redirecting browsers to the
+frontend campaign route. Set `FRONTEND_BASE_URL` to the public HTTPS frontend
+origin so canonical links and shared URLs do not point at an internal API host.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 

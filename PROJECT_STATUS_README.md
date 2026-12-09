@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `70b56ca feat: add campaign update subscriptions`
+Latest feature commit: `bdfe617 feat: add public campaign sharing previews`
 
 ## 1. Project purpose
 
@@ -81,6 +81,7 @@ These milestones are complete in `flutter_app/`:
 | 23i | Automated 80G/tax receipt delivery | Done | `c4ee1e2` |
 | 23j | Charity campaign impact updates, milestones, and proofs | Done | `2408756` |
 | 23k | Beneficiary campaign update subscriptions and notifications | Done | `70b56ca` |
+| 23l | Public campaign sharing and social previews | Done | `bdfe617` |
 
 ### What the current Flutter app can do
 
@@ -142,6 +143,7 @@ These milestones are complete in `flutter_app/`:
 - Generate unique 80G receipt numbers for eligible successful donations and email retryable PDF receipts.
 - Publish campaign impact updates with milestone progress, reported spending, public photos, and owner/reviewer-only expense proofs.
 - Let normal users follow active public campaigns, manage push preferences, and receive in-app/push notifications when new impact updates are published.
+- Share public campaigns through canonical frontend URLs with Open Graph/Twitter metadata and crawler-friendly preview responses.
 
 ### Current Flutter structure
 
@@ -203,13 +205,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 23i | Automated 80G/tax receipt delivery | Done (`c4ee1e2`) |
 | 23j | Charity campaign impact updates, milestones, and proofs | Done (`2408756`) |
 | 23k | Beneficiary campaign update subscriptions and notifications | Done (`70b56ca`) |
+| 23l | Public campaign sharing and social previews | Done (`bdfe617`) |
 
-### Recommended next update: public campaign sharing and social previews
+### Recommended next update: reviewer assignment and SLA queues
 
-Normal users can follow active public campaigns and receive impact-update
-notifications with a push preference. The next update should add shareable
-campaign URLs, Open Graph metadata, and Flutter share actions that preserve
-the public campaign context.
+Campaigns now have canonical share links, dynamic web metadata, and a backend
+preview page for social crawlers. The next update should improve review
+operations with explicit reviewer ownership, due dates, queue filters, and SLA
+breach visibility.
 
 ## 5. Existing backend and web capabilities
 
