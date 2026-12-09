@@ -17,6 +17,9 @@ import '../features/home/presentation/landing_page.dart';
 import '../features/help_requests/presentation/my_help_requests_page.dart';
 import '../features/help_requests/presentation/create_help_request_page.dart';
 import '../features/help_requests/presentation/help_request_documents_page.dart';
+import '../features/ledger/data/ledger_models.dart';
+import '../features/ledger/presentation/public_ledger_detail_page.dart';
+import '../features/ledger/presentation/public_ledger_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/shell/presentation/role_home_page.dart';
@@ -106,6 +109,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           campaignId: int.parse(state.pathParameters['campaignId']!),
           initialCampaign: state.extra is CampaignSummary
               ? state.extra as CampaignSummary
+              : null,
+        ),
+      ),
+      GoRoute(
+        path: '/ledger',
+        builder: (context, state) => const PublicLedgerPage(),
+      ),
+      GoRoute(
+        path: '/ledger/:transactionId',
+        builder: (context, state) => PublicLedgerDetailPage(
+          transactionId: state.pathParameters['transactionId']!,
+          initialEntry: state.extra is PublicLedgerEntry
+              ? state.extra as PublicLedgerEntry
               : null,
         ),
       ),

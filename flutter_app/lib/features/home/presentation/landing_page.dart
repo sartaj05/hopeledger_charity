@@ -139,6 +139,12 @@ class _HeroCopy extends StatelessWidget {
             icon: const Icon(Icons.campaign_outlined),
             label: const Text('Explore public campaigns'),
           ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => context.go('/ledger'),
+            icon: const Icon(Icons.receipt_long_outlined),
+            label: const Text('View public donation ledger'),
+          ),
         ],
       ),
     );
