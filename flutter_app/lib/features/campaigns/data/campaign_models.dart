@@ -13,6 +13,8 @@ class CampaignSummary {
     required this.status,
     required this.isPublic,
     required this.createdAt,
+    this.updatedAt,
+    this.isActiveFromApi,
   });
 
   factory CampaignSummary.fromJson(Map<String, dynamic> json) {
@@ -32,6 +34,10 @@ class CampaignSummary {
       status: _asString(json['status'], fallback: 'ACTIVE'),
       isPublic: _asBool(json['is_public']),
       createdAt: _asDateTime(json['created_at']),
+      updatedAt: _asDateTime(json['updated_at']),
+      isActiveFromApi: json['is_active'] == null
+          ? null
+          : _asBool(json['is_active']),
     );
   }
 
@@ -48,13 +54,17 @@ class CampaignSummary {
   final String status;
   final bool isPublic;
   final DateTime? createdAt;
+  final DateTime? updatedAt;
+  final bool? isActiveFromApi;
 
   double get remainingAmount =>
       (goalAmount - collectedAmount).clamp(0, double.infinity).toDouble();
 
   int get progressPercent => progressPercentage.round().clamp(0, 100).toInt();
 
-  bool get isActive => status == 'ACTIVE' && isPublic;
+  bool get isActive => isActiveFromApi ?? (status == 'ACTIVE' && isPublic);
+
+  bool get canEdit => status == 'PENDING' || status == 'REJECTED';
 
   String get displayCharityName =>
       charityName.isEmpty ? 'Verified charity' : charityName;

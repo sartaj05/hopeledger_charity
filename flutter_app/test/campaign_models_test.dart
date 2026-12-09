@@ -41,4 +41,44 @@ void main() {
     expect(campaign.progressPercent, 100);
     expect(campaign.remainingAmount, 0);
   });
+
+  test(
+    'maps charity review metadata and keeps editable statuses actionable',
+    () {
+      final campaign = CampaignSummary.fromJson({
+        'id': 23,
+        'title': 'Food kits for families',
+        'description': 'Monthly food support for families in need.',
+        'goal_amount': '50000',
+        'collected_amount': '0',
+        'progress_percentage': 0,
+        'status': 'REJECTED',
+        'is_public': false,
+        'is_active': false,
+        'created_at': '2026-12-08T10:00:00Z',
+        'updated_at': '2026-12-09T10:00:00Z',
+      });
+
+      expect(campaign.canEdit, isTrue);
+      expect(campaign.isActive, isFalse);
+      expect(campaign.updatedAt, isNotNull);
+    },
+  );
+
+  test('does not allow an approved campaign to be edited', () {
+    final campaign = CampaignSummary.fromJson({
+      'id': 24,
+      'title': 'Water access project',
+      'description': 'Install a safe community water point.',
+      'goal_amount': '90000',
+      'collected_amount': '10000',
+      'progress_percentage': 11,
+      'status': 'ACTIVE',
+      'is_public': true,
+      'is_active': true,
+    });
+
+    expect(campaign.canEdit, isFalse);
+    expect(campaign.isActive, isTrue);
+  });
 }

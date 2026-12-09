@@ -6,6 +6,8 @@ import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/session_page.dart';
 import '../features/campaigns/data/campaign_models.dart';
+import '../features/campaigns/presentation/charity_campaign_form_page.dart';
+import '../features/campaigns/presentation/charity_campaigns_page.dart';
 import '../features/campaigns/presentation/campaign_detail_page.dart';
 import '../features/campaigns/presentation/campaigns_page.dart';
 import '../features/payments/presentation/campaign_donation_page.dart';
@@ -178,6 +180,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/charity/verification-documents',
         builder: (context, state) => const CharityVerificationDocumentsPage(),
+      ),
+      GoRoute(
+        path: '/charity/campaigns',
+        builder: (context, state) => const CharityCampaignsPage(),
+      ),
+      GoRoute(
+        path: '/charity/campaigns/create',
+        builder: (context, state) => const CharityCampaignFormPage(),
+      ),
+      GoRoute(
+        path: '/charity/campaigns/:campaignId/edit',
+        builder: (context, state) => CharityCampaignFormPage(
+          campaignId: int.parse(state.pathParameters['campaignId']!),
+        ),
       ),
       GoRoute(
         path: '/superadmin',

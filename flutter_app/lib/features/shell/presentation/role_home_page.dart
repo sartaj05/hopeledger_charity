@@ -35,6 +35,12 @@ class RoleHomePage extends ConsumerWidget {
               onPressed: () => context.go('/charity/verification-documents'),
               icon: const Icon(Icons.folder_outlined),
             ),
+          if (role == 'CHARITY')
+            IconButton(
+              tooltip: 'Campaigns',
+              onPressed: () => context.go('/charity/campaigns'),
+              icon: const Icon(Icons.campaign_outlined),
+            ),
           IconButton(
             tooltip: 'Sign out',
             onPressed: () async {
