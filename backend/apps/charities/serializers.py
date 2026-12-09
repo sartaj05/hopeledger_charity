@@ -13,6 +13,7 @@ from .models import (
     CharityVerificationDocument,
     CampaignImpactAttachment,
     CampaignImpactUpdate,
+    CampaignUpdateSubscription,
     SavedCharity,
 )
 
@@ -583,6 +584,7 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
     is_active = serializers.SerializerMethodField()
     progress_percentage = serializers.SerializerMethodField()
     impact_updates = serializers.SerializerMethodField()
+    is_subscribed = serializers.SerializerMethodField()
 
     class Meta:
         model = CharityCampaign
@@ -603,6 +605,7 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "is_active",
             "is_public",
             "impact_updates",
+            "is_subscribed",
             "created_at",
             "updated_at",
         )
@@ -617,6 +620,7 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "is_active",
             "is_public",
             "impact_updates",
+            "is_subscribed",
             "created_at",
             "updated_at",
         )
@@ -633,6 +637,16 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             many=True,
             context=self.context,
         ).data
+
+    def get_is_subscribed(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if not user or not user.is_authenticated:
+            return False
+        return CampaignUpdateSubscription.objects.filter(
+            user=user,
+            campaign=obj,
+        ).exists()
 
     def validate(self, attrs):
         instance = self.instance
@@ -677,3 +691,64 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
 
         percentage = (collected_amount / goal_amount) * 100
         return min(round(percentage), 100)
+
+
+class CampaignUpdateSubscriptionSerializer(serializers.ModelSerializer):
+    campaign_id = serializers.IntegerField(write_only=True)
+    campaign_title = serializers.CharField(source="campaign.title", read_only=True)
+    charity_name = serializers.CharField(
+        source="campaign.charity.organization_name",
+        read_only=True,
+    )
+    subscribed = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CampaignUpdateSubscription
+        fields = (
+            "id",
+            "campaign",
+            "campaign_id",
+            "campaign_title",
+            "charity_name",
+            "subscribed",
+            "notify_push",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "campaign",
+            "campaign_title",
+            "charity_name",
+            "subscribed",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_subscribed(self, obj):
+        return True
+
+    def validate_campaign_id(self, value):
+        is_public = CharityCampaign.objects.filter(
+            pk=value,
+            status=CharityCampaign.CampaignStatus.ACTIVE,
+            is_public=True,
+            charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            charity__is_verified=True,
+            charity__is_blocked=False,
+        ).exists()
+        if not is_public:
+            raise serializers.ValidationError(
+                "Only active, verified public campaigns can be followed."
+            )
+        return value
+
+    def create(self, validated_data):
+        user = self.context["request"].user
+        campaign_id = validated_data.pop("campaign_id")
+        subscription, _ = CampaignUpdateSubscription.objects.update_or_create(
+            user=user,
+            campaign_id=campaign_id,
+            defaults=validated_data,
+        )
+        return subscription

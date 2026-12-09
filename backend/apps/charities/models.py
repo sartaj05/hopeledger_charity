@@ -130,6 +130,38 @@ class SavedCharity(TimeStampedModel):
         return f"{self.user.email} saved {self.charity.organization_name}"
 
 
+class CampaignUpdateSubscription(TimeStampedModel):
+    """A normal user subscription to a campaign's published impact updates."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="campaign_update_subscriptions",
+    )
+    campaign = models.ForeignKey(
+        "CharityCampaign",
+        on_delete=models.CASCADE,
+        related_name="update_subscriptions",
+    )
+    notify_push = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "campaign"],
+                name="unique_campaign_update_subscription",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["campaign", "created_at"]),
+            models.Index(fields=["user", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user.email} follows {self.campaign.title}"
+
+
 class CharityCampaign(TimeStampedModel):
     class CampaignStatus(models.TextChoices):
         DRAFT = "DRAFT", "Draft"

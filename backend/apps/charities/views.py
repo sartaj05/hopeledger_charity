@@ -24,6 +24,7 @@ from .models import (
     CharityCampaign,
     CampaignImpactAttachment,
     CampaignImpactUpdate,
+    CampaignUpdateSubscription,
     CharityOrganization,
     CharityVerificationDocument,
     SavedCharity,
@@ -34,6 +35,7 @@ from .serializers import (
     CampaignImpactAttachmentSerializer,
     CampaignImpactAttachmentUploadSerializer,
     CampaignImpactUpdateSerializer,
+    CampaignUpdateSubscriptionSerializer,
     CharityDashboardSerializer,
     CharityOrganizationCreateSerializer,
     CharityOrganizationDetailSerializer,
@@ -161,6 +163,78 @@ class SavedCharityDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
         return SavedCharity.objects.filter(user=self.request.user).select_related(
             "charity"
         )
+
+
+class CampaignUpdateSubscriptionListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = CampaignUpdateSubscriptionSerializer
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+
+    def get_queryset(self):
+        return CampaignUpdateSubscription.objects.filter(
+            user=self.request.user,
+        ).select_related("campaign", "campaign__charity")
+
+
+class CampaignUpdateSubscriptionDetailAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+
+    def get_subscription(self, request, campaign_id):
+        return CampaignUpdateSubscription.objects.filter(
+            user=request.user,
+            campaign_id=campaign_id,
+        ).select_related("campaign", "campaign__charity").first()
+
+    def get(self, request, campaign_id):
+        subscription = self.get_subscription(request, campaign_id)
+        if not subscription:
+            return Response(
+                {
+                    "campaign_id": campaign_id,
+                    "subscribed": False,
+                    "notify_push": True,
+                },
+                status=status.HTTP_200_OK,
+            )
+        return Response(
+            CampaignUpdateSubscriptionSerializer(subscription).data,
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request, campaign_id):
+        payload = request.data.copy()
+        payload["campaign_id"] = campaign_id
+        serializer = CampaignUpdateSubscriptionSerializer(
+            data=payload,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        subscription = serializer.save()
+        return Response(
+            CampaignUpdateSubscriptionSerializer(subscription).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    def patch(self, request, campaign_id):
+        subscription = self.get_subscription(request, campaign_id)
+        if not subscription:
+            return self.post(request, campaign_id)
+        serializer = CampaignUpdateSubscriptionSerializer(
+            subscription,
+            data=request.data,
+            partial=True,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        return Response(
+            CampaignUpdateSubscriptionSerializer(serializer.save()).data,
+            status=status.HTTP_200_OK,
+        )
+
+    def delete(self, request, campaign_id):
+        subscription = self.get_subscription(request, campaign_id)
+        if subscription:
+            subscription.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class CharityCertificateDownloadAPIView(APIView):
@@ -751,7 +825,25 @@ class CampaignImpactUpdateListCreateAPIView(generics.ListCreateAPIView):
             raise ValidationError(
                 {"message": "Impact updates can be added only to active or completed campaigns."}
             )
-        serializer.save()
+        update = serializer.save()
+        subscriptions = CampaignUpdateSubscription.objects.filter(
+            campaign=campaign,
+        ).select_related("user")
+        for subscription in subscriptions:
+            create_notification(
+                recipient=subscription.user,
+                notification_type=Notification.NotificationType.CAMPAIGN_IMPACT_UPDATE,
+                title=f"New update from {campaign.title}",
+                message=update.title,
+                target=campaign,
+                target_url=f"/campaigns/{campaign.id}",
+                metadata={
+                    "campaign_id": campaign.id,
+                    "impact_update_id": update.id,
+                    "subscription_id": subscription.id,
+                },
+                enqueue_push=subscription.notify_push,
+            )
 
 
 class CampaignImpactUpdateDetailAPIView(generics.RetrieveUpdateDestroyAPIView):

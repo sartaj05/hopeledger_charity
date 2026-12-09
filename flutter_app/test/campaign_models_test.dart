@@ -120,4 +120,18 @@ void main() {
     expect(campaign.impactUpdates.single.attachments.single.isPhoto, isTrue);
     expect(campaign.impactUpdates.single.attachments.single.isPublic, isTrue);
   });
+
+  test('maps campaign update subscription preferences', () {
+    final subscription = CampaignUpdateSubscription.fromJson({
+      'campaign_id': 25,
+      'campaign_title': 'Community clinic',
+      'charity_name': 'Hope Foundation',
+      'subscribed': true,
+      'notify_push': false,
+    });
+
+    expect(subscription.campaignId, 25);
+    expect(subscription.subscribed, isTrue);
+    expect(subscription.notifyPush, isFalse);
+  });
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../data/campaign_management_repository.dart';
 import '../data/campaign_models.dart';
 import '../data/campaign_repository.dart';
 
@@ -22,8 +23,10 @@ class CampaignDetailPage extends ConsumerStatefulWidget {
 
 class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
   CampaignSummary? _campaign;
+  CampaignUpdateSubscription? _subscription;
   String? _error;
   bool _loading = true;
+  bool _subscriptionLoading = false;
 
   @override
   void initState() {
@@ -51,12 +54,80 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
         _campaign = campaign;
         _loading = false;
       });
+      await _loadSubscription();
     } on CampaignFailure catch (error) {
       if (!mounted) return;
       setState(() {
         _error = error.message;
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _loadSubscription() async {
+    try {
+      final subscription = await ref
+          .read(campaignManagementRepositoryProvider)
+          .loadSubscription(widget.campaignId);
+      if (mounted) setState(() => _subscription = subscription);
+    } on CampaignManagementFailure {
+      // Public campaign details remain available when the viewer is signed out.
+    }
+  }
+
+  Future<void> _toggleSubscription() async {
+    if (_subscriptionLoading) return;
+    setState(() => _subscriptionLoading = true);
+    try {
+      final repository = ref.read(campaignManagementRepositoryProvider);
+      final current = _subscription;
+      if (current?.subscribed ?? false) {
+        await repository.unsubscribeFromCampaign(widget.campaignId);
+        if (mounted) {
+          setState(
+            () => _subscription = const CampaignUpdateSubscription(
+              campaignId: 0,
+              campaignTitle: '',
+              charityName: '',
+              subscribed: false,
+              notifyPush: true,
+            ),
+          );
+        }
+      } else {
+        final subscription = await repository.subscribeToCampaign(
+          widget.campaignId,
+        );
+        if (mounted) setState(() => _subscription = subscription);
+      }
+    } on CampaignManagementFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _subscriptionLoading = false);
+    }
+  }
+
+  Future<void> _togglePush(bool value) async {
+    final current = _subscription;
+    if (current == null || !current.subscribed || _subscriptionLoading) return;
+    setState(() => _subscriptionLoading = true);
+    try {
+      final subscription = await ref
+          .read(campaignManagementRepositoryProvider)
+          .updateSubscription(widget.campaignId, notifyPush: value);
+      if (mounted) setState(() => _subscription = subscription);
+    } on CampaignManagementFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _subscriptionLoading = false);
     }
   }
 
@@ -78,7 +149,13 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
                   Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 900),
-                      child: _CampaignContent(campaign: campaign!),
+                      child: _CampaignContent(
+                        campaign: campaign!,
+                        subscription: _subscription,
+                        subscriptionLoading: _subscriptionLoading,
+                        onToggleSubscription: _toggleSubscription,
+                        onTogglePush: _togglePush,
+                      ),
                     ),
                   ),
                 ],
@@ -89,9 +166,19 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
 }
 
 class _CampaignContent extends StatelessWidget {
-  const _CampaignContent({required this.campaign});
+  const _CampaignContent({
+    required this.campaign,
+    required this.subscription,
+    required this.subscriptionLoading,
+    required this.onToggleSubscription,
+    required this.onTogglePush,
+  });
 
   final CampaignSummary campaign;
+  final CampaignUpdateSubscription? subscription;
+  final bool subscriptionLoading;
+  final VoidCallback onToggleSubscription;
+  final ValueChanged<bool> onTogglePush;
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +248,39 @@ class _CampaignContent extends StatelessWidget {
           icon: const Icon(Icons.volunteer_activism_outlined),
           label: const Text('Donate with Razorpay'),
         ),
+        const SizedBox(height: 10),
+        if (subscription?.subscribed ?? false)
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('Following campaign updates'),
+                  subtitle: const Text(
+                    'You will see new impact updates in your notifications.',
+                  ),
+                  trailing: OutlinedButton(
+                    onPressed: subscriptionLoading
+                        ? null
+                        : onToggleSubscription,
+                    child: const Text('Unfollow'),
+                  ),
+                ),
+                SwitchListTile(
+                  value: subscription!.notifyPush,
+                  onChanged: subscriptionLoading ? null : onTogglePush,
+                  title: const Text('Push notifications'),
+                  subtitle: const Text('Also send new updates to this device.'),
+                ),
+              ],
+            ),
+          )
+        else
+          OutlinedButton.icon(
+            onPressed: subscriptionLoading ? null : onToggleSubscription,
+            icon: const Icon(Icons.notifications_none_outlined),
+            label: const Text('Follow campaign updates'),
+          ),
         const SizedBox(height: 18),
         Card(
           child: Padding(
@@ -289,10 +409,9 @@ class _ImpactUpdatesSection extends StatelessWidget {
           children: [
             Text(
               'Impact updates',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
             Text(
@@ -308,10 +427,9 @@ class _ImpactUpdatesSection extends StatelessWidget {
                   children: [
                     Text(
                       update.title,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(update.description),

@@ -17,6 +17,8 @@ from .views import (
     CampaignImpactAttachmentDownloadAPIView,
     CampaignImpactUpdateDetailAPIView,
     CampaignImpactUpdateListCreateAPIView,
+    CampaignUpdateSubscriptionDetailAPIView,
+    CampaignUpdateSubscriptionListCreateAPIView,
     SavedCharityDetailAPIView,
     SavedCharityListCreateAPIView,
     MyCharityProfileAPIView,
@@ -37,6 +39,7 @@ urlpatterns = [
     path("", CharityOrganizationListAPIView.as_view(), name="charity_list"),
     path("saved/", SavedCharityListCreateAPIView.as_view(), name="saved_charity_list"),
     path("saved/<int:charity_id>/", SavedCharityDetailAPIView.as_view(), name="saved_charity_detail"),
+    path("subscriptions/", CampaignUpdateSubscriptionListCreateAPIView.as_view(), name="campaign_subscription_list"),
     path("<int:pk>/", CharityOrganizationDetailAPIView.as_view(), name="charity_detail"),
     path("<int:pk>/certificate/download/", CharityCertificateDownloadAPIView.as_view(), name="charity_certificate_download"),
     path("verification-documents/", CharityVerificationDocumentListCreateAPIView.as_view(), name="verification_document_list_create"),
@@ -62,6 +65,11 @@ urlpatterns = [
         "campaigns/<int:campaign_id>/impact-updates/",
         CampaignImpactUpdateListCreateAPIView.as_view(),
         name="campaign_impact_updates",
+    ),
+    path(
+        "campaigns/<int:campaign_id>/subscription/",
+        CampaignUpdateSubscriptionDetailAPIView.as_view(),
+        name="campaign_subscription_detail",
     ),
     path(
         "campaigns/<int:campaign_id>/impact-updates/<int:pk>/",

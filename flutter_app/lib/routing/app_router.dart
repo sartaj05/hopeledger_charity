@@ -16,6 +16,7 @@ import '../features/campaigns/presentation/charity_campaigns_page.dart';
 import '../features/campaigns/presentation/campaign_detail_page.dart';
 import '../features/campaigns/presentation/campaigns_page.dart';
 import '../features/campaigns/presentation/campaign_impact_updates_page.dart';
+import '../features/campaigns/presentation/campaign_subscriptions_page.dart';
 import '../features/payments/presentation/campaign_donation_page.dart';
 import '../features/charities/presentation/charities_page.dart';
 import '../features/charities/presentation/charity_detail_page.dart';
@@ -178,6 +179,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/user/donation-reminders',
         builder: (context, state) => const DonationRemindersPage(),
+      ),
+      GoRoute(
+        path: '/user/campaign-subscriptions',
+        builder: (context, state) => const CampaignSubscriptionsPage(),
       ),
       GoRoute(
         path: '/user/saved-charities',

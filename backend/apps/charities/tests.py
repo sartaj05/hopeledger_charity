@@ -4,11 +4,13 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
+from apps.notifications.models import Notification
 
 from .models import (
     CampaignImpactAttachment,
     CharityCampaign,
     CharityOrganization,
+    CampaignUpdateSubscription,
     SavedCharity,
 )
 
@@ -307,3 +309,78 @@ class CharityPrivacyApiTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("milestone_percent", response.data)
+
+    def test_donor_can_subscribe_to_campaign_updates_and_receive_notification(self):
+        self.client.force_authenticate(user=self.donor)
+        subscription_url = reverse(
+            "charities:campaign_subscription_detail",
+            kwargs={"campaign_id": self.campaign.id},
+        )
+        subscribe_response = self.client.post(
+            subscription_url,
+            {"notify_push": False},
+            format="json",
+        )
+        self.assertEqual(subscribe_response.status_code, status.HTTP_201_CREATED)
+        self.assertTrue(subscribe_response.data["subscribed"])
+        self.assertFalse(subscribe_response.data["notify_push"])
+        self.assertTrue(
+            CampaignUpdateSubscription.objects.filter(
+                user=self.donor,
+                campaign=self.campaign,
+            ).exists()
+        )
+
+        public_response = self.client.get(
+            reverse("charities:public_campaign_list")
+        )
+        campaign_data = next(
+            item
+            for item in public_response.data["results"]
+            if item["id"] == self.campaign.id
+        )
+        self.assertTrue(campaign_data["is_subscribed"])
+
+        self.client.force_authenticate(user=self.charity_user)
+        update_response = self.client.post(
+            reverse(
+                "charities:campaign_impact_updates",
+                kwargs={"campaign_id": self.campaign.id},
+            ),
+            {
+                "title": "Second delivery completed",
+                "description": "The next group of kits reached families.",
+            },
+            format="json",
+        )
+        self.assertEqual(update_response.status_code, status.HTTP_201_CREATED)
+        notification = Notification.objects.get(
+            recipient=self.donor,
+            notification_type=Notification.NotificationType.CAMPAIGN_IMPACT_UPDATE,
+        )
+        self.assertEqual(notification.metadata["campaign_id"], self.campaign.id)
+        self.assertFalse(notification.push_deliveries.exists())
+
+        self.client.force_authenticate(user=self.donor)
+        patch_response = self.client.patch(
+            subscription_url,
+            {"notify_push": True},
+            format="json",
+        )
+        self.assertEqual(patch_response.status_code, status.HTTP_200_OK)
+        self.assertTrue(patch_response.data["notify_push"])
+
+        list_response = self.client.get(
+            reverse("charities:campaign_subscription_list")
+        )
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_response.data["results"]), 1)
+
+        delete_response = self.client.delete(subscription_url)
+        self.assertEqual(delete_response.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(
+            CampaignUpdateSubscription.objects.filter(
+                user=self.donor,
+                campaign=self.campaign,
+            ).exists()
+        )

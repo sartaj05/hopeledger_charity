@@ -97,9 +97,72 @@ class CampaignManagementRepository {
         '/charities/campaigns/$campaignId/impact-updates/',
         queryParameters: const {'page_size': 50},
       );
-      return _asList(response.data)
-          .map(CampaignImpactUpdate.fromJson)
-          .toList();
+      return _asList(response.data).map(CampaignImpactUpdate.fromJson).toList();
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<List<CampaignUpdateSubscription>> loadSubscriptions() async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/charities/subscriptions/',
+        queryParameters: const {'page_size': 50},
+      );
+      return _asList(
+        response.data,
+      ).map(CampaignUpdateSubscription.fromJson).toList();
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<CampaignUpdateSubscription> loadSubscription(int campaignId) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/charities/campaigns/$campaignId/subscription/',
+      );
+      return CampaignUpdateSubscription.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<CampaignUpdateSubscription> subscribeToCampaign(
+    int campaignId, {
+    bool notifyPush = true,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/charities/campaigns/$campaignId/subscription/',
+        data: {'notify_push': notifyPush},
+      );
+      return CampaignUpdateSubscription.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<CampaignUpdateSubscription> updateSubscription(
+    int campaignId, {
+    required bool notifyPush,
+  }) async {
+    try {
+      final response = await _apiClient.dio.patch(
+        '/charities/campaigns/$campaignId/subscription/',
+        data: {'notify_push': notifyPush},
+      );
+      return CampaignUpdateSubscription.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<void> unsubscribeFromCampaign(int campaignId) async {
+    try {
+      await _apiClient.dio.delete(
+        '/charities/campaigns/$campaignId/subscription/',
+      );
     } on DioException catch (error) {
       throw CampaignManagementFailure(_messageFromDio(error));
     }

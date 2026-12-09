@@ -57,9 +57,9 @@ class CampaignImpactUpdate {
           : _asDouble(json['amount_spent']),
       isPublished: _asBool(json['is_published']),
       publishedAt: _asDateTime(json['published_at']),
-      attachments: _asList(json['attachments'])
-          .map(CampaignImpactAttachment.fromJson)
-          .toList(),
+      attachments: _asList(
+        json['attachments'],
+      ).map(CampaignImpactAttachment.fromJson).toList(),
       createdAt: _asDateTime(json['created_at']),
     );
   }
@@ -75,6 +75,34 @@ class CampaignImpactUpdate {
   final DateTime? publishedAt;
   final List<CampaignImpactAttachment> attachments;
   final DateTime? createdAt;
+}
+
+class CampaignUpdateSubscription {
+  const CampaignUpdateSubscription({
+    required this.campaignId,
+    required this.campaignTitle,
+    required this.charityName,
+    required this.subscribed,
+    required this.notifyPush,
+  });
+
+  factory CampaignUpdateSubscription.fromJson(Map<String, dynamic> json) {
+    return CampaignUpdateSubscription(
+      campaignId: _asInt(json['campaign_id'] ?? json['campaign']),
+      campaignTitle: _asString(json['campaign_title']),
+      charityName: _asString(json['charity_name']),
+      subscribed: _asBool(json['subscribed']),
+      notifyPush: json['notify_push'] == null
+          ? true
+          : _asBool(json['notify_push']),
+    );
+  }
+
+  final int campaignId;
+  final String campaignTitle;
+  final String charityName;
+  final bool subscribed;
+  final bool notifyPush;
 }
 
 class CampaignSummary {
@@ -95,6 +123,7 @@ class CampaignSummary {
     this.updatedAt,
     this.isActiveFromApi,
     this.impactUpdates = const [],
+    this.isSubscribed = false,
   });
 
   factory CampaignSummary.fromJson(Map<String, dynamic> json) {
@@ -118,9 +147,10 @@ class CampaignSummary {
       isActiveFromApi: json['is_active'] == null
           ? null
           : _asBool(json['is_active']),
-      impactUpdates: _asList(json['impact_updates'])
-          .map(CampaignImpactUpdate.fromJson)
-          .toList(),
+      impactUpdates: _asList(
+        json['impact_updates'],
+      ).map(CampaignImpactUpdate.fromJson).toList(),
+      isSubscribed: _asBool(json['is_subscribed']),
     );
   }
 
@@ -140,6 +170,7 @@ class CampaignSummary {
   final DateTime? updatedAt;
   final bool? isActiveFromApi;
   final List<CampaignImpactUpdate> impactUpdates;
+  final bool isSubscribed;
 
   double get remainingAmount =>
       (goalAmount - collectedAmount).clamp(0, double.infinity).toDouble();

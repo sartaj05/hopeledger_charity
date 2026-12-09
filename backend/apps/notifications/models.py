@@ -16,6 +16,7 @@ class Notification(TimeStampedModel):
 
         CAMPAIGN_APPROVED = "CAMPAIGN_APPROVED", "Campaign Approved"
         CAMPAIGN_REJECTED = "CAMPAIGN_REJECTED", "Campaign Rejected"
+        CAMPAIGN_IMPACT_UPDATE = "CAMPAIGN_IMPACT_UPDATE", "Campaign Impact Update"
 
         HELP_REQUEST_APPROVED = "HELP_REQUEST_APPROVED", "Help Request Approved"
         HELP_REQUEST_REJECTED = "HELP_REQUEST_REJECTED", "Help Request Rejected"
