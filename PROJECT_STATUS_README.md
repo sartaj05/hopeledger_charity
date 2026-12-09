@@ -59,7 +59,7 @@ These milestones are complete in `flutter_app/`:
 | 9 | Help-request creation and category validation | Done | `18b401a` |
 | 10 | Help-request supporting documents, upload, and download | Done | `946c8b9` |
 | 11 | Public charity discovery and public charity profiles | Done | `bf3a407` |
-| 12 | Public campaign discovery and campaign detail view | Done | Working tree update |
+| 12 | Public campaign discovery and campaign detail view | Done | `cff1939` |
 
 ### What the current Flutter app can do
 
@@ -109,21 +109,20 @@ Continue in this order unless the user explicitly changes the priority:
 
 | # | Next feature | Current status |
 |---:|---|---|
-| 13 | Charity registration and charity profile flow | Next update |
-| 14 | Charity verification document upload and review view | Pending Flutter implementation |
-| 15 | Charity campaign management | Pending Flutter implementation |
-| 16 | Razorpay donation checkout | Pending Flutter implementation and payment testing |
-| 17 | Donation history and receipts | Pending Flutter implementation |
-| 18 | Public donation ledger | Pending Flutter implementation |
+| 13 | Razorpay donation checkout | Next update |
+| 14 | Donation history and receipts | Pending Flutter implementation |
+| 15 | Public donation ledger | Pending Flutter implementation |
+| 16 | Charity registration and charity profile flow | Pending Flutter implementation |
+| 17 | Charity verification document upload and review view | Pending Flutter implementation |
+| 18 | Charity campaign management | Pending Flutter implementation |
 | 19 | Admin approvals, audit, fraud, and analytics screens | Pending Flutter implementation |
 | 20 | Final responsive polish, accessibility, and release checks | Pending |
 
-### Recommended next update: #13 charity registration and charity profile flow
+### Recommended next update: #13 Razorpay donation checkout
 
-Use the existing charity registration, profile, and approval APIs in the
-backend and compare them with the React charity experience before implementing
-Flutter. Keep the registration flow separate from the later verification
-document and campaign-management updates.
+Connect the Flutter campaign detail flow to the existing Razorpay order,
+verification, and webhook-backed donation APIs. Keep the checkout update
+separate from donation history/receipts and the public ledger updates.
 
 ## 5. Existing backend and web capabilities
 
