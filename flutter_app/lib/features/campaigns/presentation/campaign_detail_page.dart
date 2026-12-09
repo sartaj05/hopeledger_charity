@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../data/campaign_models.dart';
 import '../data/campaign_repository.dart';
 
 class CampaignDetailPage extends ConsumerStatefulWidget {
-  const CampaignDetailPage({required this.campaignId, this.initialCampaign, super.key});
+  const CampaignDetailPage({
+    required this.campaignId,
+    this.initialCampaign,
+    super.key,
+  });
 
   final int campaignId;
   final CampaignSummary? initialCampaign;
@@ -36,8 +41,11 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
     }
 
     try {
-      final campaign = widget.initialCampaign ??
-          await ref.read(campaignRepositoryProvider).loadPublicCampaign(widget.campaignId);
+      final campaign =
+          widget.initialCampaign ??
+          await ref
+              .read(campaignRepositoryProvider)
+              .loadPublicCampaign(widget.campaignId);
       if (!mounted) return;
       setState(() {
         _campaign = campaign;
@@ -100,7 +108,9 @@ class _CampaignContent extends StatelessWidget {
                   children: [
                     CircleAvatar(
                       radius: 28,
-                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer,
                       child: Icon(
                         Icons.campaign_outlined,
                         color: Theme.of(context).colorScheme.onPrimaryContainer,
@@ -110,10 +120,11 @@ class _CampaignContent extends StatelessWidget {
                     Expanded(
                       child: Text(
                         campaign.displayCharityName,
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          color: AppTheme.primary,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(
+                              color: AppTheme.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
                       ),
                     ),
                     Chip(
@@ -144,6 +155,13 @@ class _CampaignContent extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 18),
+        FilledButton.icon(
+          onPressed: () =>
+              context.push('/campaigns/${campaign.id}/donate', extra: campaign),
+          icon: const Icon(Icons.volunteer_activism_outlined),
+          label: const Text('Donate with Razorpay'),
+        ),
+        const SizedBox(height: 18),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -152,9 +170,9 @@ class _CampaignContent extends StatelessWidget {
               children: [
                 Text(
                   'Funding progress',
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 16),
                 Row(
@@ -225,11 +243,14 @@ class _CampaignContent extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.lock_outline, color: Theme.of(context).colorScheme.primary),
+                Icon(
+                  Icons.lock_outline,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    'This public campaign view is backed by the same verified campaign data used by the HopeLedger transparency workflow. Donation checkout will be connected in the next Flutter payment update.',
+                    'This public campaign view is backed by the same verified campaign data used by the HopeLedger transparency workflow. Sign in to open the secure Razorpay donation checkout.',
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.onPrimaryContainer,
                       height: 1.45,
@@ -246,7 +267,11 @@ class _CampaignContent extends StatelessWidget {
 }
 
 class _InfoItem extends StatelessWidget {
-  const _InfoItem({required this.label, required this.value, required this.icon});
+  const _InfoItem({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
 
   final String label;
   final String value;

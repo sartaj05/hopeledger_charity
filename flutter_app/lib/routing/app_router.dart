@@ -8,6 +8,7 @@ import '../features/auth/presentation/session_page.dart';
 import '../features/campaigns/data/campaign_models.dart';
 import '../features/campaigns/presentation/campaign_detail_page.dart';
 import '../features/campaigns/presentation/campaigns_page.dart';
+import '../features/payments/presentation/campaign_donation_page.dart';
 import '../features/charities/presentation/charities_page.dart';
 import '../features/charities/presentation/charity_detail_page.dart';
 import '../features/donor/presentation/donor_dashboard_page.dart';
@@ -38,8 +39,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == '/superadmin' || location.startsWith('/superadmin/');
       final isUserWorkspace =
           location == '/user' || location.startsWith('/user/');
+      final isCampaignDonation =
+          location.startsWith('/campaigns/') && location.endsWith('/donate');
       final isProtected =
-          isUserWorkspace || isCharityWorkspace || isSuperAdminWorkspace;
+          isUserWorkspace ||
+          isCharityWorkspace ||
+          isSuperAdminWorkspace ||
+          isCampaignDonation;
       final isAuthPage = location == '/login' || location == '/session';
       final requiredRole = isCharityWorkspace
           ? 'CHARITY'
@@ -87,6 +93,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/campaigns/:campaignId',
         builder: (context, state) => CampaignDetailPage(
+          campaignId: int.parse(state.pathParameters['campaignId']!),
+          initialCampaign: state.extra is CampaignSummary
+              ? state.extra as CampaignSummary
+              : null,
+        ),
+      ),
+      GoRoute(
+        path: '/campaigns/:campaignId/donate',
+        builder: (context, state) => CampaignDonationPage(
           campaignId: int.parse(state.pathParameters['campaignId']!),
           initialCampaign: state.extra is CampaignSummary
               ? state.extra as CampaignSummary
