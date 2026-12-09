@@ -12,6 +12,7 @@ from .views import (
     CharityVerificationDocumentDownloadAPIView,
     CharityVerificationDocumentListCreateAPIView,
     CharityVerificationDocumentReviewAPIView,
+    CampaignSharePreviewAPIView,
     CharityOrganizationListAPIView,
     CampaignImpactAttachmentCreateAPIView,
     CampaignImpactAttachmentDownloadAPIView,
@@ -49,6 +50,11 @@ urlpatterns = [
         "campaigns/public/",
         PublicCampaignListAPIView.as_view(),
         name="public_campaign_list",
+    ),
+    path(
+        "campaigns/<int:pk>/share/",
+        CampaignSharePreviewAPIView.as_view(),
+        name="campaign_share_preview",
     ),
     path(
         "impact-attachments/<int:pk>/download/",

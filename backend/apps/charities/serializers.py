@@ -1,5 +1,6 @@
 import re
 
+from django.conf import settings
 from django.urls import reverse
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -585,6 +586,8 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
     progress_percentage = serializers.SerializerMethodField()
     impact_updates = serializers.SerializerMethodField()
     is_subscribed = serializers.SerializerMethodField()
+    share_url = serializers.SerializerMethodField()
+    share_image_url = serializers.SerializerMethodField()
 
     class Meta:
         model = CharityCampaign
@@ -606,6 +609,8 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "is_public",
             "impact_updates",
             "is_subscribed",
+            "share_url",
+            "share_image_url",
             "created_at",
             "updated_at",
         )
@@ -621,6 +626,8 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "is_public",
             "impact_updates",
             "is_subscribed",
+            "share_url",
+            "share_image_url",
             "created_at",
             "updated_at",
         )
@@ -647,6 +654,16 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             user=user,
             campaign=obj,
         ).exists()
+
+    def get_share_url(self, obj):
+        return f"{settings.FRONTEND_BASE_URL.rstrip('/')}/campaigns/{obj.id}"
+
+    @extend_schema_field(str)
+    def get_share_image_url(self, obj):
+        if not obj.image:
+            return None
+        request = self.context.get("request")
+        return request.build_absolute_uri(obj.image.url) if request else obj.image.url
 
     def validate(self, attrs):
         instance = self.instance

@@ -384,3 +384,26 @@ class CharityPrivacyApiTests(APITestCase):
                 campaign=self.campaign,
             ).exists()
         )
+
+    def test_public_campaign_share_preview_contains_social_metadata(self):
+        response = self.client.get(
+            reverse(
+                "charities:campaign_share_preview",
+                kwargs={"pk": self.campaign.id},
+            )
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        content = response.content.decode()
+        self.assertIn('property="og:title"', content)
+        self.assertIn("Education kits", content)
+        self.assertIn('name="twitter:card"', content)
+        self.assertIn("/campaigns/", content)
+
+        campaigns = self.client.get(reverse("charities:public_campaign_list"))
+        campaign_data = next(
+            item
+            for item in campaigns.data["results"]
+            if item["id"] == self.campaign.id
+        )
+        self.assertTrue(campaign_data["share_url"].endswith(f"/campaigns/{self.campaign.id}"))

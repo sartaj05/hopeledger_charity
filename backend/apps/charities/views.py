@@ -1,8 +1,11 @@
 import mimetypes
 
+from django.conf import settings
 from django.db.models import Count, Q
 from django.http import FileResponse
+from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.html import escape
 
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import NotFound, ValidationError
@@ -960,6 +963,51 @@ class PublicCampaignListAPIView(generics.ListAPIView):
             metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
         )
         return response
+
+
+class CampaignSharePreviewAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, pk):
+        campaign = generics.get_object_or_404(
+            CharityCampaign.objects.select_related("charity"),
+            pk=pk,
+            status=CharityCampaign.CampaignStatus.ACTIVE,
+            is_public=True,
+            charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            charity__is_verified=True,
+            charity__is_blocked=False,
+        )
+        share_url = f"{settings.FRONTEND_BASE_URL.rstrip('/')}/campaigns/{campaign.id}"
+        title = f"{campaign.title} · {campaign.charity.organization_name}"
+        description = campaign.description[:240]
+        image_url = ""
+        if campaign.image:
+            image_url = request.build_absolute_uri(campaign.image.url)
+        image_tag = (
+            f'<meta property="og:image" content="{escape(image_url)}">'
+            if image_url
+            else ""
+        )
+        html = f"""<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>{escape(title)}</title>
+<meta name="description" content="{escape(description)}">
+<link rel="canonical" href="{escape(share_url)}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{escape(title)}">
+<meta property="og:description" content="{escape(description)}">
+<meta property="og:url" content="{escape(share_url)}">
+{image_tag}
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{escape(title)}">
+<meta name="twitter:description" content="{escape(description)}">
+</head><body>
+<p>Opening HopeLedger campaign…</p>
+<script>window.location.replace({share_url!r});</script>
+</body></html>"""
+        return HttpResponse(html, content_type="text/html; charset=utf-8")
 
 
 class SuperAdminCampaignListAPIView(APIView):

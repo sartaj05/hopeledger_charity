@@ -9,6 +9,7 @@ import RegisterPage from "../features/auth/RegisterPage";
 import RequestPasswordResetPage from "../features/auth/RequestPasswordResetPage";
 import ResetPasswordPage from "../features/auth/ResetPasswordPage";
 import PublicLedgerPage from "../features/public/PublicLedgerPage";
+import PublicCampaignDetailPage from "../features/public/PublicCampaignDetailPage";
 
 const CreateCharityCampaignPage = lazy(() => import("../features/charity/campaigns/CreateCharityCampaignPage"));
 const CharityCampaignsPage = lazy(() => import("../features/charity/campaigns/CharityCampaignsPage"));
@@ -68,6 +69,7 @@ function AppRoutes() {
       <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/ledger" element={<PublicLedgerPage />} />
+      <Route path="/campaigns/:campaignId" element={<PublicCampaignDetailPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<RequestPasswordResetPage />} />

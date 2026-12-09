@@ -124,6 +124,8 @@ class CampaignSummary {
     this.isActiveFromApi,
     this.impactUpdates = const [],
     this.isSubscribed = false,
+    this.shareUrl,
+    this.shareImageUrl,
   });
 
   factory CampaignSummary.fromJson(Map<String, dynamic> json) {
@@ -151,6 +153,8 @@ class CampaignSummary {
         json['impact_updates'],
       ).map(CampaignImpactUpdate.fromJson).toList(),
       isSubscribed: _asBool(json['is_subscribed']),
+      shareUrl: _nullableString(json['share_url']),
+      shareImageUrl: _nullableString(json['share_image_url']),
     );
   }
 
@@ -171,6 +175,8 @@ class CampaignSummary {
   final bool? isActiveFromApi;
   final List<CampaignImpactUpdate> impactUpdates;
   final bool isSubscribed;
+  final String? shareUrl;
+  final String? shareImageUrl;
 
   double get remainingAmount =>
       (goalAmount - collectedAmount).clamp(0, double.infinity).toDouble();

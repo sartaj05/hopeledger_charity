@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   Building2,
+  ExternalLink,
   HandCoins,
   IndianRupee,
   Loader2,
@@ -239,6 +240,15 @@ function CampaignCard({ campaign, onDonateClick }) {
         Donate to Campaign
         <ArrowRight size={16} />
       </button>
+      <a
+        href={campaign.share_url || `/campaigns/${campaign.id}`}
+        target="_blank"
+        rel="noreferrer"
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-full border border-slate-300 px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"
+      >
+        Share public campaign
+        <ExternalLink size={16} />
+      </a>
     </div>
   );
 }

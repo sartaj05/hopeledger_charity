@@ -91,6 +91,7 @@ void main() {
       'progress_percentage': 40,
       'status': 'ACTIVE',
       'is_public': true,
+      'share_url': 'https://hopeledger.example/campaigns/25',
       'impact_updates': [
         {
           'id': 4,
@@ -119,6 +120,7 @@ void main() {
     expect(campaign.impactUpdates.single.amountSpent, 18000);
     expect(campaign.impactUpdates.single.attachments.single.isPhoto, isTrue);
     expect(campaign.impactUpdates.single.attachments.single.isPublic, isTrue);
+    expect(campaign.shareUrl, 'https://hopeledger.example/campaigns/25');
   });
 
   test('maps campaign update subscription preferences', () {

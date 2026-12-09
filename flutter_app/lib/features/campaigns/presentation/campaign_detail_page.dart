@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
@@ -131,6 +132,18 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
     }
   }
 
+  Future<void> _copyShareUrl() async {
+    final campaign = _campaign;
+    if (campaign == null) return;
+    final shareUrl =
+        campaign.shareUrl ?? '${Uri.base.origin}/campaigns/${campaign.id}';
+    await Clipboard.setData(ClipboardData(text: shareUrl));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Campaign link copied.')));
+  }
+
   @override
   Widget build(BuildContext context) {
     final campaign = _campaign;
@@ -155,6 +168,7 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
                         subscriptionLoading: _subscriptionLoading,
                         onToggleSubscription: _toggleSubscription,
                         onTogglePush: _togglePush,
+                        onCopyShareUrl: _copyShareUrl,
                       ),
                     ),
                   ),
@@ -172,6 +186,7 @@ class _CampaignContent extends StatelessWidget {
     required this.subscriptionLoading,
     required this.onToggleSubscription,
     required this.onTogglePush,
+    required this.onCopyShareUrl,
   });
 
   final CampaignSummary campaign;
@@ -179,6 +194,7 @@ class _CampaignContent extends StatelessWidget {
   final bool subscriptionLoading;
   final VoidCallback onToggleSubscription;
   final ValueChanged<bool> onTogglePush;
+  final VoidCallback onCopyShareUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -247,6 +263,12 @@ class _CampaignContent extends StatelessWidget {
               context.push('/campaigns/${campaign.id}/donate', extra: campaign),
           icon: const Icon(Icons.volunteer_activism_outlined),
           label: const Text('Donate with Razorpay'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: onCopyShareUrl,
+          icon: const Icon(Icons.share_outlined),
+          label: const Text('Copy campaign link'),
         ),
         const SizedBox(height: 10),
         if (subscription?.subscribed ?? false)
