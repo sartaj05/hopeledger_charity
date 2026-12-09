@@ -89,6 +89,21 @@ receipt download and never exposes the service-account or SMTP credentials.
 After the first deployment, run migrations from the service's deployment
 command or a one-off administrative environment before creating demo data.
 
+### Campaign impact updates and proofs
+
+Charity owners can publish milestone updates against active or completed
+campaigns through `/api/charities/campaigns/<campaign_id>/impact-updates/`.
+Each update may include a public photo or a private expense proof. Public
+attachments are served only when the campaign and charity are still approved,
+verified, public, and unblocked. Expense proofs remain available only to the
+owning charity and authorized reviewers unless the charity explicitly marks
+them public.
+
+The impact-update migration must be applied before charities use the new
+workspace controls. Keep uploaded photos and proofs on the configured durable
+object storage backend; do not rely on a container filesystem for production
+evidence.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 

@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `c4ee1e2 feat: automate 80g tax receipt delivery`
+Latest feature commit: `2408756 feat: add campaign impact updates and proofs`
 
 ## 1. Project purpose
 
@@ -79,6 +79,7 @@ These milestones are complete in `flutter_app/`:
 | 23g | Donation reminders and preference controls | Done | `b4287a1` |
 | 23h | Shared push and reminder scheduler | Done | `3612337` |
 | 23i | Automated 80G/tax receipt delivery | Done | `c4ee1e2` |
+| 23j | Charity campaign impact updates, milestones, and proofs | Done | `2408756` |
 
 ### What the current Flutter app can do
 
@@ -138,6 +139,7 @@ These milestones are complete in `flutter_app/`:
 - Configure optional monthly, quarterly, or yearly donation reminders with push and email channel controls.
 - Run `dispatch_scheduled_notifications` to deliver both push notifications and due donation reminders.
 - Generate unique 80G receipt numbers for eligible successful donations and email retryable PDF receipts.
+- Publish campaign impact updates with milestone progress, reported spending, public photos, and owner/reviewer-only expense proofs.
 
 ### Current Flutter structure
 
@@ -197,12 +199,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 23g | Donation reminders and preference controls | Done (`b4287a1`) |
 | 23h | Shared push and reminder scheduler | Done (`3612337`) |
 | 23i | Automated 80G/tax receipt delivery | Done (`c4ee1e2`) |
+| 23j | Charity campaign impact updates, milestones, and proofs | Done (`2408756`) |
 
-### Recommended next update: charity impact updates with photos and expense proofs
+### Recommended next update: beneficiary update subscriptions and notifications
 
-Eligible successful donations now receive a durable, retryable 80G/tax receipt
-delivery workflow. The next update should let charities publish milestone,
-photo, and expense-proof impact updates against their campaigns.
+Campaigns can now publish milestone, photo, and expense-proof impact updates.
+The next update should let donors and beneficiaries subscribe to relevant
+campaign updates and receive notification preferences through the existing
+in-app and push delivery system.
 
 ## 5. Existing backend and web capabilities
 
