@@ -173,6 +173,12 @@ class _CharityCampaignsPageState extends ConsumerState<CharityCampaignsPage> {
                             onEdit: campaign.canEdit
                                 ? () => _openEdit(campaign)
                                 : null,
+                            onImpact: campaign.status == 'ACTIVE' ||
+                                    campaign.status == 'COMPLETED'
+                                ? () => context.push(
+                                      '/charity/campaigns/${campaign.id}/impact-updates',
+                                    )
+                                : null,
                           ),
                         ),
                       ),
@@ -272,10 +278,15 @@ class _SummaryRow extends StatelessWidget {
 }
 
 class _CampaignManagementCard extends StatelessWidget {
-  const _CampaignManagementCard({required this.campaign, this.onEdit});
+  const _CampaignManagementCard({
+    required this.campaign,
+    this.onEdit,
+    this.onImpact,
+  });
 
   final CampaignSummary campaign;
   final VoidCallback? onEdit;
+  final VoidCallback? onImpact;
 
   @override
   Widget build(BuildContext context) {
@@ -363,19 +374,30 @@ class _CampaignManagementCard extends StatelessWidget {
                 ),
               ),
             ],
-            if (onEdit != null) ...[
+            if (onEdit != null || onImpact != null) ...[
               const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: OutlinedButton.icon(
-                  onPressed: onEdit,
-                  icon: const Icon(Icons.edit_outlined),
-                  label: Text(
-                    campaign.status == 'REJECTED'
-                        ? 'Fix and resubmit'
-                        : 'Edit campaign',
-                  ),
-                ),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  if (onImpact != null)
+                    OutlinedButton.icon(
+                      onPressed: onImpact,
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: const Text('Impact updates'),
+                    ),
+                  if (onEdit != null)
+                    OutlinedButton.icon(
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: Text(
+                        campaign.status == 'REJECTED'
+                            ? 'Fix and resubmit'
+                            : 'Edit campaign',
+                      ),
+                    ),
+                ],
               ),
             ],
           ],

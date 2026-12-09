@@ -91,6 +91,88 @@ class CampaignManagementRepository {
     }
   }
 
+  Future<List<CampaignImpactUpdate>> loadImpactUpdates(int campaignId) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/charities/campaigns/$campaignId/impact-updates/',
+        queryParameters: const {'page_size': 50},
+      );
+      return _asList(response.data)
+          .map(CampaignImpactUpdate.fromJson)
+          .toList();
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<CampaignImpactUpdate> createImpactUpdate({
+    required int campaignId,
+    required String title,
+    required String description,
+    String milestoneLabel = '',
+    int milestonePercent = 0,
+    double? amountSpent,
+    PlatformFile? attachment,
+    String attachmentType = 'PHOTO',
+    String attachmentCaption = '',
+    bool? attachmentIsPublic,
+  }) async {
+    try {
+      final fields = <String, dynamic>{
+        'title': title.trim(),
+        'description': description.trim(),
+        'milestone_label': milestoneLabel.trim(),
+        'milestone_percent': milestonePercent.toString(),
+      };
+      if (amountSpent != null) {
+        fields['amount_spent'] = amountSpent.toStringAsFixed(2);
+      }
+      if (attachment != null) {
+        fields['attachment_file'] = MultipartFile.fromBytes(
+          await attachment.readAsBytes(),
+          filename: attachment.name,
+        );
+        fields['attachment_type'] = attachmentType;
+        fields['attachment_caption'] = attachmentCaption.trim();
+        fields['attachment_is_public'] =
+            attachmentIsPublic ?? attachmentType == 'PHOTO';
+      }
+      final response = await _apiClient.dio.post(
+        '/charities/campaigns/$campaignId/impact-updates/',
+        data: FormData.fromMap(fields),
+      );
+      return CampaignImpactUpdate.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<CampaignImpactAttachment> uploadImpactAttachment({
+    required int updateId,
+    required PlatformFile file,
+    required String attachmentType,
+    String caption = '',
+    bool? isPublic,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/charities/impact-updates/$updateId/attachments/',
+        data: FormData.fromMap({
+          'attachment_type': attachmentType,
+          'file': MultipartFile.fromBytes(
+            await file.readAsBytes(),
+            filename: file.name,
+          ),
+          'caption': caption.trim(),
+          'is_public': isPublic ?? attachmentType == 'PHOTO',
+        }),
+      );
+      return CampaignImpactAttachment.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
   Future<FormData> _formData({
     required String title,
     required String description,

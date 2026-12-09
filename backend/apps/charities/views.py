@@ -22,6 +22,8 @@ from apps.notifications.services import create_notification, notify_superadmins
 
 from .models import (
     CharityCampaign,
+    CampaignImpactAttachment,
+    CampaignImpactUpdate,
     CharityOrganization,
     CharityVerificationDocument,
     SavedCharity,
@@ -29,6 +31,9 @@ from .models import (
 from .serializers import (
     CharityApprovalSerializer,
     CharityCampaignSerializer,
+    CampaignImpactAttachmentSerializer,
+    CampaignImpactAttachmentUploadSerializer,
+    CampaignImpactUpdateSerializer,
     CharityDashboardSerializer,
     CharityOrganizationCreateSerializer,
     CharityOrganizationDetailSerializer,
@@ -711,6 +716,131 @@ class CharityCampaignDetailAPIView(generics.RetrieveUpdateAPIView):
             target_url="/superadmin/campaigns",
             metadata={"campaign_id": updated_campaign.id},
         )
+
+
+class CampaignImpactUpdateListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = CampaignImpactUpdateSerializer
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get_campaign(self):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            raise NotFound("No charity organization profile found.")
+        return generics.get_object_or_404(
+            CharityCampaign.objects.select_related("charity"),
+            pk=self.kwargs["campaign_id"],
+            charity=charity,
+        )
+
+    def get_queryset(self):
+        return CampaignImpactUpdate.objects.filter(
+            campaign=self.get_campaign()
+        ).prefetch_related("attachments")
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["campaign"] = self.get_campaign()
+        return context
+
+    def perform_create(self, serializer):
+        campaign = self.get_campaign()
+        if campaign.status not in {
+            CharityCampaign.CampaignStatus.ACTIVE,
+            CharityCampaign.CampaignStatus.COMPLETED,
+        }:
+            raise ValidationError(
+                {"message": "Impact updates can be added only to active or completed campaigns."}
+            )
+        serializer.save()
+
+
+class CampaignImpactUpdateDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = CampaignImpactUpdateSerializer
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get_queryset(self):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            return CampaignImpactUpdate.objects.none()
+        return CampaignImpactUpdate.objects.filter(
+            pk=self.kwargs["pk"],
+            campaign__charity=charity,
+        ).select_related("campaign", "campaign__charity")
+
+    def get_serializer_context(self):
+        context = super().get_serializer_context()
+        context["campaign"] = self.get_object().campaign
+        return context
+
+
+class CampaignImpactAttachmentCreateAPIView(generics.CreateAPIView):
+    serializer_class = CampaignImpactAttachmentUploadSerializer
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get_update(self):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            raise NotFound("No charity organization profile found.")
+        return generics.get_object_or_404(
+            CampaignImpactUpdate.objects.select_related("campaign"),
+            pk=self.kwargs["update_id"],
+            campaign__charity=charity,
+        )
+
+    def perform_create(self, serializer):
+        update = self.get_update()
+        serializer.save(impact_update=update, uploaded_by=self.request.user)
+
+
+class CampaignImpactAttachmentDownloadAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, pk):
+        attachment = generics.get_object_or_404(
+            CampaignImpactAttachment.objects.select_related(
+                "impact_update__campaign__charity"
+            ),
+            pk=pk,
+        )
+        campaign = attachment.impact_update.campaign
+        is_public = (
+            attachment.is_public
+            and attachment.impact_update.is_published
+            and campaign.status
+            in {
+                CharityCampaign.CampaignStatus.ACTIVE,
+                CharityCampaign.CampaignStatus.COMPLETED,
+            }
+            and campaign.is_public
+            and campaign.charity.verification_status
+            == CharityOrganization.VerificationStatus.APPROVED
+            and campaign.charity.is_verified
+            and not campaign.charity.is_blocked
+        )
+        user = request.user
+        is_reviewer = (
+            user.is_authenticated
+            and getattr(user, "role", None)
+            in {"SUPERADMIN", "VERIFICATION_OFFICER"}
+        )
+        is_owner = user.is_authenticated and campaign.charity.user_id == user.id
+        if not is_public and not is_owner and not is_reviewer:
+            from rest_framework.exceptions import PermissionDenied
+
+            raise PermissionDenied(
+                "You do not have permission to download this impact attachment."
+            )
+        if not attachment.file:
+            raise NotFound("Impact attachment is not available.")
+        response = FileResponse(
+            attachment.file.open("rb"),
+            content_type=mimetypes.guess_type(attachment.file.name)[0]
+            or "application/octet-stream",
+        )
+        response["Content-Disposition"] = (
+            f'inline; filename="{attachment.file.name.rsplit("/", 1)[-1]}"'
+        )
+        return response
 
 
 class PublicCampaignListAPIView(generics.ListAPIView):

@@ -212,6 +212,10 @@ class _CampaignContent extends StatelessWidget {
             ),
           ),
         ),
+        if (campaign.impactUpdates.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          _ImpactUpdatesSection(updates: campaign.impactUpdates),
+        ],
         const SizedBox(height: 18),
         Card(
           child: Padding(
@@ -266,6 +270,99 @@ class _CampaignContent extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ImpactUpdatesSection extends StatelessWidget {
+  const _ImpactUpdatesSection({required this.updates});
+
+  final List<CampaignImpactUpdate> updates;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Impact updates',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Progress shared by the charity for this campaign.',
+              style: TextStyle(color: Colors.blueGrey.shade700),
+            ),
+            const SizedBox(height: 16),
+            ...updates.map(
+              (update) => Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      update.title,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(update.description),
+                    if (update.milestoneLabel.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '${update.milestoneLabel} · ${update.milestonePercent}%',
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                    if (update.amountSpent != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        '₹${update.amountSpent!.toStringAsFixed(2)} reported spent',
+                        style: TextStyle(color: Colors.blueGrey.shade700),
+                      ),
+                    ],
+                    if (update.attachments.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: update.attachments
+                            .map(
+                              (attachment) => Chip(
+                                avatar: Icon(
+                                  attachment.isPhoto
+                                      ? Icons.photo_outlined
+                                      : Icons.receipt_long_outlined,
+                                  size: 17,
+                                ),
+                                label: Text(
+                                  attachment.caption.isEmpty
+                                      ? attachment.attachmentType
+                                      : attachment.caption,
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

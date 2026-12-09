@@ -13,6 +13,10 @@ from .views import (
     CharityVerificationDocumentListCreateAPIView,
     CharityVerificationDocumentReviewAPIView,
     CharityOrganizationListAPIView,
+    CampaignImpactAttachmentCreateAPIView,
+    CampaignImpactAttachmentDownloadAPIView,
+    CampaignImpactUpdateDetailAPIView,
+    CampaignImpactUpdateListCreateAPIView,
     SavedCharityDetailAPIView,
     SavedCharityListCreateAPIView,
     MyCharityProfileAPIView,
@@ -43,12 +47,32 @@ urlpatterns = [
         PublicCampaignListAPIView.as_view(),
         name="public_campaign_list",
     ),
+    path(
+        "impact-attachments/<int:pk>/download/",
+        CampaignImpactAttachmentDownloadAPIView.as_view(),
+        name="campaign_impact_attachment_download",
+    ),
 
     # Charity user APIs
     path("register/", CharityOrganizationCreateAPIView.as_view(), name="charity_register"),
     path("me/", MyCharityProfileAPIView.as_view(), name="my_charity_profile"),
     path("dashboard/", CharityDashboardAPIView.as_view(), name="charity_dashboard"),
     path("campaigns/", CharityCampaignCreateListAPIView.as_view(), name="charity_campaigns"),
+    path(
+        "campaigns/<int:campaign_id>/impact-updates/",
+        CampaignImpactUpdateListCreateAPIView.as_view(),
+        name="campaign_impact_updates",
+    ),
+    path(
+        "campaigns/<int:campaign_id>/impact-updates/<int:pk>/",
+        CampaignImpactUpdateDetailAPIView.as_view(),
+        name="campaign_impact_update_detail",
+    ),
+    path(
+        "impact-updates/<int:update_id>/attachments/",
+        CampaignImpactAttachmentCreateAPIView.as_view(),
+        name="campaign_impact_attachment_create",
+    ),
     path("campaigns/<int:pk>/", CharityCampaignDetailAPIView.as_view(), name="charity_campaign_detail"),
 
     # SuperAdmin charity organization APIs

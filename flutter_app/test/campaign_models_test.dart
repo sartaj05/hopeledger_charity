@@ -81,4 +81,43 @@ void main() {
     expect(campaign.canEdit, isFalse);
     expect(campaign.isActive, isTrue);
   });
+
+  test('maps public impact updates and attachment visibility metadata', () {
+    final campaign = CampaignSummary.fromJson({
+      'id': 25,
+      'title': 'Community clinic',
+      'goal_amount': '100000',
+      'collected_amount': '40000',
+      'progress_percentage': 40,
+      'status': 'ACTIVE',
+      'is_public': true,
+      'impact_updates': [
+        {
+          'id': 4,
+          'campaign': 25,
+          'title': 'Foundation complete',
+          'description': 'The first construction milestone is complete.',
+          'milestone_label': 'Construction',
+          'milestone_percent': 50,
+          'amount_spent': '18000.00',
+          'is_published': true,
+          'published_at': '2026-12-09T10:00:00Z',
+          'attachments': [
+            {
+              'id': 8,
+              'attachment_type': 'PHOTO',
+              'caption': 'Site progress',
+              'is_public': true,
+              'download_url': 'https://example.test/photo.jpg',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(campaign.impactUpdates, hasLength(1));
+    expect(campaign.impactUpdates.single.amountSpent, 18000);
+    expect(campaign.impactUpdates.single.attachments.single.isPhoto, isTrue);
+    expect(campaign.impactUpdates.single.attachments.single.isPublic, isTrue);
+  });
 }

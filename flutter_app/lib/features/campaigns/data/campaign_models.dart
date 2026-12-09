@@ -1,3 +1,82 @@
+class CampaignImpactAttachment {
+  const CampaignImpactAttachment({
+    required this.id,
+    required this.attachmentType,
+    required this.caption,
+    required this.isPublic,
+    required this.downloadUrl,
+    required this.createdAt,
+  });
+
+  factory CampaignImpactAttachment.fromJson(Map<String, dynamic> json) {
+    return CampaignImpactAttachment(
+      id: _asInt(json['id']),
+      attachmentType: _asString(json['attachment_type'], fallback: 'PHOTO'),
+      caption: _asString(json['caption']),
+      isPublic: _asBool(json['is_public']),
+      downloadUrl: _nullableString(json['download_url']),
+      createdAt: _asDateTime(json['created_at']),
+    );
+  }
+
+  final int id;
+  final String attachmentType;
+  final String caption;
+  final bool isPublic;
+  final String? downloadUrl;
+  final DateTime? createdAt;
+
+  bool get isPhoto => attachmentType == 'PHOTO';
+}
+
+class CampaignImpactUpdate {
+  const CampaignImpactUpdate({
+    required this.id,
+    required this.campaignId,
+    required this.title,
+    required this.description,
+    required this.milestoneLabel,
+    required this.milestonePercent,
+    required this.amountSpent,
+    required this.isPublished,
+    required this.publishedAt,
+    required this.attachments,
+    required this.createdAt,
+  });
+
+  factory CampaignImpactUpdate.fromJson(Map<String, dynamic> json) {
+    return CampaignImpactUpdate(
+      id: _asInt(json['id']),
+      campaignId: _asInt(json['campaign']),
+      title: _asString(json['title']),
+      description: _asString(json['description']),
+      milestoneLabel: _asString(json['milestone_label']),
+      milestonePercent: _asInt(json['milestone_percent']),
+      amountSpent: json['amount_spent'] == null
+          ? null
+          : _asDouble(json['amount_spent']),
+      isPublished: _asBool(json['is_published']),
+      publishedAt: _asDateTime(json['published_at']),
+      attachments: _asList(json['attachments'])
+          .map(CampaignImpactAttachment.fromJson)
+          .toList(),
+      createdAt: _asDateTime(json['created_at']),
+    );
+  }
+
+  final int id;
+  final int campaignId;
+  final String title;
+  final String description;
+  final String milestoneLabel;
+  final int milestonePercent;
+  final double? amountSpent;
+  final bool isPublished;
+  final DateTime? publishedAt;
+  final List<CampaignImpactAttachment> attachments;
+  final DateTime? createdAt;
+}
+
 class CampaignSummary {
   const CampaignSummary({
     required this.id,
@@ -15,6 +94,7 @@ class CampaignSummary {
     required this.createdAt,
     this.updatedAt,
     this.isActiveFromApi,
+    this.impactUpdates = const [],
   });
 
   factory CampaignSummary.fromJson(Map<String, dynamic> json) {
@@ -38,6 +118,9 @@ class CampaignSummary {
       isActiveFromApi: json['is_active'] == null
           ? null
           : _asBool(json['is_active']),
+      impactUpdates: _asList(json['impact_updates'])
+          .map(CampaignImpactUpdate.fromJson)
+          .toList(),
     );
   }
 
@@ -56,6 +139,7 @@ class CampaignSummary {
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final bool? isActiveFromApi;
+  final List<CampaignImpactUpdate> impactUpdates;
 
   double get remainingAmount =>
       (goalAmount - collectedAmount).clamp(0, double.infinity).toDouble();
@@ -68,6 +152,19 @@ class CampaignSummary {
 
   String get displayCharityName =>
       charityName.isEmpty ? 'Verified charity' : charityName;
+}
+
+List<Map<String, dynamic>> _asList(Object? value) {
+  if (value is List) return value.map(_asMap).toList();
+  return const [];
+}
+
+Map<String, dynamic> _asMap(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return value.map((key, item) => MapEntry('$key', item));
+  }
+  return <String, dynamic>{};
 }
 
 int _asInt(Object? value) => int.tryParse('$value') ?? 0;

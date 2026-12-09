@@ -15,6 +15,7 @@ import '../features/campaigns/presentation/charity_campaign_form_page.dart';
 import '../features/campaigns/presentation/charity_campaigns_page.dart';
 import '../features/campaigns/presentation/campaign_detail_page.dart';
 import '../features/campaigns/presentation/campaigns_page.dart';
+import '../features/campaigns/presentation/campaign_impact_updates_page.dart';
 import '../features/payments/presentation/campaign_donation_page.dart';
 import '../features/charities/presentation/charities_page.dart';
 import '../features/charities/presentation/charity_detail_page.dart';
@@ -231,6 +232,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/charity/campaigns/:campaignId/edit',
         builder: (context, state) => CharityCampaignFormPage(
+          campaignId: int.parse(state.pathParameters['campaignId']!),
+        ),
+      ),
+      GoRoute(
+        path: '/charity/campaigns/:campaignId/impact-updates',
+        builder: (context, state) => CampaignImpactUpdatesPage(
           campaignId: int.parse(state.pathParameters['campaignId']!),
         ),
       ),

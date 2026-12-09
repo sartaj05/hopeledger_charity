@@ -5,7 +5,12 @@ from rest_framework.test import APITestCase
 
 from apps.accounts.models import User
 
-from .models import CharityOrganization, SavedCharity
+from .models import (
+    CampaignImpactAttachment,
+    CharityCampaign,
+    CharityOrganization,
+    SavedCharity,
+)
 
 
 class CharityPrivacyApiTests(APITestCase):
@@ -51,6 +56,15 @@ class CharityPrivacyApiTests(APITestCase):
             certificate_document=SimpleUploadedFile(
                 "certificate.pdf", b"private certificate", content_type="application/pdf"
             ),
+        )
+        self.campaign = CharityCampaign.objects.create(
+            charity=self.charity,
+            title="Education kits",
+            description="Provide learning kits to rural students.",
+            goal_amount="10000.00",
+            collected_amount="4000.00",
+            status=CharityCampaign.CampaignStatus.ACTIVE,
+            is_public=True,
         )
 
     def test_public_charity_detail_does_not_expose_private_kyc(self):
@@ -203,3 +217,93 @@ class CharityPrivacyApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_charity_can_publish_impact_update_and_private_expense_proof(self):
+        self.client.force_authenticate(user=self.charity_user)
+        update_response = self.client.post(
+            reverse(
+                "charities:campaign_impact_updates",
+                kwargs={"campaign_id": self.campaign.id},
+            ),
+            {
+                "title": "First delivery completed",
+                "description": "Learning kits reached the first school.",
+                "milestone_label": "First school served",
+                "milestone_percent": 40,
+                "amount_spent": "2500.00",
+                "is_published": True,
+            },
+            format="json",
+        )
+        self.assertEqual(update_response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(update_response.data["milestone_percent"], 40)
+        update_id = update_response.data["id"]
+
+        proof_response = self.client.post(
+            reverse(
+                "charities:campaign_impact_attachment_create",
+                kwargs={"update_id": update_id},
+            ),
+            {
+                "attachment_type": "EXPENSE_PROOF",
+                "caption": "Vendor invoice",
+                "file": SimpleUploadedFile(
+                    "invoice.pdf",
+                    b"%PDF-1.7\nexpense proof",
+                    content_type="application/pdf",
+                ),
+            },
+            format="multipart",
+        )
+        self.assertEqual(proof_response.status_code, status.HTTP_201_CREATED)
+        attachment = CampaignImpactAttachment.objects.get(impact_update_id=update_id)
+        self.assertFalse(attachment.is_public)
+
+        self.client.force_authenticate(user=None)
+        public_response = self.client.get(reverse("charities:public_campaign_list"))
+        self.assertEqual(public_response.status_code, status.HTTP_200_OK)
+        public_campaign = next(
+            item
+            for item in public_response.data["results"]
+            if item["id"] == self.campaign.id
+        )
+        self.assertEqual(len(public_campaign["impact_updates"]), 1)
+        self.assertEqual(public_campaign["impact_updates"][0]["attachments"], [])
+
+        attachment.is_public = True
+        attachment.save(update_fields=["is_public", "updated_at"])
+        public_response = self.client.get(reverse("charities:public_campaign_list"))
+        public_campaign = next(
+            item
+            for item in public_response.data["results"]
+            if item["id"] == self.campaign.id
+        )
+        self.assertEqual(
+            public_campaign["impact_updates"][0]["attachments"][0]["attachment_type"],
+            "EXPENSE_PROOF",
+        )
+        download_response = self.client.get(
+            reverse(
+                "charities:campaign_impact_attachment_download",
+                kwargs={"pk": attachment.id},
+            )
+        )
+        self.assertEqual(download_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(b"".join(download_response.streaming_content), b"%PDF-1.7\nexpense proof")
+
+    def test_impact_update_rejects_invalid_milestone_progress(self):
+        self.client.force_authenticate(user=self.charity_user)
+        response = self.client.post(
+            reverse(
+                "charities:campaign_impact_updates",
+                kwargs={"campaign_id": self.campaign.id},
+            ),
+            {
+                "title": "Invalid update",
+                "description": "This should not be accepted.",
+                "milestone_percent": 101,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("milestone_percent", response.data)

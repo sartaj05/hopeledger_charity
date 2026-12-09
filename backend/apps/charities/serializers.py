@@ -5,12 +5,14 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import User
-from apps.common.file_validation import validate_document_file
+from apps.common.file_validation import validate_document_file, validate_image_file
 
 from .models import (
     CharityCampaign,
     CharityOrganization,
     CharityVerificationDocument,
+    CampaignImpactAttachment,
+    CampaignImpactUpdate,
     SavedCharity,
 )
 
@@ -360,6 +362,181 @@ class CharityVerificationDocumentReviewSerializer(serializers.Serializer):
         return attrs
 
 
+class CampaignImpactAttachmentSerializer(serializers.ModelSerializer):
+    download_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CampaignImpactAttachment
+        fields = (
+            "id",
+            "attachment_type",
+            "caption",
+            "is_public",
+            "download_url",
+            "created_at",
+        )
+        read_only_fields = fields
+
+    @extend_schema_field(str)
+    def get_download_url(self, obj):
+        request = self.context.get("request")
+        path = reverse(
+            "charities:campaign_impact_attachment_download",
+            kwargs={"pk": obj.id},
+        )
+        return request.build_absolute_uri(path) if request else path
+
+
+class CampaignImpactUpdateSerializer(serializers.ModelSerializer):
+    attachments = serializers.SerializerMethodField()
+    attachment_file = serializers.FileField(write_only=True, required=False)
+    attachment_type = serializers.ChoiceField(
+        choices=CampaignImpactAttachment.AttachmentType.choices,
+        write_only=True,
+        required=False,
+    )
+    attachment_caption = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        max_length=255,
+    )
+    attachment_is_public = serializers.BooleanField(write_only=True, required=False)
+
+    class Meta:
+        model = CampaignImpactUpdate
+        fields = (
+            "id",
+            "campaign",
+            "title",
+            "description",
+            "milestone_label",
+            "milestone_percent",
+            "amount_spent",
+            "is_published",
+            "published_at",
+            "attachments",
+            "attachment_file",
+            "attachment_type",
+            "attachment_caption",
+            "attachment_is_public",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "campaign",
+            "published_at",
+            "attachments",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_milestone_percent(self, value):
+        if value < 0 or value > 100:
+            raise serializers.ValidationError("Milestone progress must be 0 to 100.")
+        return value
+
+    def validate(self, attrs):
+        uploaded_file = attrs.get("attachment_file")
+        if not uploaded_file:
+            return attrs
+
+        attachment_type = attrs.get(
+            "attachment_type",
+            CampaignImpactAttachment.AttachmentType.PHOTO,
+        )
+        try:
+            if attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO:
+                validate_image_file(uploaded_file, max_size_mb=5)
+                attrs.setdefault("attachment_is_public", True)
+            else:
+                validate_document_file(uploaded_file, max_size_mb=10)
+                attrs.setdefault("attachment_is_public", False)
+        except ValueError as error:
+            raise serializers.ValidationError({"attachment_file": str(error)}) from error
+        return attrs
+
+    def get_attachments(self, obj):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        queryset = obj.attachments.all()
+        is_owner_or_reviewer = (
+            user
+            and user.is_authenticated
+            and (
+                user == obj.campaign.charity.user
+                or getattr(user, "role", None)
+                in {"SUPERADMIN", "VERIFICATION_OFFICER"}
+            )
+        )
+        if not is_owner_or_reviewer:
+            queryset = queryset.filter(is_public=True)
+        return CampaignImpactAttachmentSerializer(
+            queryset,
+            many=True,
+            context=self.context,
+        ).data
+
+    def create(self, validated_data):
+        request = self.context["request"]
+        campaign = self.context["campaign"]
+        uploaded_file = validated_data.pop("attachment_file", None)
+        attachment_type = validated_data.pop(
+            "attachment_type",
+            CampaignImpactAttachment.AttachmentType.PHOTO,
+        )
+        attachment_caption = validated_data.pop("attachment_caption", "")
+        attachment_is_public = validated_data.pop(
+            "attachment_is_public",
+            attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO,
+        )
+        update = CampaignImpactUpdate.objects.create(
+            campaign=campaign,
+            created_by=request.user,
+            **validated_data,
+        )
+        if uploaded_file:
+            CampaignImpactAttachment.objects.create(
+                impact_update=update,
+                uploaded_by=request.user,
+                attachment_type=attachment_type,
+                file=uploaded_file,
+                caption=attachment_caption,
+                is_public=attachment_is_public,
+            )
+        return update
+
+
+class CampaignImpactAttachmentUploadSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CampaignImpactAttachment
+        fields = (
+            "id",
+            "attachment_type",
+            "file",
+            "caption",
+            "is_public",
+        )
+        read_only_fields = ("id",)
+
+    def validate(self, attrs):
+        uploaded_file = attrs.get("file")
+        if not uploaded_file:
+            return attrs
+        attachment_type = attrs.get("attachment_type")
+        try:
+            if attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO:
+                validate_image_file(uploaded_file, max_size_mb=5)
+                attrs.setdefault("is_public", True)
+            else:
+                validate_document_file(uploaded_file, max_size_mb=10)
+                attrs.setdefault("is_public", False)
+        except ValueError as error:
+            raise serializers.ValidationError({"file": str(error)}) from error
+        return attrs
+
+
 class CharityRejectionSerializer(serializers.Serializer):
     rejection_reason = serializers.CharField(
         required=True,
@@ -405,6 +582,7 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
 
     is_active = serializers.SerializerMethodField()
     progress_percentage = serializers.SerializerMethodField()
+    impact_updates = serializers.SerializerMethodField()
 
     class Meta:
         model = CharityCampaign
@@ -424,6 +602,7 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "status",
             "is_active",
             "is_public",
+            "impact_updates",
             "created_at",
             "updated_at",
         )
@@ -437,12 +616,23 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "status",
             "is_active",
             "is_public",
+            "impact_updates",
             "created_at",
             "updated_at",
         )
 
     def get_is_active(self, obj) -> bool:
         return obj.status == CharityCampaign.CampaignStatus.ACTIVE
+
+    def get_impact_updates(self, obj):
+        updates = obj.impact_updates.filter(is_published=True).prefetch_related(
+            "attachments"
+        )
+        return CampaignImpactUpdateSerializer(
+            updates,
+            many=True,
+            context=self.context,
+        ).data
 
     def validate(self, attrs):
         instance = self.instance
