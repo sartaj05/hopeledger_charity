@@ -51,9 +51,10 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Campaign search, funding progress, dates, charity context, detail views, and retry/empty states.
 - Native Android/iOS Razorpay campaign donation checkout with backend order creation and signature verification.
 - Authenticated donation history with pending/success/refunded states and PDF receipt saving.
+- Public donation ledger with server-side search, type/date filters, pagination, and read-only transaction detail.
 - Widget and model tests for the first two milestones.
 
-The next milestone will add the public donation ledger.
+The next milestone will add charity registration and profile flows.
 
 ## Planned feature order
 
