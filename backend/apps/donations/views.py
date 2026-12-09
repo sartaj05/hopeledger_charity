@@ -17,7 +17,7 @@ from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.common.permissions import IsSuperAdmin
+from apps.common.permissions import IsNormalUser, IsSuperAdmin
 from apps.common.pagination import PlatformPageNumberPagination
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
@@ -29,6 +29,7 @@ from .models import (
     DonationTransaction,
     PublicLedgerEntry,
     RazorpayWebhookEvent,
+    DonationReminderPreference,
     RecurringDonation,
 )
 from .serializers import (
@@ -37,6 +38,7 @@ from .serializers import (
     DonationListSerializer,
     DonationRecordSerializer,
     PublicLedgerSerializer,
+    DonationReminderPreferenceSerializer,
     RecurringDonationCreateSerializer,
     RecurringDonationSerializer,
     RazorpayRecurringVerifySerializer,
@@ -1103,6 +1105,33 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
             order=order,
             donation=donation,
             response_status=status.HTTP_201_CREATED,
+        )
+
+
+class DonationReminderPreferenceAPIView(generics.RetrieveUpdateAPIView):
+    serializer_class = DonationReminderPreferenceSerializer
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+
+    def get_object(self):
+        preference, _created = DonationReminderPreference.objects.get_or_create(
+            donor=self.request.user
+        )
+        return preference
+
+    def perform_update(self, serializer):
+        preference = serializer.save()
+        create_audit_log(
+            request=self.request,
+            target=preference,
+            action_type=AuditLog.ActionType.PROFILE_UPDATED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Donation reminder preferences for {self.request.user.email} were updated.",
+            metadata={
+                "preference_id": preference.id,
+                "enabled": preference.enabled,
+                "cadence": preference.cadence,
+                "reminder_day": preference.reminder_day,
+            },
         )
 
 

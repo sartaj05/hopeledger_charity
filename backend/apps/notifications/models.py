@@ -22,6 +22,7 @@ class Notification(TimeStampedModel):
 
         DONATION_RECEIVED = "DONATION_RECEIVED", "Donation Received"
         DONATION_SUCCESSFUL = "DONATION_SUCCESSFUL", "Donation Successful"
+        DONATION_REMINDER = "DONATION_REMINDER", "Donation Reminder"
 
         FRAUD_ALERT_CREATED = "FRAUD_ALERT_CREATED", "Fraud Alert Created"
         SYSTEM_ALERT = "SYSTEM_ALERT", "System Alert"

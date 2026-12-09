@@ -27,6 +27,7 @@ from .views import (
     SuperAdminDonationExportAPIView,
     SuperAdminDonationSummaryAPIView,
     TaxDonationExportAPIView,
+    DonationReminderPreferenceAPIView,
 )
 
 
@@ -35,6 +36,11 @@ app_name = "donations"
 urlpatterns = [
     # Mock donation API
     path("create/", DonationCreateAPIView.as_view(), name="donation_create"),
+    path(
+        "reminder-preferences/",
+        DonationReminderPreferenceAPIView.as_view(),
+        name="donation_reminder_preferences",
+    ),
 
     # Razorpay payment APIs
     path(

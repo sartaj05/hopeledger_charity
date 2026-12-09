@@ -14,6 +14,7 @@ def create_notification(
     target_id="",
     target_url="",
     metadata=None,
+    enqueue_push=True,
 ):
     if not recipient:
         return None
@@ -48,9 +49,10 @@ def create_notification(
         },
     )
 
-    from apps.notifications.push import enqueue_notification_push
+    if enqueue_push:
+        from apps.notifications.push import enqueue_notification_push
 
-    enqueue_notification_push(notification)
+        enqueue_notification_push(notification)
 
     return notification
 

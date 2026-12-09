@@ -1,7 +1,11 @@
 from decimal import Decimal
+from datetime import timedelta
+from io import StringIO
 
 from django.urls import reverse
 from django.test import override_settings
+from django.core.management import call_command
+from django.utils import timezone
 from unittest.mock import patch
 import hashlib
 import hmac
@@ -12,10 +16,12 @@ from rest_framework.test import APITestCase
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.charities.models import CharityOrganization
+from apps.notifications.models import Notification
 
 from .models import (
     Donation,
     DonationTransaction,
+    DonationReminderPreference,
     PublicLedgerEntry,
     RazorpayWebhookEvent,
     RecurringDonation,
@@ -755,3 +761,83 @@ class RazorpayPaymentTests(APITestCase):
             ).processing_status,
             RazorpayWebhookEvent.ProcessingStatus.PROCESSED,
         )
+
+
+class DonationReminderPreferenceTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="reminder-donor@example.com",
+            username="reminder-donor",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=self.user)
+
+    def test_donor_can_read_and_update_reminder_preferences(self):
+        initial = self.client.get(
+            reverse("donations:donation_reminder_preferences")
+        )
+        self.assertEqual(initial.status_code, status.HTTP_200_OK)
+        self.assertFalse(initial.data["enabled"])
+        self.assertIsNone(initial.data["next_reminder_at"])
+
+        response = self.client.patch(
+            reverse("donations:donation_reminder_preferences"),
+            {
+                "enabled": True,
+                "cadence": "QUARTERLY",
+                "reminder_day": 15,
+                "push_enabled": False,
+                "email_enabled": True,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["cadence"], "QUARTERLY")
+        self.assertEqual(response.data["reminder_day"], 15)
+        self.assertFalse(response.data["push_enabled"])
+        self.assertTrue(response.data["email_enabled"])
+        self.assertIsNotNone(response.data["next_reminder_at"])
+
+    def test_reminder_day_is_bounded_to_28(self):
+        response = self.client.patch(
+            reverse("donations:donation_reminder_preferences"),
+            {"enabled": True, "reminder_day": 31},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("reminder_day", response.data)
+
+    @override_settings(PUSH_NOTIFICATIONS_ENABLED=False)
+    @patch("apps.donations.management.commands.dispatch_donation_reminders.send_mail")
+    def test_dispatch_command_creates_notification_and_advances_schedule(
+        self,
+        send_mail,
+    ):
+        preference = DonationReminderPreference.objects.create(
+            donor=self.user,
+            enabled=True,
+            cadence=DonationReminderPreference.Cadence.MONTHLY,
+            reminder_day=1,
+            email_enabled=True,
+            next_reminder_at=timezone.now() - timedelta(minutes=5),
+        )
+        output = StringIO()
+
+        call_command("dispatch_donation_reminders", stdout=output)
+
+        preference.refresh_from_db()
+        self.assertEqual(
+            Notification.objects.filter(
+                recipient=self.user,
+                notification_type=Notification.NotificationType.DONATION_REMINDER,
+            ).count(),
+            1,
+        )
+        self.assertIsNotNone(preference.last_reminded_at)
+        self.assertGreater(preference.next_reminder_at, timezone.now())
+        send_mail.assert_called_once()
+        self.assertIn("processed=1", output.getvalue())

@@ -14,6 +14,7 @@ from .models import (
     DonationTransaction,
     PublicLedgerEntry,
     RecurringDonation,
+    DonationReminderPreference,
 )
 
 
@@ -403,6 +404,59 @@ class RecurringDonationSerializer(serializers.ModelSerializer):
             "failed_charge_count",
             "created_at",
         )
+
+
+class DonationReminderPreferenceSerializer(serializers.ModelSerializer):
+    cadence_label = serializers.CharField(
+        source="get_cadence_display",
+        read_only=True,
+    )
+
+    class Meta:
+        model = DonationReminderPreference
+        fields = (
+            "id",
+            "enabled",
+            "cadence",
+            "cadence_label",
+            "reminder_day",
+            "push_enabled",
+            "email_enabled",
+            "next_reminder_at",
+            "last_reminded_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "cadence_label",
+            "next_reminder_at",
+            "last_reminded_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_reminder_day(self, value):
+        if value < 1 or value > 28:
+            raise serializers.ValidationError(
+                "Choose a reminder day from 1 through 28."
+            )
+        return value
+
+    def update(self, instance, validated_data):
+        schedule_fields = {"enabled", "cadence", "reminder_day"}
+        should_reschedule = bool(schedule_fields.intersection(validated_data))
+
+        for field, value in validated_data.items():
+            setattr(instance, field, value)
+
+        if instance.enabled and (should_reschedule or not instance.next_reminder_at):
+            instance.next_reminder_at = instance.next_due_after()
+        elif not instance.enabled:
+            instance.next_reminder_at = None
+
+        instance.save()
+        return instance
 
 
 class RazorpayRecurringVerifySerializer(serializers.Serializer):

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from django.conf import settings
 from django.db import models
@@ -248,6 +249,77 @@ class RecurringDonation(TimeStampedModel):
         if self.donation_type == Donation.DonationType.CAMPAIGN and self.campaign:
             return self.campaign.title
         return "Unknown Receiver"
+
+
+class DonationReminderPreference(TimeStampedModel):
+    class Cadence(models.TextChoices):
+        MONTHLY = "MONTHLY", "Monthly"
+        QUARTERLY = "QUARTERLY", "Quarterly"
+        YEARLY = "YEARLY", "Yearly"
+
+    donor = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="donation_reminder_preference",
+    )
+    enabled = models.BooleanField(default=False)
+    cadence = models.CharField(
+        max_length=20,
+        choices=Cadence.choices,
+        default=Cadence.MONTHLY,
+    )
+    reminder_day = models.PositiveSmallIntegerField(default=1)
+    push_enabled = models.BooleanField(default=True)
+    email_enabled = models.BooleanField(default=False)
+    next_reminder_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_reminded_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["enabled", "next_reminder_at"]),
+        ]
+
+    def __str__(self):
+        return f"Donation reminders for {self.donor.email}"
+
+    @staticmethod
+    def _add_months(year, month, months):
+        absolute_month = year * 12 + (month - 1) + months
+        return absolute_month // 12, absolute_month % 12 + 1
+
+    def next_due_after(self, after=None):
+        after = after or timezone.now()
+        local_after = timezone.localtime(after)
+        local_timezone = timezone.get_current_timezone()
+        candidate_date = datetime(
+            local_after.year,
+            local_after.month,
+            self.reminder_day,
+            9,
+            0,
+            tzinfo=local_timezone,
+        )
+        candidate = timezone.make_aware(
+            candidate_date.replace(tzinfo=None),
+            local_timezone,
+        )
+        if candidate > after:
+            return candidate
+
+        month_step = {
+            self.Cadence.MONTHLY: 1,
+            self.Cadence.QUARTERLY: 3,
+            self.Cadence.YEARLY: 12,
+        }[self.cadence]
+        year, month = self._add_months(
+            local_after.year,
+            local_after.month,
+            month_step,
+        )
+        return timezone.make_aware(
+            datetime(year, month, self.reminder_day, 9, 0),
+            local_timezone,
+        )
 
 
 class DonationTransaction(TimeStampedModel):
