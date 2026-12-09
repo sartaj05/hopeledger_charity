@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `76bba1d feat: add Flutter charity campaign management`
+Latest feature commit: `2b608cd feat: add Flutter administration workspace`
 
 ## 1. Project purpose
 
@@ -66,6 +66,7 @@ These milestones are complete in `flutter_app/`:
 | 16 | Charity registration and charity profile flow | Done | `b3c9d11` |
 | 17 | Charity verification document upload and review view | Done | `eb97ab0` |
 | 18 | Charity campaign management | Done | `76bba1d` |
+| 19 | Admin approvals, audit, fraud, and analytics screens | Done | `2b608cd` |
 
 ### What the current Flutter app can do
 
@@ -94,6 +95,12 @@ These milestones are complete in `flutter_app/`:
 - List charity-owned campaigns with status, progress, dates, visibility, and collected totals.
 - Create new campaigns with optional schedule and image upload, then submit them for review.
 - Edit pending or rejected campaigns and resubmit them while respecting backend approval rules.
+- Review charity registrations, campaigns, and help requests from protected approval queues.
+- Approve or reject eligible records with backend-aligned rejection notes and refresh states.
+- View the administration overview, pending counts, and recent platform activity.
+- Run fraud scans, filter alerts, mark alerts reviewed, and resolve or mark false positives.
+- Search audit logs with severity/action filters, server-side pagination, and detail metadata.
+- View donation trends, role/status breakdowns, campaign funding, and audit health analytics.
 
 ### Current Flutter structure
 
@@ -113,6 +120,7 @@ flutter_app/
       help_requests/
       charities/    public directory, owner registration/profile, and private verification documents
       campaigns/    public directory/detail views and charity campaign management
+      admin/        protected overview, approval queues, fraud, audit, and analytics screens
       payments/     Razorpay order creation, checkout adapter, and verification
       donations/    authenticated history and receipt downloads
       ledger/       public ledger search, pagination, and detail views
@@ -134,13 +142,13 @@ Continue in this order unless the user explicitly changes the priority:
 | 16 | Charity registration and charity profile flow | Done (`b3c9d11`) |
 | 17 | Charity verification document upload and review view | Done (`eb97ab0`) |
 | 18 | Charity campaign management | Done (`76bba1d`) |
-| 19 | Admin approvals, audit, fraud, and analytics screens | Next update |
-| 20 | Final responsive polish, accessibility, and release checks | Pending |
+| 19 | Admin approvals, audit, fraud, and analytics screens | Done (`2b608cd`) |
+| 20 | Final responsive polish, accessibility, and release checks | Next update |
 
-### Recommended next update: #19 Admin approvals, audit, fraud, and analytics screens
+### Recommended next update: #20 Final responsive polish, accessibility, and release checks
 
-Connect the Flutter administration workspace to the existing approval queues,
-audit, fraud-review, and analytics APIs.
+Review the completed Flutter flows on narrow and wide layouts, improve keyboard
+and screen-reader affordances, and complete release-readiness checks.
 
 ## 5. Existing backend and web capabilities
 
@@ -329,10 +337,10 @@ flutter test
 flutter build web
 ```
 
-Latest completed Flutter update validation for commit `76bba1d`:
+Latest completed Flutter update validation for commit `2b608cd`:
 
 - `flutter analyze --no-pub`: passed.
-- `flutter test --no-pub`: passed, 20 tests.
+- `flutter test --no-pub`: passed, 24 tests.
 - `flutter build web --no-pub`: passed.
 
 ## 9. Commit and update workflow
