@@ -85,7 +85,7 @@ services:
     rootDir: backend
     plan: free
     schedule: "*/5 * * * *"
-    dockerCommand: python manage.py dispatch_push_notifications --limit 100
+    dockerCommand: python manage.py dispatch_scheduled_notifications --limit 100
     envVars:
       - key: DEBUG
         value: "False"

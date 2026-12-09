@@ -24,3 +24,21 @@ class OperationalReadinessTests(TestCase):
         )
 
         self.assertIn("Operational readiness checks passed.", output.getvalue())
+
+
+class ScheduledNotificationDispatchTests(TestCase):
+    @patch("apps.common.management.commands.dispatch_scheduled_notifications.call_command")
+    def test_scheduler_runs_push_and_donation_reminder_dispatchers(self, call):
+        output = StringIO()
+
+        call_command(
+            "dispatch_scheduled_notifications",
+            "--limit",
+            "25",
+            stdout=output,
+        )
+
+        self.assertEqual(call.call_count, 2)
+        self.assertEqual(call.call_args_list[0].args[0], "dispatch_push_notifications")
+        self.assertEqual(call.call_args_list[1].args[0], "dispatch_donation_reminders")
+        self.assertIn("Scheduled notification dispatch complete.", output.getvalue())
