@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `355b702 feat: add production operations safeguards`
+Latest feature commit: `7d337f8 feat: add multilingual Flutter support`
 
 ## 1. Project purpose
 
@@ -70,6 +70,10 @@ These milestones are complete in `flutter_app/`:
 | 20 | Final responsive polish, accessibility, and release checks | Done | `87cbcc7` |
 | 21 | Payment recovery and webhook reconciliation | Done | `a560e97` |
 | 22 | Durable storage, monitoring, backups, and privacy controls | Done | `355b702` |
+| 23a | Public impact reporting | Done | `9e5570a` |
+| 23b | Recurring donations | Done | `a6662f4` |
+| 23c | Multilingual support | Done | `7d337f8` |
+| 23d | Push notifications | Next update | — |
 
 ### What the current Flutter app can do
 
@@ -116,6 +120,9 @@ These milestones are complete in `flutter_app/`:
 - Stream structured request and application logs to the hosting platform for monitoring and alerting.
 - Run `check_operational_readiness --require-backup-marker` to verify database, storage, and a tested-backup marker before accepting traffic.
 - Manage donation anonymity defaults, marketing opt-in, and privacy-policy consent through the authenticated privacy API.
+- Switch the Flutter client between English and Hindi from a shared language settings route.
+- Persist the selected locale in secure storage and send it as `Accept-Language` on API requests.
+- Localize landing, sign-in, donor, workspace, impact-report, and recurring-donation experiences with English fallback behavior.
 
 ### Current Flutter structure
 
@@ -141,6 +148,7 @@ flutter_app/
       donations/    history, receipts, and recurring subscriptions
       ledger/       public ledger search, pagination, and detail views
       impact/       public aggregate impact reporting and trend summaries
+      settings/     locale state and language preferences
       home/         public landing screen
       shell/        role workspaces
     routing/        GoRouter and protected-route policy
@@ -167,13 +175,13 @@ Continue in this order unless the user explicitly changes the priority:
 | 22 | Durable storage, monitoring, backups, and privacy controls | Done (`355b702`) |
 | 23a | Public impact reporting | Done (`9e5570a`) |
 | 23b | Recurring donations | Done (`a6662f4`) |
-| 23c | Multilingual support | Next update |
-| 23d | Push notifications | Planned |
+| 23c | Multilingual support | Done (`7d337f8`) |
+| 23d | Push notifications | Next update |
 
-### Recommended next update: #23c Multilingual support
+### Recommended next update: #23d Push notifications
 
-Extend the platform with localized client content and reliable push-notification
-delivery.
+Add device-token registration, permission-aware Flutter prompts, and reliable
+push delivery for donation, campaign, verification, and payment lifecycle events.
 
 ## 5. Existing backend and web capabilities
 
@@ -366,13 +374,12 @@ flutter test
 flutter build web
 ```
 
-Latest completed update validation for commit `a6662f4`:
+Latest completed update validation for commit `7d337f8`:
 
-- `python manage.py check`: passed.
-- `python manage.py makemigrations --check --dry-run`: passed.
-- `python manage.py test`: passed, 59 tests.
+- Backend checks were unchanged and remain covered by the previous feature baseline.
+- `flutter pub get`: passed.
 - `flutter analyze --no-pub`: passed.
-- `flutter test --no-pub`: passed, 29 tests.
+- `flutter test --no-pub`: passed, 31 tests.
 - `flutter build web --no-pub`: passed.
 - Android debug APK compilation remains blocked by the existing
   `android_file_picker`/`file_saver` Kotlin incremental-cache failure when the

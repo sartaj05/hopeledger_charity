@@ -71,10 +71,12 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Durable Razorpay webhook event records with event-ID idempotency, captured amount/order validation, and explicit processing outcomes.
 - Recurring Razorpay donation subscriptions with monthly/yearly authorization,
   installment reconciliation, and donor pause/resume/cancel controls.
+- English/Hindi localization with a persisted language setting, shared language
+  route, and `Accept-Language` propagation to the Django API.
 - Widget and model tests for the first two milestones.
 
-Public impact reporting and recurring donations are now available. The next
-milestone is multilingual support, followed by push notifications.
+Public impact reporting, recurring donations, and multilingual support are now
+available. The next milestone is push notifications.
 
 ## Planned feature order
 
