@@ -184,14 +184,32 @@ USE_I18N = True
 
 USE_TZ = True
 
+PRIVACY_POLICY_VERSION = config("PRIVACY_POLICY_VERSION", default="2026-12")
+
 
 # Static and media files
 
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-MEDIA_URL = "media/"
+MEDIA_URL = config("MEDIA_URL", default="media/")
 MEDIA_ROOT = BASE_DIR / "media"
+
+USE_S3 = env_bool("USE_S3", default=not DEBUG)
+AWS_STORAGE_BUCKET_NAME = config("AWS_STORAGE_BUCKET_NAME", default="")
+AWS_S3_REGION_NAME = config("AWS_S3_REGION_NAME", default="")
+AWS_S3_ENDPOINT_URL = config("AWS_S3_ENDPOINT_URL", default="")
+AWS_S3_CUSTOM_DOMAIN = config("AWS_S3_CUSTOM_DOMAIN", default="")
+AWS_ACCESS_KEY_ID = config("AWS_ACCESS_KEY_ID", default="")
+AWS_SECRET_ACCESS_KEY = config("AWS_SECRET_ACCESS_KEY", default="")
+STORAGE_HEALTHCHECK_KEY = config(
+    "STORAGE_HEALTHCHECK_KEY",
+    default=".healthcheck/hopeledger.txt",
+)
+BACKUP_VERIFICATION_OBJECT = config(
+    "BACKUP_VERIFICATION_OBJECT",
+    default=".ops/backup-verification.json",
+)
 
 STORAGES = {
     "default": {
@@ -201,6 +219,45 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
+
+if USE_S3:
+    missing_storage_settings = [
+        name
+        for name, value in {
+            "AWS_STORAGE_BUCKET_NAME": AWS_STORAGE_BUCKET_NAME,
+            "AWS_S3_REGION_NAME": AWS_S3_REGION_NAME,
+        }.items()
+        if not value
+    ]
+    if missing_storage_settings:
+        raise ImproperlyConfigured(
+            "Missing durable storage settings: "
+            + ", ".join(missing_storage_settings)
+        )
+
+    storage_options = {
+        "bucket_name": AWS_STORAGE_BUCKET_NAME,
+        "region_name": AWS_S3_REGION_NAME,
+        "file_overwrite": False,
+        "querystring_auth": True,
+        "querystring_expire": 3600,
+    }
+    if AWS_S3_ENDPOINT_URL:
+        storage_options["endpoint_url"] = AWS_S3_ENDPOINT_URL
+    if AWS_ACCESS_KEY_ID:
+        storage_options["access_key"] = AWS_ACCESS_KEY_ID
+    if AWS_SECRET_ACCESS_KEY:
+        storage_options["secret_key"] = AWS_SECRET_ACCESS_KEY
+
+    STORAGES["default"] = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": storage_options,
+    }
+
+    storage_domain = AWS_S3_CUSTOM_DOMAIN or (
+        f"{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com"
+    )
+    MEDIA_URL = f"https://{storage_domain}/"
 
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -362,3 +419,41 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
+
+
+# Keep application and request failures visible to the hosting platform's log
+# collector without requiring a vendor-specific monitoring SDK.
+LOG_LEVEL = config("LOG_LEVEL", default="DEBUG" if DEBUG else "INFO")
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "production": {
+            "format": "{asctime} {levelname} {name} {message}",
+            "style": "{",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "production",
+        },
+    },
+    "loggers": {
+        "django.request": {
+            "handlers": ["console"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+        "django.server": {
+            "handlers": ["console"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+        "apps": {
+            "handlers": ["console"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+    },
+}

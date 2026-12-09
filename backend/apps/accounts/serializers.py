@@ -1,7 +1,9 @@
 import re
 
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import serializers
 
 from apps.common.file_validation import validate_image_file
@@ -384,6 +386,46 @@ class UserProfileSerializer(serializers.ModelSerializer):
         if phone_number != instance.phone_number:
             validated_data["phone_verified"] = False
         return super().update(instance, validated_data)
+
+
+class PrivacySettingsSerializer(serializers.Serializer):
+    default_donation_anonymous = serializers.BooleanField(required=False)
+    marketing_opt_in = serializers.BooleanField(required=False)
+    accept_current_policy = serializers.BooleanField(
+        required=False,
+        write_only=True,
+    )
+    privacy_policy_version = serializers.CharField(read_only=True)
+    privacy_policy_accepted_at = serializers.DateTimeField(
+        read_only=True,
+        allow_null=True,
+    )
+
+    def to_representation(self, instance):
+        return {
+            "default_donation_anonymous": instance.default_donation_anonymous,
+            "marketing_opt_in": instance.marketing_opt_in,
+            "privacy_policy_version": instance.privacy_policy_version,
+            "privacy_policy_accepted_at": instance.privacy_policy_accepted_at,
+        }
+
+    def update(self, instance, validated_data):
+        update_fields = []
+        for field in ("default_donation_anonymous", "marketing_opt_in"):
+            if field in validated_data:
+                setattr(instance, field, validated_data[field])
+                update_fields.append(field)
+
+        if validated_data.get("accept_current_policy"):
+            instance.privacy_policy_version = settings.PRIVACY_POLICY_VERSION
+            instance.privacy_policy_accepted_at = timezone.now()
+            update_fields.extend(
+                ["privacy_policy_version", "privacy_policy_accepted_at"]
+            )
+
+        if update_fields:
+            instance.save(update_fields=[*update_fields, "updated_at"])
+        return instance
         
         
 from rest_framework import serializers

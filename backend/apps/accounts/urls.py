@@ -12,6 +12,7 @@ from .views import (
     PhoneOtpRequestAPIView,
     PhoneOtpVerifyAPIView,
     ProfileAPIView,
+    PrivacySettingsAPIView,
     RegisterAPIView,
     RejectCharityAccountAPIView,
 )
@@ -35,6 +36,7 @@ urlpatterns = [
     path("logout/", LogoutAPIView.as_view(), name="logout"),
     path("token/refresh/", AuditedTokenRefreshAPIView.as_view(), name="token_refresh"),
     path("profile/", ProfileAPIView.as_view(), name="profile"),
+    path("privacy/", PrivacySettingsAPIView.as_view(), name="privacy"),
 
     path(
         "charity-track/<str:registration_number>/",

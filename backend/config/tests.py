@@ -13,7 +13,10 @@ class HealthCheckTests(TestCase):
         response = self.client.get("/api/health/")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"status": "ok", "database": "ok"})
+        self.assertEqual(
+            response.json(),
+            {"status": "ok", "database": "ok", "storage": "ok"},
+        )
 
     @patch("config.urls.connection.cursor", side_effect=OperationalError)
     def test_health_check_reports_database_unavailable(self, _mock_cursor):
@@ -22,5 +25,23 @@ class HealthCheckTests(TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(
             response.json(),
-            {"status": "degraded", "database": "unavailable"},
+            {
+                "status": "degraded",
+                "database": "unavailable",
+                "storage": "ok",
+            },
+        )
+
+    @patch("config.urls.default_storage.exists", side_effect=OSError)
+    def test_health_check_reports_storage_unavailable(self, _mock_exists):
+        response = self.client.get("/api/health/")
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.json(),
+            {
+                "status": "degraded",
+                "database": "ok",
+                "storage": "unavailable",
+            },
         )

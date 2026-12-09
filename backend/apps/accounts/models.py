@@ -116,6 +116,11 @@ class User(AbstractUser):
     is_blocked = models.BooleanField(default=False)
     phone_verified = models.BooleanField(default=False)
 
+    default_donation_anonymous = models.BooleanField(default=True)
+    marketing_opt_in = models.BooleanField(default=False)
+    privacy_policy_version = models.CharField(max_length=30, blank=True)
+    privacy_policy_accepted_at = models.DateTimeField(blank=True, null=True)
+
     profile_image = models.ImageField(
         upload_to="users/profile_images/",
         blank=True,

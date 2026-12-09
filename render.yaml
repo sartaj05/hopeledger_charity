@@ -38,6 +38,28 @@ services:
         sync: false
       - key: RAZORPAY_CURRENCY
         value: INR
+      - key: USE_S3
+        value: "True"
+      - key: AWS_STORAGE_BUCKET_NAME
+        sync: false
+      - key: AWS_S3_REGION_NAME
+        sync: false
+      - key: AWS_S3_ENDPOINT_URL
+        sync: false
+      - key: AWS_S3_CUSTOM_DOMAIN
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: STORAGE_HEALTHCHECK_KEY
+        value: .healthcheck/hopeledger.txt
+      - key: BACKUP_VERIFICATION_OBJECT
+        value: .ops/backup-verification.json
+      - key: PRIVACY_POLICY_VERSION
+        value: 2026-12
+      - key: LOG_LEVEL
+        value: INFO
       - key: EMAIL_HOST
         sync: false
       - key: EMAIL_PORT

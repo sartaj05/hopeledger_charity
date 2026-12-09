@@ -64,6 +64,33 @@ class AccountApiTests(APITestCase):
         self.assertEqual(user.phone_number, "9876543210")
         self.assertEqual(user.address, "Updated HopeLedger address")
 
+    def test_authenticated_user_can_update_privacy_settings_and_accept_policy(self):
+        user = User.objects.create_user(
+            email="privacy@example.com",
+            username="privacy-user",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.patch(
+            reverse("accounts:privacy"),
+            {
+                "default_donation_anonymous": False,
+                "marketing_opt_in": True,
+                "accept_current_policy": True,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertFalse(user.default_donation_anonymous)
+        self.assertTrue(user.marketing_opt_in)
+        self.assertEqual(response.data["privacy_policy_version"], "2026-12")
+        self.assertIsNotNone(user.privacy_policy_accepted_at)
+
     def test_changing_phone_number_clears_previous_verification(self):
         user = User.objects.create_user(
             email="phone-change@example.com",

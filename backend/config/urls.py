@@ -2,6 +2,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.db import connection
 from django.db.utils import OperationalError
+from django.core.files.storage import default_storage
 from django.urls import include, path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from drf_spectacular.utils import OpenApiTypes, extend_schema
@@ -15,6 +16,7 @@ from rest_framework.response import Response
 @extend_schema(responses=OpenApiTypes.OBJECT)
 def health_check(request):
     database_status = "ok"
+    storage_status = "ok"
 
     try:
         with connection.cursor() as cursor:
@@ -23,11 +25,17 @@ def health_check(request):
     except OperationalError:
         database_status = "unavailable"
 
-    if database_status != "ok":
+    try:
+        default_storage.exists(settings.STORAGE_HEALTHCHECK_KEY)
+    except Exception:
+        storage_status = "unavailable"
+
+    if database_status != "ok" or storage_status != "ok":
         return Response(
             {
                 "status": "degraded",
                 "database": database_status,
+                "storage": storage_status,
             },
             status=503,
         )
@@ -36,6 +44,7 @@ def health_check(request):
         {
             "status": "ok",
             "database": database_status,
+            "storage": storage_status,
         }
     )
 

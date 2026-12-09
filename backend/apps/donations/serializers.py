@@ -33,7 +33,11 @@ class DonationCreateSerializer(serializers.Serializer):
         max_length=1000,
     )
 
-    is_anonymous = serializers.BooleanField(default=False)
+    is_anonymous = serializers.BooleanField(
+        required=False,
+        allow_null=True,
+        default=None,
+    )
     is_public = serializers.BooleanField(default=True)
     donor_pan_number = serializers.CharField(required=False, allow_blank=True, write_only=True)
 
@@ -57,6 +61,9 @@ class DonationCreateSerializer(serializers.Serializer):
 
         if user.is_blocked:
             raise serializers.ValidationError("Blocked users cannot donate.")
+
+        if attrs.get("is_anonymous") is None:
+            attrs["is_anonymous"] = user.default_donation_anonymous
 
         donation_type = attrs.get("donation_type")
         help_request_id = attrs.get("help_request_id")

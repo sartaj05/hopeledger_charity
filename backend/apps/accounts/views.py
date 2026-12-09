@@ -39,6 +39,7 @@ from .serializers import (
     SuperAdminUserDetailSerializer,
     SuperAdminUserListSerializer,
     CharityRegistrationTrackSerializer,
+    PrivacySettingsSerializer,
     UserProfileSerializer,
 )
 
@@ -487,6 +488,29 @@ class ProfileAPIView(generics.RetrieveUpdateAPIView):
             severity=AuditLog.Severity.LOW,
             message=f"User profile for {user.email} was updated.",
             metadata={"user_id": user.id},
+        )
+
+
+class PrivacySettingsAPIView(generics.RetrieveUpdateAPIView):
+    serializer_class = PrivacySettingsSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_object(self):
+        return self.request.user
+
+    def perform_update(self, serializer):
+        user = serializer.save()
+        create_audit_log(
+            request=self.request,
+            target=user,
+            action_type=AuditLog.ActionType.PROFILE_UPDATED,
+            severity=AuditLog.Severity.LOW,
+            message=f"Privacy settings for {user.email} were updated.",
+            metadata={
+                "user_id": user.id,
+                "privacy_policy_version": user.privacy_policy_version,
+                "policy_accepted": bool(user.privacy_policy_accepted_at),
+            },
         )
 
 
