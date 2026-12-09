@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `2b608cd feat: add Flutter administration workspace`
+Latest feature commit: `87cbcc7 feat: harden Flutter release readiness`
 
 ## 1. Project purpose
 
@@ -67,6 +67,7 @@ These milestones are complete in `flutter_app/`:
 | 17 | Charity verification document upload and review view | Done | `eb97ab0` |
 | 18 | Charity campaign management | Done | `76bba1d` |
 | 19 | Admin approvals, audit, fraud, and analytics screens | Done | `2b608cd` |
+| 20 | Final responsive polish, accessibility, and release checks | Done | `87cbcc7` |
 
 ### What the current Flutter app can do
 
@@ -101,6 +102,11 @@ These milestones are complete in `flutter_app/`:
 - Run fraud scans, filter alerts, mark alerts reviewed, and resolve or mark false positives.
 - Search audit logs with severity/action filters, server-side pagination, and detail metadata.
 - View donation trends, role/status breakdowns, campaign funding, and audit health analytics.
+- Use compact overflow menus for donor, charity, and administration workspaces on narrow screens.
+- Keep interactive controls keyboard- and touch-friendly with global 48 px tap targets, focus styling, and accessible validation messaging.
+- Expose campaign and help-request funding progress to screen readers with semantic labels and values.
+- Run compact-width and enlarged-text accessibility widget tests for landing and sign-in flows.
+- Run Flutter analysis, tests, and web release builds in CI, with an optional authenticated Chrome smoke test for staging credentials.
 
 ### Current Flutter structure
 
@@ -112,6 +118,7 @@ flutter_app/
       network/      Dio client and token refresh
       storage/      secure session storage
       theme/        Material 3 theme
+      widgets/      shared responsive workspace controls
     features/
       auth/         login, session restore, auth state
       donor/        dashboard and shared dashboard models
@@ -127,7 +134,9 @@ flutter_app/
       home/         public landing screen
       shell/        role workspaces
     routing/        GoRouter and protected-route policy
-  test/             model, routing, and widget tests
+  test/             model, routing, responsive, and accessibility widget tests
+  integration_test/ authenticated smoke tests for staging
+  test_driver/      Flutter web integration-test driver
 ```
 
 ## 4. Next feature sequence
@@ -143,12 +152,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 17 | Charity verification document upload and review view | Done (`eb97ab0`) |
 | 18 | Charity campaign management | Done (`76bba1d`) |
 | 19 | Admin approvals, audit, fraud, and analytics screens | Done (`2b608cd`) |
-| 20 | Final responsive polish, accessibility, and release checks | Next update |
+| 20 | Final responsive polish, accessibility, and release checks | Done (`87cbcc7`) |
+| 21 | Payment recovery and webhook reconciliation | Next update |
 
-### Recommended next update: #20 Final responsive polish, accessibility, and release checks
+### Recommended next update: #21 Payment recovery and webhook reconciliation
 
-Review the completed Flutter flows on narrow and wide layouts, improve keyboard
-and screen-reader affordances, and complete release-readiness checks.
+Complete the remaining payment reliability path: recover interrupted checkout
+states, reconcile Razorpay webhook events idempotently, and surface retry/status
+states consistently in the Flutter donation history.
 
 ## 5. Existing backend and web capabilities
 
@@ -337,11 +348,14 @@ flutter test
 flutter build web
 ```
 
-Latest completed Flutter update validation for commit `2b608cd`:
+Latest completed Flutter update validation for commit `87cbcc7`:
 
 - `flutter analyze --no-pub`: passed.
-- `flutter test --no-pub`: passed, 24 tests.
+- `flutter test --no-pub`: passed, 26 tests.
 - `flutter build web --no-pub`: passed.
+- The authenticated Flutter smoke harness is wired into CI and installs
+  ChromeDriver when staging credentials are configured; local execution still
+  requires a running ChromeDriver and staging credentials.
 
 ## 9. Commit and update workflow
 
