@@ -156,7 +156,77 @@ class CharityProfile {
       verificationStatus == 'APPROVED' && isVerified && !isBlocked;
 }
 
+class CharityVerificationDocument {
+  const CharityVerificationDocument({
+    required this.id,
+    required this.charityId,
+    required this.documentType,
+    required this.title,
+    required this.downloadUrl,
+    required this.uploadedBy,
+    required this.reviewStatus,
+    required this.reviewedBy,
+    required this.reviewedAt,
+    required this.rejectionReason,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+
+  factory CharityVerificationDocument.fromJson(Map<String, dynamic> json) {
+    return CharityVerificationDocument(
+      id: _asInt(json['id']),
+      charityId: _asInt(json['charity']),
+      documentType: _asString(json['document_type'], fallback: 'OTHER'),
+      title: _asString(json['title'], fallback: 'Verification document'),
+      downloadUrl: _nullableString(json['download_url']),
+      uploadedBy: _asNullableInt(json['uploaded_by']),
+      reviewStatus: _asString(json['review_status'], fallback: 'PENDING'),
+      reviewedBy: _asNullableInt(json['reviewed_by']),
+      reviewedAt: _asDateTime(json['reviewed_at']),
+      rejectionReason: _nullableString(json['rejection_reason']),
+      createdAt: _asDateTime(json['created_at']),
+      updatedAt: _asDateTime(json['updated_at']),
+    );
+  }
+
+  final int id;
+  final int charityId;
+  final String documentType;
+  final String title;
+  final String? downloadUrl;
+  final int? uploadedBy;
+  final String reviewStatus;
+  final int? reviewedBy;
+  final DateTime? reviewedAt;
+  final String? rejectionReason;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  String get documentTypeLabel {
+    switch (documentType) {
+      case 'REGISTRATION_CERTIFICATE':
+        return 'Registration certificate';
+      case 'PAN_CARD':
+        return 'PAN card';
+      case 'NGO_DARPAN':
+        return 'NGO Darpan';
+      case 'TAX_APPROVAL':
+        return 'Tax approval';
+      case 'BANK_PROOF':
+        return 'Bank proof';
+      default:
+        return 'Other';
+    }
+  }
+}
+
 int _asInt(Object? value) => int.tryParse('$value') ?? 0;
+
+int? _asNullableInt(Object? value) {
+  final text = value?.toString().trim();
+  if (text == null || text.isEmpty || text == 'null') return null;
+  return int.tryParse(text);
+}
 
 double _asDouble(Object? value) => double.tryParse('$value') ?? 0;
 
