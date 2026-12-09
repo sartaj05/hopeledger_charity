@@ -38,6 +38,14 @@ services:
         sync: false
       - key: RAZORPAY_CURRENCY
         value: INR
+      - key: PUSH_NOTIFICATIONS_ENABLED
+        value: "False"
+      - key: FCM_PROJECT_ID
+        sync: false
+      - key: FCM_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: FCM_SEND_TIMEOUT_SECONDS
+        value: "10"
       - key: USE_S3
         value: "True"
       - key: AWS_STORAGE_BUCKET_NAME

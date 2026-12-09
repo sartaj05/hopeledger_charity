@@ -48,6 +48,10 @@ def create_notification(
         },
     )
 
+    from apps.notifications.push import enqueue_notification_push
+
+    enqueue_notification_push(notification)
+
     return notification
 
 

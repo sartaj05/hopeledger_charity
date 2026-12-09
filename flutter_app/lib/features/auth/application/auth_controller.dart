@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../notifications/data/push_notification_service.dart';
 import '../data/auth_models.dart';
 import '../data/auth_repository.dart';
 
@@ -89,6 +90,7 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> logout() async {
+    await ref.read(pushNotificationServiceProvider).unregister();
     await _repository.logout();
     state = const AuthState.unauthenticated();
   }

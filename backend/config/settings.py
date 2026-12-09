@@ -411,6 +411,19 @@ RAZORPAY_RECURRING_TOTAL_COUNT = int(
     os.getenv("RAZORPAY_RECURRING_TOTAL_COUNT", "120")
 )
 
+PUSH_NOTIFICATIONS_ENABLED = env_bool("PUSH_NOTIFICATIONS_ENABLED", default=False)
+FCM_PROJECT_ID = config("FCM_PROJECT_ID", default="")
+FCM_SERVICE_ACCOUNT_JSON = config("FCM_SERVICE_ACCOUNT_JSON", default="")
+FCM_SEND_TIMEOUT_SECONDS = config("FCM_SEND_TIMEOUT_SECONDS", default=10, cast=int)
+
+if not DEBUG and PUSH_NOTIFICATIONS_ENABLED and (
+    not FCM_PROJECT_ID or not FCM_SERVICE_ACCOUNT_JSON
+):
+    raise ImproperlyConfigured(
+        "FCM_PROJECT_ID and FCM_SERVICE_ACCOUNT_JSON must be set when "
+        "PUSH_NOTIFICATIONS_ENABLED=true."
+    )
+
 if not DEBUG and (not RAZORPAY_KEY_ID or not RAZORPAY_KEY_SECRET):
     raise ImproperlyConfigured(
         "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be set when DEBUG=False."

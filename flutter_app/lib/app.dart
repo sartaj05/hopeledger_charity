@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/localization/app_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/application/auth_controller.dart';
+import 'features/notifications/data/push_notification_service.dart';
 import 'features/settings/data/locale_controller.dart';
 import 'routing/app_router.dart';
 
@@ -16,6 +19,8 @@ class HopeLedgerApp extends ConsumerStatefulWidget {
 }
 
 class _HopeLedgerAppState extends ConsumerState<HopeLedgerApp> {
+  final _scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+
   @override
   void initState() {
     super.initState();
@@ -25,12 +30,47 @@ class _HopeLedgerAppState extends ConsumerState<HopeLedgerApp> {
     });
   }
 
+  Future<void> _initializePushNotifications() async {
+    final router = ref.read(appRouterProvider);
+    await ref
+        .read(pushNotificationServiceProvider)
+        .initialize(
+          locale: ref.read(localeControllerProvider).languageCode,
+          onTarget: router.go,
+          onForegroundMessage: (message) {
+            final notification = message.notification;
+            final text = [notification?.title, notification?.body]
+                .whereType<String>()
+                .where((value) => value.trim().isNotEmpty)
+                .join(': ');
+            if (text.isNotEmpty) {
+              _scaffoldMessengerKey.currentState?.showSnackBar(
+                SnackBar(content: Text(text)),
+              );
+            }
+          },
+        );
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(authControllerProvider, (previous, next) {
+      if (next.status == AuthStatus.authenticated) {
+        unawaited(_initializePushNotifications());
+      }
+    });
+    ref.listen(localeControllerProvider, (previous, next) {
+      unawaited(
+        ref
+            .read(pushNotificationServiceProvider)
+            .updateLocale(next.languageCode),
+      );
+    });
     return MaterialApp.router(
       title: 'HopeLedger',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      scaffoldMessengerKey: _scaffoldMessengerKey,
       locale: ref.watch(localeControllerProvider),
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [

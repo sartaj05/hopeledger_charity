@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.notifications.models import Notification
+from apps.notifications.models import Notification, PushDevice
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -30,3 +30,44 @@ class NotificationSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
+
+
+class PushDeviceSerializer(serializers.ModelSerializer):
+    token = serializers.CharField(write_only=True, trim_whitespace=True)
+
+    class Meta:
+        model = PushDevice
+        fields = (
+            "id",
+            "token",
+            "platform",
+            "app_version",
+            "locale",
+            "is_active",
+            "last_seen_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "is_active",
+            "last_seen_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_token(self, value):
+        token = value.strip()
+        if not token:
+            raise serializers.ValidationError("A device token is required.")
+        return token
+
+
+class PushDeviceUnregisterSerializer(serializers.Serializer):
+    token = serializers.CharField(trim_whitespace=True)
+
+    def validate_token(self, value):
+        token = value.strip()
+        if not token:
+            raise serializers.ValidationError("A device token is required.")
+        return token

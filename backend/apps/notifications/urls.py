@@ -6,6 +6,8 @@ from .views import (
     NotificationMarkAllReadAPIView,
     NotificationMarkReadAPIView,
     NotificationUnreadCountAPIView,
+    PushDeviceCollectionAPIView,
+    PushDeviceUnregisterAPIView,
 )
 
 app_name = "notifications"
@@ -14,6 +16,8 @@ urlpatterns = [
     path("", NotificationListAPIView.as_view(), name="notification_list"),
     path("unread-count/", NotificationUnreadCountAPIView.as_view(), name="notification_unread_count"),
     path("read-all/", NotificationMarkAllReadAPIView.as_view(), name="notification_read_all"),
+    path("devices/", PushDeviceCollectionAPIView.as_view(), name="push_device_collection"),
+    path("devices/unregister/", PushDeviceUnregisterAPIView.as_view(), name="push_device_unregister"),
     path("<int:pk>/", NotificationDetailAPIView.as_view(), name="notification_detail"),
     path("<int:pk>/read/", NotificationMarkReadAPIView.as_view(), name="notification_mark_read"),
 ]

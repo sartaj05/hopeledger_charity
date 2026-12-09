@@ -66,3 +66,94 @@ class Notification(TimeStampedModel):
             self.is_read = True
             self.read_at = timezone.now()
             self.save(update_fields=["is_read", "read_at", "updated_at"])
+
+
+class PushDevice(TimeStampedModel):
+    class Platform(models.TextChoices):
+        ANDROID = "ANDROID", "Android"
+        IOS = "IOS", "iOS"
+        WEB = "WEB", "Web"
+        UNKNOWN = "UNKNOWN", "Unknown"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="push_devices",
+    )
+    token = models.CharField(max_length=2048, unique=True)
+    platform = models.CharField(
+        max_length=20,
+        choices=Platform.choices,
+        default=Platform.UNKNOWN,
+    )
+    app_version = models.CharField(max_length=40, blank=True, default="")
+    locale = models.CharField(max_length=20, blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+    last_seen_at = models.DateTimeField(default=timezone.now)
+    last_error = models.CharField(max_length=1024, blank=True, default="")
+
+    class Meta:
+        ordering = ["-last_seen_at"]
+        indexes = [
+            models.Index(fields=["user", "is_active"]),
+            models.Index(fields=["platform", "is_active"]),
+        ]
+
+    def __str__(self):
+        return f"{self.platform} push device for {self.user.email}"
+
+
+class PushDelivery(TimeStampedModel):
+    class Status(models.TextChoices):
+        QUEUED = "QUEUED", "Queued"
+        SENT = "SENT", "Sent"
+        FAILED = "FAILED", "Failed"
+        DEACTIVATED = "DEACTIVATED", "Device Deactivated"
+        SKIPPED = "SKIPPED", "Skipped"
+
+    notification = models.ForeignKey(
+        Notification,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="push_deliveries",
+    )
+    device = models.ForeignKey(
+        PushDevice,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="push_deliveries",
+    )
+    token_snapshot = models.CharField(max_length=2048)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.QUEUED,
+        db_index=True,
+    )
+    attempt_count = models.PositiveSmallIntegerField(default=0)
+    next_attempt_at = models.DateTimeField(
+        default=timezone.now,
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+    provider_message_id = models.CharField(max_length=255, blank=True, default="")
+    last_error = models.CharField(max_length=1024, blank=True, default="")
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["notification", "device"],
+                name="unique_push_delivery_per_device",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["status", "next_attempt_at"]),
+        ]
+
+    def __str__(self):
+        return f"Push delivery {self.id} ({self.status})"

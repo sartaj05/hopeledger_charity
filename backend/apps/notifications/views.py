@@ -1,10 +1,15 @@
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.notifications.models import Notification
-from apps.notifications.serializers import NotificationSerializer
+from apps.notifications.models import Notification, PushDevice
+from apps.notifications.serializers import (
+    NotificationSerializer,
+    PushDeviceSerializer,
+    PushDeviceUnregisterSerializer,
+)
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 
@@ -199,6 +204,94 @@ class NotificationUnreadCountAPIView(APIView):
         return Response(
             {
                 "unread_count": unread_count,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PushDeviceCollectionAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        devices = request.user.push_devices.filter(is_active=True)
+        return Response(
+            {"devices": PushDeviceSerializer(devices, many=True).data},
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request):
+        serializer = PushDeviceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        token = serializer.validated_data["token"]
+        defaults = {
+            "user": request.user,
+            "platform": serializer.validated_data.get(
+                "platform",
+                PushDevice.Platform.UNKNOWN,
+            ),
+            "app_version": serializer.validated_data.get("app_version", ""),
+            "locale": serializer.validated_data.get("locale", ""),
+            "is_active": True,
+            "last_seen_at": timezone.now(),
+            "last_error": "",
+        }
+        device, created = PushDevice.objects.update_or_create(
+            token=token,
+            defaults=defaults,
+        )
+
+        create_audit_log(
+            request=request,
+            target=device,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.LOW,
+            message="A push notification device was registered.",
+            metadata={
+                "device_id": device.id,
+                "platform": device.platform,
+                "created": created,
+            },
+        )
+
+        return Response(
+            {
+                "message": "Push notification device registered.",
+                "device": PushDeviceSerializer(device).data,
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class PushDeviceUnregisterAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = PushDeviceUnregisterSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        updated = PushDevice.objects.filter(
+            user=request.user,
+            token=serializer.validated_data["token"],
+            is_active=True,
+        ).update(
+            is_active=False,
+            last_seen_at=timezone.now(),
+            updated_at=timezone.now(),
+        )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.LOW,
+            message="A push notification device was unregistered.",
+            metadata={"updated_count": updated},
+        )
+
+        return Response(
+            {
+                "message": "Push notification device unregistered.",
+                "updated_count": updated,
             },
             status=status.HTTP_200_OK,
         )
