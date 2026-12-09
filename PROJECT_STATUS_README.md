@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `dbf89c4 feat: add Flutter Razorpay donation checkout`
+Latest feature commit: `89b07b8 feat: add Flutter donation history and receipts`
 
 ## 1. Project purpose
 
@@ -80,6 +80,8 @@ These milestones are complete in `flutter_app/`:
 - Open a public charity profile with verification status, location, mission, registration number, website, and received amount.
 - Browse active public campaigns with search, funding progress, dates, charity context, and detail views.
 - Create a campaign donation order, open native Android/iOS Razorpay checkout, and verify the payment signature through Django.
+- View authenticated donation history with totals, statuses, transaction details, and receipt availability.
+- Save successful or refunded donation receipts as PDF files through the protected receipt endpoint.
 
 ### Current Flutter structure
 
@@ -100,6 +102,7 @@ flutter_app/
       charities/    public directory and public profile
       campaigns/    public campaign directory and detail views
       payments/     Razorpay order creation, checkout adapter, and verification
+      donations/    authenticated history and receipt downloads
       home/         public landing screen
       shell/        role workspaces
     routing/        GoRouter and protected-route policy
@@ -113,19 +116,18 @@ Continue in this order unless the user explicitly changes the priority:
 | # | Next feature | Current status |
 |---:|---|---|
 | 13 | Razorpay donation checkout | Done (`dbf89c4`) |
-| 14 | Donation history and receipts | Next update |
-| 15 | Public donation ledger | Pending Flutter implementation |
+| 14 | Donation history and receipts | Done (`89b07b8`) |
+| 15 | Public donation ledger | Next update |
 | 16 | Charity registration and charity profile flow | Pending Flutter implementation |
 | 17 | Charity verification document upload and review view | Pending Flutter implementation |
 | 18 | Charity campaign management | Pending Flutter implementation |
 | 19 | Admin approvals, audit, fraud, and analytics screens | Pending Flutter implementation |
 | 20 | Final responsive polish, accessibility, and release checks | Pending |
 
-### Recommended next update: #14 Donation history and receipts
+### Recommended next update: #15 Public donation ledger
 
-Connect the Flutter donor workspace to the existing donation history, status,
-receipt, and download APIs. Keep history/receipts separate from the public
-ledger update.
+Connect the Flutter public experience to the existing public ledger list and
+detail APIs, keeping anonymous/public visibility rules aligned with Django.
 
 ## 5. Existing backend and web capabilities
 
