@@ -49,9 +49,10 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Public charity profiles backed by the approved charity detail endpoint.
 - Public campaign discovery backed by the approved campaign list endpoint.
 - Campaign search, funding progress, dates, charity context, detail views, and retry/empty states.
+- Native Android/iOS Razorpay campaign donation checkout with backend order creation and signature verification.
 - Widget and model tests for the first two milestones.
 
-The next milestone will connect Flutter campaign details to donation checkout.
+The next milestone will add Flutter donation history and receipt access.
 
 ## Planned feature order
 

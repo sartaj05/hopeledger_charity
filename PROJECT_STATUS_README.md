@@ -3,9 +3,9 @@
 > Read this file before starting the next project update. It is the working
 > handoff for the Flutter migration and the existing full-stack platform.
 
-Last updated: 2026-12-08<br>
+Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `bf3a407 feat: add public charity discovery`
+Latest feature commit: `dbf89c4 feat: add Flutter Razorpay donation checkout`
 
 ## 1. Project purpose
 
@@ -60,6 +60,7 @@ These milestones are complete in `flutter_app/`:
 | 10 | Help-request supporting documents, upload, and download | Done | `946c8b9` |
 | 11 | Public charity discovery and public charity profiles | Done | `bf3a407` |
 | 12 | Public campaign discovery and campaign detail view | Done | `cff1939` |
+| 13 | Razorpay campaign donation checkout | Done | `dbf89c4` |
 
 ### What the current Flutter app can do
 
@@ -78,6 +79,7 @@ These milestones are complete in `flutter_app/`:
 - Filter the public charity directory by location.
 - Open a public charity profile with verification status, location, mission, registration number, website, and received amount.
 - Browse active public campaigns with search, funding progress, dates, charity context, and detail views.
+- Create a campaign donation order, open native Android/iOS Razorpay checkout, and verify the payment signature through Django.
 
 ### Current Flutter structure
 
@@ -97,6 +99,7 @@ flutter_app/
       help_requests/
       charities/    public directory and public profile
       campaigns/    public campaign directory and detail views
+      payments/     Razorpay order creation, checkout adapter, and verification
       home/         public landing screen
       shell/        role workspaces
     routing/        GoRouter and protected-route policy
@@ -109,8 +112,8 @@ Continue in this order unless the user explicitly changes the priority:
 
 | # | Next feature | Current status |
 |---:|---|---|
-| 13 | Razorpay donation checkout | Next update |
-| 14 | Donation history and receipts | Pending Flutter implementation |
+| 13 | Razorpay donation checkout | Done (`dbf89c4`) |
+| 14 | Donation history and receipts | Next update |
 | 15 | Public donation ledger | Pending Flutter implementation |
 | 16 | Charity registration and charity profile flow | Pending Flutter implementation |
 | 17 | Charity verification document upload and review view | Pending Flutter implementation |
@@ -118,11 +121,11 @@ Continue in this order unless the user explicitly changes the priority:
 | 19 | Admin approvals, audit, fraud, and analytics screens | Pending Flutter implementation |
 | 20 | Final responsive polish, accessibility, and release checks | Pending |
 
-### Recommended next update: #13 Razorpay donation checkout
+### Recommended next update: #14 Donation history and receipts
 
-Connect the Flutter campaign detail flow to the existing Razorpay order,
-verification, and webhook-backed donation APIs. Keep the checkout update
-separate from donation history/receipts and the public ledger updates.
+Connect the Flutter donor workspace to the existing donation history, status,
+receipt, and download APIs. Keep history/receipts separate from the public
+ledger update.
 
 ## 5. Existing backend and web capabilities
 
