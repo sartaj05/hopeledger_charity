@@ -64,4 +64,29 @@ void main() {
     expect(data.donations.single.destination, 'Hope Foundation');
     expect(data.notifications.single.isRead, isFalse);
   });
+
+  test('maps donation receipt fields and pending date fallback data', () {
+    final donation = DonationSummary.fromJson({
+      'id': 17,
+      'transaction_id': 'DON-17',
+      'amount': '1250.00',
+      'status': 'SUCCESS',
+      'donation_type': 'CAMPAIGN',
+      'receiver_name': 'School kits',
+      'receiver_type': 'Charity Campaign',
+      'campaign_id': 9,
+      'campaign_title': 'School kits',
+      'message': 'For the new term',
+      'is_anonymous': false,
+      'is_public': true,
+      'created_at': '2026-12-09T10:00:00Z',
+    });
+
+    expect(donation.destination, 'School kits');
+    expect(donation.receiverType, 'Charity Campaign');
+    expect(donation.campaignId, 9);
+    expect(donation.message, 'For the new term');
+    expect(donation.receiptAvailable, isTrue);
+    expect(donation.donatedAt ?? donation.createdAt, isNotNull);
+  });
 }

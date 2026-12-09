@@ -39,6 +39,11 @@ class DonorDashboardPage extends ConsumerWidget {
             icon: const Icon(Icons.campaign_outlined),
           ),
           IconButton(
+            tooltip: 'Donation history',
+            onPressed: () => context.go('/user/donations'),
+            icon: const Icon(Icons.receipt_long_outlined),
+          ),
+          IconButton(
             tooltip: 'Sign out',
             onPressed: () async {
               await ref.read(authControllerProvider.notifier).logout();
@@ -151,16 +156,30 @@ class _DashboardContent extends StatelessWidget {
                 _SectionCard(
                   title: 'Recent donations',
                   icon: Icons.volunteer_activism_outlined,
-                  child: data.donations.isEmpty
-                      ? const _EmptyState(
-                          text: 'Your donation history will appear here.',
-                        )
-                      : Column(
-                          children: [
-                            for (final donation in data.donations.take(3))
-                              _DonationTile(donation: donation),
-                          ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      data.donations.isEmpty
+                          ? const _EmptyState(
+                              text: 'Your donation history will appear here.',
+                            )
+                          : Column(
+                              children: [
+                                for (final donation in data.donations.take(3))
+                                  _DonationTile(donation: donation),
+                              ],
+                            ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () => context.go('/user/donations'),
+                          icon: const Icon(Icons.receipt_long_outlined),
+                          label: const Text('View full history and receipts'),
                         ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),

@@ -149,6 +149,15 @@ class DonationSummary {
     required this.helpRequestTitle,
     required this.charityName,
     required this.campaignTitle,
+    this.receiverType,
+    this.message,
+    this.refundedAt,
+    this.createdAt,
+    this.campaignId,
+    this.charityId,
+    this.helpRequestId,
+    this.isAnonymous = false,
+    this.isPublic = false,
   });
 
   factory DonationSummary.fromJson(Map<String, dynamic> json) {
@@ -163,6 +172,15 @@ class DonationSummary {
       helpRequestTitle: _nullableText(json['help_request_title']),
       charityName: _nullableText(json['charity_name']),
       campaignTitle: _nullableText(json['campaign_title']),
+      receiverType: _nullableText(json['receiver_type']),
+      message: _nullableText(json['message']),
+      refundedAt: DateTime.tryParse('${json['refunded_at'] ?? ''}'),
+      createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
+      campaignId: _asNullableInt(json['campaign_id']),
+      charityId: _asNullableInt(json['charity_id']),
+      helpRequestId: _asNullableInt(json['help_request_id']),
+      isAnonymous: _bool(json['is_anonymous']),
+      isPublic: _bool(json['is_public']),
     );
   }
 
@@ -176,9 +194,20 @@ class DonationSummary {
   final String? helpRequestTitle;
   final String? charityName;
   final String? campaignTitle;
+  final String? receiverType;
+  final String? message;
+  final DateTime? refundedAt;
+  final DateTime? createdAt;
+  final int? campaignId;
+  final int? charityId;
+  final int? helpRequestId;
+  final bool isAnonymous;
+  final bool isPublic;
 
   String get destination =>
       campaignTitle ?? charityName ?? helpRequestTitle ?? receiverName;
+
+  bool get receiptAvailable => status == 'SUCCESS' || status == 'REFUNDED';
 }
 
 class NotificationSummary {
@@ -235,6 +264,12 @@ String? _nullableText(Object? value) {
 }
 
 double _number(Object? value) => double.tryParse('$value') ?? 0;
+
+int? _asNullableInt(Object? value) {
+  final text = value?.toString().trim();
+  if (text == null || text.isEmpty || text == 'null') return null;
+  return int.tryParse(text);
+}
 
 List<HelpRequestDocumentSummary> _documents(Object? value) {
   if (value is! List) return const [];
