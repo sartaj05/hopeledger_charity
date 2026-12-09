@@ -104,6 +104,15 @@ workspace controls. Keep uploaded photos and proofs on the configured durable
 object storage backend; do not rely on a container filesystem for production
 evidence.
 
+### Campaign update subscriptions
+
+Authenticated normal users can follow active public campaigns through
+`/api/charities/campaigns/<campaign_id>/subscription/` and manage all follows
+from `/api/charities/subscriptions/`. Publishing a new impact update creates an
+in-app notification for each subscriber and queues push delivery only when that
+subscriber's `notify_push` preference is enabled. The existing push scheduler
+and Firebase readiness requirements apply to these notifications.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 

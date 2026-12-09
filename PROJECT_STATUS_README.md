@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `2408756 feat: add campaign impact updates and proofs`
+Latest feature commit: `70b56ca feat: add campaign update subscriptions`
 
 ## 1. Project purpose
 
@@ -80,6 +80,7 @@ These milestones are complete in `flutter_app/`:
 | 23h | Shared push and reminder scheduler | Done | `3612337` |
 | 23i | Automated 80G/tax receipt delivery | Done | `c4ee1e2` |
 | 23j | Charity campaign impact updates, milestones, and proofs | Done | `2408756` |
+| 23k | Beneficiary campaign update subscriptions and notifications | Done | `70b56ca` |
 
 ### What the current Flutter app can do
 
@@ -140,6 +141,7 @@ These milestones are complete in `flutter_app/`:
 - Run `dispatch_scheduled_notifications` to deliver both push notifications and due donation reminders.
 - Generate unique 80G receipt numbers for eligible successful donations and email retryable PDF receipts.
 - Publish campaign impact updates with milestone progress, reported spending, public photos, and owner/reviewer-only expense proofs.
+- Let normal users follow active public campaigns, manage push preferences, and receive in-app/push notifications when new impact updates are published.
 
 ### Current Flutter structure
 
@@ -200,13 +202,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 23h | Shared push and reminder scheduler | Done (`3612337`) |
 | 23i | Automated 80G/tax receipt delivery | Done (`c4ee1e2`) |
 | 23j | Charity campaign impact updates, milestones, and proofs | Done (`2408756`) |
+| 23k | Beneficiary campaign update subscriptions and notifications | Done (`70b56ca`) |
 
-### Recommended next update: beneficiary update subscriptions and notifications
+### Recommended next update: public campaign sharing and social previews
 
-Campaigns can now publish milestone, photo, and expense-proof impact updates.
-The next update should let donors and beneficiaries subscribe to relevant
-campaign updates and receive notification preferences through the existing
-in-app and push delivery system.
+Normal users can follow active public campaigns and receive impact-update
+notifications with a push preference. The next update should add shareable
+campaign URLs, Open Graph metadata, and Flutter share actions that preserve
+the public campaign context.
 
 ## 5. Existing backend and web capabilities
 
