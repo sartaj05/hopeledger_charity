@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `fff98c3 feat: add production push notification rollout`
+Latest feature commit: `22c84bc feat: add donor saved charities and favorites`
 
 ## 1. Project purpose
 
@@ -75,6 +75,7 @@ These milestones are complete in `flutter_app/`:
 | 23c | Multilingual support | Done | `7d337f8` |
 | 23d | Push notifications | Done | `e72d532` |
 | 23e | Production Firebase push rollout and scheduler | Done | `fff98c3` |
+| 23f | Donor saved charities and favorites | Done | `22c84bc` |
 
 ### What the current Flutter app can do
 
@@ -130,6 +131,7 @@ These milestones are complete in `flutter_app/`:
 - Run `dispatch_push_notifications` from a scheduler or worker to deliver queued notifications.
 - Validate Firebase credentials with `check_push_notification_readiness` before enabling production delivery.
 - Run the Render-managed five-minute UTC cron dispatcher for queued push notifications.
+- Save approved charities, mark saved charities as favorites, and manage them from the donor workspace.
 
 ### Current Flutter structure
 
@@ -185,13 +187,13 @@ Continue in this order unless the user explicitly changes the priority:
 | 23c | Multilingual support | Done (`7d337f8`) |
 | 23d | Push notifications | Done (`e72d532`) |
 | 23e | Production Firebase push rollout and scheduler | Done (`fff98c3`) |
+| 23f | Donor saved charities and favorites | Done (`22c84bc`) |
 
-### Recommended next update: donor favorites and saved charities
+### Recommended next update: donation reminders and preference controls
 
-The production push rollout is now represented in `render.yaml`. Provision the
-Firebase credentials and platform configuration in the API and cron service
-secret stores, run the readiness check, and validate a real device token before
-turning delivery on.
+Donors can now save approved charities and mark them as favorites from the
+public directory. The next update should add reminder scheduling and explicit
+donor notification preferences on top of the existing notification delivery.
 
 ## 5. Existing backend and web capabilities
 
@@ -213,6 +215,7 @@ Existing product areas include:
   breakdowns, and monthly giving trends.
 - In-app notifications and opt-in Firebase push notifications with device-token
   registration, queued delivery, bounded retries, and invalid-token cleanup.
+- Donor saved charities with favorite state and normal-user-only access.
 - Fraud monitoring and review workflow.
 - Business support tickets and grievances.
 - Audit logs and role-specific dashboards.
