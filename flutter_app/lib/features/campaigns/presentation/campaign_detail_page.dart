@@ -192,11 +192,15 @@ class _CampaignContent extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    minHeight: 11,
-                    value: campaign.progressPercent / 100,
+                Semantics(
+                  label: 'Campaign funding progress',
+                  value: '${campaign.progressPercent}% funded',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      minHeight: 11,
+                      value: campaign.progressPercent / 100,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),

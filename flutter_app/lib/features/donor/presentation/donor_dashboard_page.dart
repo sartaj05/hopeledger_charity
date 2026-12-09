@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/workspace_overflow_menu.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/donor_dashboard_provider.dart';
 import '../data/donor_dashboard_models.dart';
@@ -13,41 +14,80 @@ class DonorDashboardPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(donorDashboardProvider);
+    final isCompact = MediaQuery.sizeOf(context).width < 700;
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('HopeLedger'),
         actions: [
-          IconButton(
-            tooltip: 'Profile settings',
-            onPressed: () => context.go('/user/profile'),
-            icon: const Icon(Icons.account_circle_outlined),
-          ),
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: () => context.go('/user/notifications'),
-            icon: const Icon(Icons.notifications_none_outlined),
-          ),
-          IconButton(
-            tooltip: 'My help requests',
-            onPressed: () => context.go('/user/help-requests'),
-            icon: const Icon(Icons.assignment_outlined),
-          ),
-          IconButton(
-            tooltip: 'Public campaigns',
-            onPressed: () => context.go('/campaigns'),
-            icon: const Icon(Icons.campaign_outlined),
-          ),
-          IconButton(
-            tooltip: 'Donation history',
-            onPressed: () => context.go('/user/donations'),
-            icon: const Icon(Icons.receipt_long_outlined),
-          ),
-          IconButton(
-            tooltip: 'Public ledger',
-            onPressed: () => context.go('/ledger'),
-            icon: const Icon(Icons.public_outlined),
-          ),
+          if (isCompact)
+            WorkspaceOverflowMenu(
+              entries: const [
+                WorkspaceMenuEntry(
+                  value: '/user/profile',
+                  label: 'Profile settings',
+                  icon: Icons.account_circle_outlined,
+                ),
+                WorkspaceMenuEntry(
+                  value: '/user/notifications',
+                  label: 'Notifications',
+                  icon: Icons.notifications_none_outlined,
+                ),
+                WorkspaceMenuEntry(
+                  value: '/user/help-requests',
+                  label: 'My help requests',
+                  icon: Icons.assignment_outlined,
+                ),
+                WorkspaceMenuEntry(
+                  value: '/campaigns',
+                  label: 'Public campaigns',
+                  icon: Icons.campaign_outlined,
+                ),
+                WorkspaceMenuEntry(
+                  value: '/user/donations',
+                  label: 'Donation history',
+                  icon: Icons.receipt_long_outlined,
+                ),
+                WorkspaceMenuEntry(
+                  value: '/ledger',
+                  label: 'Public ledger',
+                  icon: Icons.public_outlined,
+                ),
+              ],
+              onSelected: context.go,
+            )
+          else ...[
+            IconButton(
+              tooltip: 'Profile settings',
+              onPressed: () => context.go('/user/profile'),
+              icon: const Icon(Icons.account_circle_outlined),
+            ),
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: () => context.go('/user/notifications'),
+              icon: const Icon(Icons.notifications_none_outlined),
+            ),
+            IconButton(
+              tooltip: 'My help requests',
+              onPressed: () => context.go('/user/help-requests'),
+              icon: const Icon(Icons.assignment_outlined),
+            ),
+            IconButton(
+              tooltip: 'Public campaigns',
+              onPressed: () => context.go('/campaigns'),
+              icon: const Icon(Icons.campaign_outlined),
+            ),
+            IconButton(
+              tooltip: 'Donation history',
+              onPressed: () => context.go('/user/donations'),
+              icon: const Icon(Icons.receipt_long_outlined),
+            ),
+            IconButton(
+              tooltip: 'Public ledger',
+              onPressed: () => context.go('/ledger'),
+              icon: const Icon(Icons.public_outlined),
+            ),
+          ],
           IconButton(
             tooltip: 'Sign out',
             onPressed: () async {

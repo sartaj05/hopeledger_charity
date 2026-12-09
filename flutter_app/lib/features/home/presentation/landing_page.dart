@@ -67,26 +67,31 @@ class _BrandHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Row(
-      children: [
-        Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: colorScheme.primary,
-            borderRadius: BorderRadius.circular(14),
+    return Semantics(
+      container: true,
+      header: true,
+      label: AppConfig.appName,
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: colorScheme.primary,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(Icons.volunteer_activism, color: Colors.white),
           ),
-          child: const Icon(Icons.volunteer_activism, color: Colors.white),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          AppConfig.appName,
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.4,
+          const SizedBox(width: 12),
+          Text(
+            AppConfig.appName,
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.4,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

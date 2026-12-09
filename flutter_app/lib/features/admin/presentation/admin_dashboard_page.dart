@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/application/auth_controller.dart';
+import '../../../core/widgets/workspace_overflow_menu.dart';
 import '../data/admin_models.dart';
 import '../data/admin_repository.dart';
 
@@ -60,6 +61,7 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
   Widget build(BuildContext context) {
     final user = ref.watch(authControllerProvider).user;
     final isSuperAdmin = user?.role == 'SUPERADMIN';
+    final isCompact = MediaQuery.sizeOf(context).width < 760;
     final overview = _overview;
     final pending = _pending;
 
@@ -67,33 +69,71 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
       appBar: AppBar(
         title: const Text('Administration overview'),
         actions: [
-          IconButton(
-            tooltip: 'Approval queues',
-            onPressed: () => context.go('/superadmin/approvals'),
-            icon: const Icon(Icons.verified_outlined),
-          ),
-          if (isSuperAdmin)
+          if (isCompact)
+            WorkspaceOverflowMenu(
+              entries: [
+                const WorkspaceMenuEntry(
+                  value: '/superadmin/approvals',
+                  label: 'Approval queues',
+                  icon: Icons.verified_outlined,
+                ),
+                if (isSuperAdmin) ...[
+                  const WorkspaceMenuEntry(
+                    value: '/superadmin/analytics',
+                    label: 'Analytics',
+                    icon: Icons.insights_outlined,
+                  ),
+                  const WorkspaceMenuEntry(
+                    value: '/superadmin/fraud',
+                    label: 'Fraud alerts',
+                    icon: Icons.shield_outlined,
+                  ),
+                  const WorkspaceMenuEntry(
+                    value: '/superadmin/audit-logs',
+                    label: 'Audit logs',
+                    icon: Icons.receipt_long_outlined,
+                  ),
+                ],
+              ],
+              onSelected: context.go,
+            )
+          else ...[
             IconButton(
-              tooltip: 'Analytics',
-              onPressed: () => context.go('/superadmin/analytics'),
-              icon: const Icon(Icons.insights_outlined),
+              tooltip: 'Approval queues',
+              onPressed: () => context.go('/superadmin/approvals'),
+              icon: const Icon(Icons.verified_outlined),
             ),
-          if (isSuperAdmin)
-            IconButton(
-              tooltip: 'Fraud alerts',
-              onPressed: () => context.go('/superadmin/fraud'),
-              icon: const Icon(Icons.shield_outlined),
-            ),
-          if (isSuperAdmin)
-            IconButton(
-              tooltip: 'Audit logs',
-              onPressed: () => context.go('/superadmin/audit-logs'),
-              icon: const Icon(Icons.receipt_long_outlined),
-            ),
+            if (isSuperAdmin)
+              IconButton(
+                tooltip: 'Analytics',
+                onPressed: () => context.go('/superadmin/analytics'),
+                icon: const Icon(Icons.insights_outlined),
+              ),
+            if (isSuperAdmin)
+              IconButton(
+                tooltip: 'Fraud alerts',
+                onPressed: () => context.go('/superadmin/fraud'),
+                icon: const Icon(Icons.shield_outlined),
+              ),
+            if (isSuperAdmin)
+              IconButton(
+                tooltip: 'Audit logs',
+                onPressed: () => context.go('/superadmin/audit-logs'),
+                icon: const Icon(Icons.receipt_long_outlined),
+              ),
+          ],
           IconButton(
             tooltip: 'Refresh overview',
             onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
+            tooltip: 'Sign out',
+            onPressed: () async {
+              await ref.read(authControllerProvider.notifier).logout();
+              if (context.mounted) context.go('/');
+            },
+            icon: const Icon(Icons.logout),
           ),
         ],
       ),

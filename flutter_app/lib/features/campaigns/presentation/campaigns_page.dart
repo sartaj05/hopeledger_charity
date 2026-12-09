@@ -203,7 +203,9 @@ class _CampaignCard extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer,
                     child: Icon(
                       Icons.campaign_outlined,
                       color: Theme.of(context).colorScheme.onPrimaryContainer,
@@ -229,9 +231,9 @@ class _CampaignCard extends StatelessWidget {
                 campaign.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 10),
               Expanded(
@@ -265,11 +267,15 @@ class _CampaignCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  minHeight: 9,
-                  value: campaign.progressPercent / 100,
+              Semantics(
+                label: 'Campaign funding progress',
+                value: '${campaign.progressPercent}% funded',
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    minHeight: 9,
+                    value: campaign.progressPercent / 100,
+                  ),
                 ),
               ),
               const SizedBox(height: 8),
@@ -309,16 +315,22 @@ class _EmptyState extends StatelessWidget {
         padding: const EdgeInsets.all(28),
         child: Column(
           children: [
-            Icon(Icons.campaign_outlined, size: 44, color: Colors.blueGrey.shade400),
+            Icon(
+              Icons.campaign_outlined,
+              size: 44,
+              color: Colors.blueGrey.shade400,
+            ),
             const SizedBox(height: 12),
             Text(
               'No public campaigns found.',
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
-            const Text('Try another search or check back after new campaigns are approved.'),
+            const Text(
+              'Try another search or check back after new campaigns are approved.',
+            ),
           ],
         ),
       ),

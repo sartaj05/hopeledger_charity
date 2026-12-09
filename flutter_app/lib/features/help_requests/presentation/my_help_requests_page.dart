@@ -303,13 +303,18 @@ class _RequestCard extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 8,
-                      backgroundColor: Colors.blueGrey.shade200,
-                      color: AppTheme.primary,
+                  Semantics(
+                    label: 'Help request funding progress',
+                    value:
+                        '${request.fundingPercentage.toStringAsFixed(0)}% funded',
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(99),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 8,
+                        backgroundColor: Colors.blueGrey.shade200,
+                        color: AppTheme.primary,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 9),

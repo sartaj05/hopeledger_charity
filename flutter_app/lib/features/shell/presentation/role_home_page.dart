@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../auth/application/auth_controller.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/workspace_overflow_menu.dart';
 
 class RoleHomePage extends ConsumerWidget {
   const RoleHomePage({required this.role, super.key});
@@ -14,6 +15,7 @@ class RoleHomePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
     final roleContent = _roleContent(role);
+    final isCompact = MediaQuery.sizeOf(context).width < 700;
 
     if (user == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -23,24 +25,73 @@ class RoleHomePage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('HopeLedger'),
         actions: [
-          if (role == 'CHARITY')
-            IconButton(
-              tooltip: 'Charity profile',
-              onPressed: () => context.go('/charity/profile'),
-              icon: const Icon(Icons.business_outlined),
-            ),
-          if (role == 'CHARITY')
-            IconButton(
-              tooltip: 'Verification documents',
-              onPressed: () => context.go('/charity/verification-documents'),
-              icon: const Icon(Icons.folder_outlined),
-            ),
-          if (role == 'CHARITY')
-            IconButton(
-              tooltip: 'Campaigns',
-              onPressed: () => context.go('/charity/campaigns'),
-              icon: const Icon(Icons.campaign_outlined),
-            ),
+          if (isCompact)
+            WorkspaceOverflowMenu(
+              entries: [
+                if (role == 'CHARITY') ...[
+                  const WorkspaceMenuEntry(
+                    value: '/charity/profile',
+                    label: 'Charity profile',
+                    icon: Icons.business_outlined,
+                  ),
+                  const WorkspaceMenuEntry(
+                    value: '/charity/verification-documents',
+                    label: 'Verification documents',
+                    icon: Icons.folder_outlined,
+                  ),
+                  const WorkspaceMenuEntry(
+                    value: '/charity/campaigns',
+                    label: 'Campaigns',
+                    icon: Icons.campaign_outlined,
+                  ),
+                ] else if (role == 'SUPERADMIN' ||
+                    role == 'VERIFICATION_OFFICER') ...[
+                  const WorkspaceMenuEntry(
+                    value: '/superadmin/approvals',
+                    label: 'Approval queues',
+                    icon: Icons.verified_outlined,
+                  ),
+                  if (role == 'SUPERADMIN') ...[
+                    const WorkspaceMenuEntry(
+                      value: '/superadmin/analytics',
+                      label: 'Analytics',
+                      icon: Icons.insights_outlined,
+                    ),
+                    const WorkspaceMenuEntry(
+                      value: '/superadmin/fraud',
+                      label: 'Fraud alerts',
+                      icon: Icons.shield_outlined,
+                    ),
+                    const WorkspaceMenuEntry(
+                      value: '/superadmin/audit-logs',
+                      label: 'Audit logs',
+                      icon: Icons.receipt_long_outlined,
+                    ),
+                  ],
+                ],
+              ],
+              onSelected: context.go,
+            )
+          else ...[
+            if (role == 'CHARITY')
+              IconButton(
+                tooltip: 'Charity profile',
+                onPressed: () => context.go('/charity/profile'),
+                icon: const Icon(Icons.business_outlined),
+              ),
+            if (role == 'CHARITY')
+              IconButton(
+                tooltip: 'Verification documents',
+                onPressed: () => context.go('/charity/verification-documents'),
+                icon: const Icon(Icons.folder_outlined),
+              ),
+            if (role == 'CHARITY')
+              IconButton(
+                tooltip: 'Campaigns',
+                onPressed: () => context.go('/charity/campaigns'),
+                icon: const Icon(Icons.campaign_outlined),
+              ),
+          ],
           IconButton(
             tooltip: 'Sign out',
             onPressed: () async {
