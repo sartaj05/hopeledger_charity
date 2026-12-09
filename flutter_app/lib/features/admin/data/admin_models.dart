@@ -1,0 +1,653 @@
+import '../../campaigns/data/campaign_models.dart';
+
+class AdminOverview {
+  const AdminOverview({
+    required this.totalUsers,
+    required this.activeUsers,
+    required this.blockedUsers,
+    required this.totalCharities,
+    required this.approvedCharities,
+    required this.totalCampaigns,
+    required this.activeCampaigns,
+    required this.totalHelpRequests,
+    required this.pendingHelpRequests,
+    required this.verifiedHelpRequests,
+    required this.totalDonations,
+    required this.totalDonationAmount,
+    required this.pendingDonations,
+    required this.failedDonations,
+    required this.donationSuccessRate,
+    required this.openFraudAlerts,
+  });
+
+  factory AdminOverview.fromJson(Map<String, dynamic> json) {
+    return AdminOverview(
+      totalUsers: _int(json['total_users']),
+      activeUsers: _int(json['active_users']),
+      blockedUsers: _int(json['blocked_users']),
+      totalCharities: _int(json['total_charities']),
+      approvedCharities: _int(json['approved_charities']),
+      totalCampaigns: _int(json['total_campaigns']),
+      activeCampaigns: _int(json['active_campaigns']),
+      totalHelpRequests: _int(json['total_help_requests']),
+      pendingHelpRequests: _int(json['pending_help_requests']),
+      verifiedHelpRequests: _int(json['verified_help_requests']),
+      totalDonations: _int(json['total_donations']),
+      totalDonationAmount: _number(json['total_donation_amount']),
+      pendingDonations: _int(json['pending_donations']),
+      failedDonations: _int(json['failed_donations']),
+      donationSuccessRate: _number(json['donation_success_rate']),
+      openFraudAlerts: _int(json['open_fraud_alerts']),
+    );
+  }
+
+  final int totalUsers;
+  final int activeUsers;
+  final int blockedUsers;
+  final int totalCharities;
+  final int approvedCharities;
+  final int totalCampaigns;
+  final int activeCampaigns;
+  final int totalHelpRequests;
+  final int pendingHelpRequests;
+  final int verifiedHelpRequests;
+  final int totalDonations;
+  final double totalDonationAmount;
+  final int pendingDonations;
+  final int failedDonations;
+  final double donationSuccessRate;
+  final int openFraudAlerts;
+}
+
+class PendingApprovals {
+  const PendingApprovals({
+    required this.pendingCharities,
+    required this.pendingCharityAccounts,
+    required this.pendingCharityProfiles,
+    required this.pendingHelpRequests,
+    required this.pendingCampaigns,
+    required this.totalPendingApprovals,
+  });
+
+  factory PendingApprovals.fromJson(Map<String, dynamic> json) {
+    return PendingApprovals(
+      pendingCharities: _int(json['pending_charities']),
+      pendingCharityAccounts: _int(json['pending_charity_accounts']),
+      pendingCharityProfiles: _int(json['pending_charity_profiles']),
+      pendingHelpRequests: _int(json['pending_help_requests']),
+      pendingCampaigns: _int(json['pending_campaigns']),
+      totalPendingApprovals: _int(json['total_pending_approvals']),
+    );
+  }
+
+  final int pendingCharities;
+  final int pendingCharityAccounts;
+  final int pendingCharityProfiles;
+  final int pendingHelpRequests;
+  final int pendingCampaigns;
+  final int totalPendingApprovals;
+}
+
+class AdminActivity {
+  const AdminActivity({
+    required this.type,
+    required this.title,
+    required this.description,
+    required this.createdAt,
+  });
+
+  factory AdminActivity.fromJson(Map<String, dynamic> json) {
+    return AdminActivity(
+      type: _text(json['activity_type'], fallback: 'ACTIVITY'),
+      title: _text(json['title'], fallback: 'Platform activity'),
+      description: _text(
+        json['description'],
+        fallback: 'No details available.',
+      ),
+      createdAt: _date(json['created_at']),
+    );
+  }
+
+  final String type;
+  final String title;
+  final String description;
+  final DateTime? createdAt;
+}
+
+class CharityApprovalData {
+  const CharityApprovalData({
+    required this.summary,
+    required this.pending,
+    required this.approved,
+    required this.rejected,
+  });
+
+  final Map<String, dynamic> summary;
+  final List<CharityApprovalRecord> pending;
+  final List<CharityApprovalRecord> approved;
+  final List<CharityApprovalRecord> rejected;
+
+  int summaryValue(String key) => _int(summary[key]);
+}
+
+class CampaignApprovalData {
+  const CampaignApprovalData({
+    required this.summary,
+    required this.pending,
+    required this.active,
+    required this.rejected,
+    required this.completed,
+  });
+
+  final Map<String, dynamic> summary;
+  final List<CampaignSummary> pending;
+  final List<CampaignSummary> active;
+  final List<CampaignSummary> rejected;
+  final List<CampaignSummary> completed;
+
+  int summaryValue(String key) => _int(summary[key]);
+}
+
+class CharityApprovalRecord {
+  const CharityApprovalRecord({
+    required this.id,
+    required this.username,
+    required this.email,
+    required this.organizationName,
+    required this.registrationNumber,
+    required this.organizationRegistrationNumber,
+    required this.contactPersonName,
+    required this.contactEmail,
+    required this.contactPhone,
+    required this.city,
+    required this.state,
+    required this.status,
+    required this.profileStatus,
+    required this.hasCharityProfile,
+    required this.createdAt,
+  });
+
+  factory CharityApprovalRecord.fromJson(Map<String, dynamic> json) {
+    return CharityApprovalRecord(
+      id: _int(json['id']),
+      username: _text(json['username'], fallback: 'Charity account'),
+      email: _text(json['email'], fallback: 'No email'),
+      organizationName: _text(
+        json['organization_name'],
+        fallback: 'Profile not created',
+      ),
+      registrationNumber: _nullableText(json['charity_registration_number']),
+      organizationRegistrationNumber: _nullableText(
+        json['organization_registration_number'],
+      ),
+      contactPersonName: _nullableText(json['contact_person_name']),
+      contactEmail: _nullableText(json['contact_email']),
+      contactPhone: _nullableText(json['contact_phone']),
+      city: _nullableText(json['city']),
+      state: _nullableText(json['state']),
+      status: _text(json['status'], fallback: 'PENDING'),
+      profileStatus: _text(json['profile_status'], fallback: 'NOT_CREATED'),
+      hasCharityProfile: _bool(json['has_charity_profile']),
+      createdAt: _date(json['created_at']),
+    );
+  }
+
+  final int id;
+  final String username;
+  final String email;
+  final String organizationName;
+  final String? registrationNumber;
+  final String? organizationRegistrationNumber;
+  final String? contactPersonName;
+  final String? contactEmail;
+  final String? contactPhone;
+  final String? city;
+  final String? state;
+  final String status;
+  final String profileStatus;
+  final bool hasCharityProfile;
+  final DateTime? createdAt;
+
+  String get location {
+    final values = [
+      city,
+      state,
+    ].whereType<String>().where((item) => item.isNotEmpty);
+    return values.isEmpty ? 'Location not provided' : values.join(', ');
+  }
+}
+
+class HelpRequestApprovalRecord {
+  const HelpRequestApprovalRecord({
+    required this.id,
+    required this.title,
+    required this.fullName,
+    required this.category,
+    required this.requiredAmount,
+    required this.receivedAmount,
+    required this.city,
+    required this.state,
+    required this.verificationStatus,
+    required this.isUrgent,
+    required this.createdAt,
+    required this.documents,
+  });
+
+  factory HelpRequestApprovalRecord.fromJson(Map<String, dynamic> json) {
+    return HelpRequestApprovalRecord(
+      id: _int(json['id']),
+      title: _text(json['title'], fallback: 'Help request'),
+      fullName: _text(json['full_name'], fallback: 'Beneficiary'),
+      category: _text(json['category'], fallback: 'General'),
+      requiredAmount: _number(json['required_amount']),
+      receivedAmount: _number(json['received_amount']),
+      city: _nullableText(json['city']),
+      state: _nullableText(json['state']),
+      verificationStatus: _text(
+        json['verification_status'],
+        fallback: 'PENDING',
+      ),
+      isUrgent: _bool(json['is_urgent']),
+      createdAt: _date(json['created_at']),
+      documents: json['documents'] is List
+          ? (json['documents'] as List).length
+          : _int(json['documents_count']),
+    );
+  }
+
+  final int id;
+  final String title;
+  final String fullName;
+  final String category;
+  final double requiredAmount;
+  final double receivedAmount;
+  final String? city;
+  final String? state;
+  final String verificationStatus;
+  final bool isUrgent;
+  final DateTime? createdAt;
+  final int documents;
+
+  double get remainingAmount =>
+      (requiredAmount - receivedAmount).clamp(0, double.infinity).toDouble();
+}
+
+class FraudSummary {
+  const FraudSummary({
+    required this.totalAlerts,
+    required this.openAlerts,
+    required this.reviewedAlerts,
+    required this.resolvedAlerts,
+    required this.falsePositiveAlerts,
+    required this.highAlerts,
+  });
+
+  factory FraudSummary.fromJson(Map<String, dynamic> json) {
+    return FraudSummary(
+      totalAlerts: _int(json['total_alerts']),
+      openAlerts: _int(json['open_alerts']),
+      reviewedAlerts: _int(json['reviewed_alerts']),
+      resolvedAlerts: _int(json['resolved_alerts']),
+      falsePositiveAlerts: _int(json['false_positive_alerts']),
+      highAlerts: _int(json['high_alerts']),
+    );
+  }
+
+  final int totalAlerts;
+  final int openAlerts;
+  final int reviewedAlerts;
+  final int resolvedAlerts;
+  final int falsePositiveAlerts;
+  final int highAlerts;
+}
+
+class FraudAlertRecord {
+  const FraudAlertRecord({
+    required this.id,
+    required this.alertType,
+    required this.severity,
+    required this.status,
+    required this.title,
+    required this.description,
+    required this.riskScore,
+    required this.userEmail,
+    required this.username,
+    required this.transactionId,
+    required this.donationAmount,
+    required this.donationType,
+    required this.receiverName,
+    required this.resolutionNote,
+    required this.createdAt,
+  });
+
+  factory FraudAlertRecord.fromJson(Map<String, dynamic> json) {
+    return FraudAlertRecord(
+      id: _int(json['id']),
+      alertType: _text(json['alert_type'], fallback: 'FRAUD_ALERT'),
+      severity: _text(json['severity'], fallback: 'MEDIUM'),
+      status: _text(json['status'], fallback: 'OPEN'),
+      title: _text(json['title'], fallback: 'Fraud alert'),
+      description: _text(json['description'], fallback: 'Review this alert.'),
+      riskScore: _int(json['risk_score']),
+      userEmail: _nullableText(json['user_email']),
+      username: _nullableText(json['username']),
+      transactionId: _nullableText(json['transaction_id']),
+      donationAmount: _number(json['donation_amount']),
+      donationType: _nullableText(json['donation_type']),
+      receiverName: _nullableText(json['receiver_name']),
+      resolutionNote: _nullableText(json['resolution_note']),
+      createdAt: _date(json['created_at']),
+    );
+  }
+
+  final int id;
+  final String alertType;
+  final String severity;
+  final String status;
+  final String title;
+  final String description;
+  final int riskScore;
+  final String? userEmail;
+  final String? username;
+  final String? transactionId;
+  final double donationAmount;
+  final String? donationType;
+  final String? receiverName;
+  final String? resolutionNote;
+  final DateTime? createdAt;
+
+  bool get canReview => status == 'OPEN';
+  bool get canResolve => status == 'OPEN' || status == 'REVIEWED';
+}
+
+class AuditLogSummary {
+  const AuditLogSummary({
+    required this.totalLogs,
+    required this.highLogs,
+    required this.criticalLogs,
+    required this.userActions,
+    required this.charityActions,
+    required this.campaignActions,
+    required this.fraudActions,
+  });
+
+  factory AuditLogSummary.fromJson(Map<String, dynamic> json) {
+    return AuditLogSummary(
+      totalLogs: _int(json['total_logs']),
+      highLogs: _int(json['high_logs']),
+      criticalLogs: _int(json['critical_logs']),
+      userActions: _int(json['user_actions']),
+      charityActions: _int(json['charity_actions']),
+      campaignActions: _int(json['campaign_actions']),
+      fraudActions: _int(json['fraud_actions']),
+    );
+  }
+
+  final int totalLogs;
+  final int highLogs;
+  final int criticalLogs;
+  final int userActions;
+  final int charityActions;
+  final int campaignActions;
+  final int fraudActions;
+}
+
+class AuditLogRecord {
+  const AuditLogRecord({
+    required this.id,
+    required this.actorEmail,
+    required this.actorUsername,
+    required this.actionType,
+    required this.actionLabel,
+    required this.severity,
+    required this.severityLabel,
+    required this.targetModel,
+    required this.targetId,
+    required this.targetDisplay,
+    required this.message,
+    required this.ipAddress,
+    required this.metadata,
+    required this.createdAt,
+  });
+
+  factory AuditLogRecord.fromJson(Map<String, dynamic> json) {
+    return AuditLogRecord(
+      id: _int(json['id']),
+      actorEmail: _text(json['actor_email'], fallback: 'System / unknown'),
+      actorUsername: _nullableText(json['actor_username']),
+      actionType: _text(json['action_type'], fallback: 'OTHER'),
+      actionLabel: _text(json['action_label'], fallback: 'Other'),
+      severity: _text(json['severity'], fallback: 'LOW'),
+      severityLabel: _text(json['severity_label'], fallback: 'Low'),
+      targetModel: _nullableText(json['target_model']),
+      targetId: _nullableText(json['target_id']),
+      targetDisplay: _nullableText(json['target_display']),
+      message: _text(json['message'], fallback: 'No audit message.'),
+      ipAddress: _nullableText(json['ip_address']),
+      metadata: _asMap(json['metadata']),
+      createdAt: _date(json['created_at']),
+    );
+  }
+
+  final int id;
+  final String actorEmail;
+  final String? actorUsername;
+  final String actionType;
+  final String actionLabel;
+  final String severity;
+  final String severityLabel;
+  final String? targetModel;
+  final String? targetId;
+  final String? targetDisplay;
+  final String message;
+  final String? ipAddress;
+  final Map<String, dynamic> metadata;
+  final DateTime? createdAt;
+}
+
+class AuditLogPage {
+  const AuditLogPage({
+    required this.results,
+    required this.summary,
+    required this.count,
+    required this.hasNext,
+    required this.hasPrevious,
+  });
+
+  final List<AuditLogRecord> results;
+  final AuditLogSummary summary;
+  final int count;
+  final bool hasNext;
+  final bool hasPrevious;
+}
+
+class AnalyticsOverview {
+  const AnalyticsOverview({
+    required this.totalUsers,
+    required this.activeUsers,
+    required this.blockedUsers,
+    required this.totalCharities,
+    required this.approvedCharities,
+    required this.totalCampaigns,
+    required this.activeCampaigns,
+    required this.totalHelpRequests,
+    required this.pendingHelpRequests,
+    required this.verifiedHelpRequests,
+    required this.totalDonations,
+    required this.totalDonationAmount,
+    required this.pendingDonations,
+    required this.failedDonations,
+    required this.donationSuccessRate,
+    required this.campaignGoalAmount,
+    required this.campaignCollectedAmount,
+    required this.openFraudAlerts,
+  });
+
+  factory AnalyticsOverview.fromJson(Map<String, dynamic> json) {
+    return AnalyticsOverview(
+      totalUsers: _int(json['total_users']),
+      activeUsers: _int(json['active_users']),
+      blockedUsers: _int(json['blocked_users']),
+      totalCharities: _int(json['total_charities']),
+      approvedCharities: _int(json['approved_charities']),
+      totalCampaigns: _int(json['total_campaigns']),
+      activeCampaigns: _int(json['active_campaigns']),
+      totalHelpRequests: _int(json['total_help_requests']),
+      pendingHelpRequests: _int(json['pending_help_requests']),
+      verifiedHelpRequests: _int(json['verified_help_requests']),
+      totalDonations: _int(json['total_donations']),
+      totalDonationAmount: _number(json['total_donation_amount']),
+      pendingDonations: _int(json['pending_donations']),
+      failedDonations: _int(json['failed_donations']),
+      donationSuccessRate: _number(json['donation_success_rate']),
+      campaignGoalAmount: _number(json['campaign_goal_amount']),
+      campaignCollectedAmount: _number(json['campaign_collected_amount']),
+      openFraudAlerts: _int(json['open_fraud_alerts']),
+    );
+  }
+
+  final int totalUsers;
+  final int activeUsers;
+  final int blockedUsers;
+  final int totalCharities;
+  final int approvedCharities;
+  final int totalCampaigns;
+  final int activeCampaigns;
+  final int totalHelpRequests;
+  final int pendingHelpRequests;
+  final int verifiedHelpRequests;
+  final int totalDonations;
+  final double totalDonationAmount;
+  final int pendingDonations;
+  final int failedDonations;
+  final double donationSuccessRate;
+  final double campaignGoalAmount;
+  final double campaignCollectedAmount;
+  final int openFraudAlerts;
+}
+
+class BreakdownItem {
+  const BreakdownItem({
+    required this.label,
+    required this.value,
+    this.count,
+    this.amount,
+  });
+
+  factory BreakdownItem.fromJson(Map<String, dynamic> json) {
+    return BreakdownItem(
+      label: _text(json['label'], fallback: 'Other'),
+      value: _int(json['value']),
+      count: json['count'] == null ? null : _int(json['count']),
+      amount: json['amount'] == null ? null : _number(json['amount']),
+    );
+  }
+
+  final String label;
+  final int value;
+  final int? count;
+  final double? amount;
+}
+
+class AnalyticsTrendPoint {
+  const AnalyticsTrendPoint({
+    required this.date,
+    required this.label,
+    required this.count,
+    required this.amount,
+  });
+
+  factory AnalyticsTrendPoint.fromJson(Map<String, dynamic> json) {
+    return AnalyticsTrendPoint(
+      date: _date(json['date']),
+      label: _text(json['label'], fallback: ''),
+      count: _int(json['count']),
+      amount: _number(json['amount']),
+    );
+  }
+
+  final DateTime? date;
+  final String label;
+  final int count;
+  final double amount;
+}
+
+class AnalyticsData {
+  const AnalyticsData({
+    required this.overview,
+    required this.breakdowns,
+    required this.dailyDonations,
+    required this.periodDays,
+    required this.audit,
+  });
+
+  factory AnalyticsData.fromJson(Map<String, dynamic> json) {
+    final breakdownJson = _asMap(json['breakdowns']);
+    final breakdowns = <String, List<BreakdownItem>>{};
+    for (final entry in breakdownJson.entries) {
+      if (entry.value is List) {
+        breakdowns[entry.key] = (entry.value as List)
+            .map(_asMap)
+            .map(BreakdownItem.fromJson)
+            .toList();
+      }
+    }
+
+    final trends = _asMap(json['trends']);
+    return AnalyticsData(
+      overview: AnalyticsOverview.fromJson(_asMap(json['overview'])),
+      breakdowns: breakdowns,
+      dailyDonations: _asList(
+        trends['daily_donations'],
+      ).map(AnalyticsTrendPoint.fromJson).toList(),
+      periodDays: _int(trends['period_days'], fallback: 7),
+      audit: _asMap(json['audit']),
+    );
+  }
+
+  final AnalyticsOverview overview;
+  final Map<String, List<BreakdownItem>> breakdowns;
+  final List<AnalyticsTrendPoint> dailyDonations;
+  final int periodDays;
+  final Map<String, dynamic> audit;
+
+  int auditValue(String key) => _int(audit[key]);
+}
+
+int _int(Object? value, {int fallback = 0}) =>
+    int.tryParse('$value') ?? fallback;
+
+double _number(Object? value) => double.tryParse('$value') ?? 0;
+
+String _text(Object? value, {String fallback = ''}) {
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty || text == 'null' ? fallback : text;
+}
+
+String? _nullableText(Object? value) {
+  final text = _text(value);
+  return text.isEmpty ? null : text;
+}
+
+bool _bool(Object? value) {
+  if (value is bool) return value;
+  return '$value'.toLowerCase() == 'true';
+}
+
+DateTime? _date(Object? value) {
+  final text = _text(value);
+  return text.isEmpty ? null : DateTime.tryParse(text);
+}
+
+List<Map<String, dynamic>> _asList(Object? value) {
+  if (value is! List) return const [];
+  return value.map(_asMap).toList();
+}
+
+Map<String, dynamic> _asMap(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return value.map((key, item) => MapEntry('$key', item));
+  }
+  return <String, dynamic>{};
+}

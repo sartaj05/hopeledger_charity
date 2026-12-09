@@ -1,0 +1,345 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_client.dart';
+import '../../campaigns/data/campaign_models.dart';
+import 'admin_models.dart';
+
+final adminRepositoryProvider = Provider<AdminRepository>(
+  (ref) => AdminRepository(ref.watch(apiClientProvider)),
+);
+
+class AdminRepository {
+  AdminRepository(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  Future<AdminOverview> loadOverview() async {
+    try {
+      final response = await _apiClient.dio.get('/dashboard/overview/');
+      return AdminOverview.fromJson(_asMap(_asMap(response.data)['overview']));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<PendingApprovals> loadPendingApprovals() async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/dashboard/pending-approvals/',
+      );
+      return PendingApprovals.fromJson(
+        _asMap(_asMap(response.data)['pending_approvals']),
+      );
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<List<AdminActivity>> loadRecentActivity({int limit = 8}) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/dashboard/recent-activity/',
+        queryParameters: {'limit': limit},
+      );
+      return _asList(
+        _asMap(response.data)['recent_activity'],
+      ).map(AdminActivity.fromJson).toList();
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<CharityApprovalData> loadCharityApprovals() async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/accounts/admin/charity-accounts/',
+      );
+      final data = _asMap(response.data);
+      return CharityApprovalData(
+        summary: _asMap(data['summary']),
+        pending: _asList(
+          data['pending'],
+        ).map(CharityApprovalRecord.fromJson).toList(),
+        approved: _asList(
+          data['approved'],
+        ).map(CharityApprovalRecord.fromJson).toList(),
+        rejected: _asList(
+          data['rejected'],
+        ).map(CharityApprovalRecord.fromJson).toList(),
+      );
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<void> approveCharity(int userId) async {
+    await _post('/accounts/admin/pending-charities/$userId/approve/');
+  }
+
+  Future<void> rejectCharity(int userId, String rejectionReason) async {
+    await _post(
+      '/accounts/admin/pending-charities/$userId/reject/',
+      data: {'rejection_reason': rejectionReason.trim()},
+    );
+  }
+
+  Future<CampaignApprovalData> loadCampaignApprovals() async {
+    try {
+      final response = await _apiClient.dio.get('/charities/admin/campaigns/');
+      final data = _asMap(response.data);
+      return CampaignApprovalData(
+        summary: _asMap(data['summary']),
+        pending: _campaigns(data['pending']),
+        active: _campaigns(data['active']),
+        rejected: _campaigns(data['rejected']),
+        completed: _campaigns(data['completed']),
+      );
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<void> approveCampaign(int campaignId) async {
+    await _post('/charities/admin/campaigns/$campaignId/approve/');
+  }
+
+  Future<void> rejectCampaign(int campaignId) async {
+    await _post('/charities/admin/campaigns/$campaignId/reject/');
+  }
+
+  Future<List<HelpRequestApprovalRecord>> loadPendingHelpRequests() async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/help-requests/admin/pending/',
+      );
+      return _asList(
+        response.data,
+      ).map(HelpRequestApprovalRecord.fromJson).toList();
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<void> verifyHelpRequest(int requestId, {String note = ''}) async {
+    await _post(
+      '/help-requests/admin/$requestId/verify/',
+      data: {'note': note.trim()},
+    );
+  }
+
+  Future<void> rejectHelpRequest(int requestId, String rejectionReason) async {
+    await _post(
+      '/help-requests/admin/$requestId/reject/',
+      data: {'rejection_reason': rejectionReason.trim()},
+    );
+  }
+
+  Future<FraudAlertListData> loadFraudAlerts({
+    String? search,
+    String? status,
+    String? severity,
+    String? alertType,
+  }) async {
+    try {
+      final query = <String, dynamic>{};
+      if (search != null && search.trim().isNotEmpty) {
+        query['search'] = search.trim();
+      }
+      if (status != null && status.isNotEmpty) query['status'] = status;
+      if (severity != null && severity.isNotEmpty) query['severity'] = severity;
+      if (alertType != null && alertType.isNotEmpty) {
+        query['alert_type'] = alertType;
+      }
+
+      final response = await _apiClient.dio.get(
+        '/fraud/alerts/',
+        queryParameters: query.isEmpty ? null : query,
+      );
+      final data = _asMap(response.data);
+      return FraudAlertListData(
+        summary: FraudSummary.fromJson(_asMap(data['summary'])),
+        alerts: _asList(
+          data['results'],
+        ).map(FraudAlertRecord.fromJson).toList(),
+        currentListCount: _int(data['current_list_count']),
+      );
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<FraudAlertRecord> loadFraudAlert(int alertId) async {
+    try {
+      final response = await _apiClient.dio.get('/fraud/alerts/$alertId/');
+      return FraudAlertRecord.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<FraudSummary> loadFraudSummary() async {
+    try {
+      final response = await _apiClient.dio.get('/fraud/summary/');
+      return FraudSummary.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<int> runFraudScan() async {
+    try {
+      final response = await _apiClient.dio.post('/fraud/scan/');
+      return _int(_asMap(response.data)['created_alerts']);
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<void> markFraudReviewed(int alertId) async {
+    await _post('/fraud/alerts/$alertId/review/');
+  }
+
+  Future<void> resolveFraud(
+    int alertId, {
+    required String resolutionNote,
+    required bool falsePositive,
+  }) async {
+    await _post(
+      '/fraud/alerts/$alertId/resolve/',
+      data: {
+        'resolution_note': resolutionNote.trim(),
+        'false_positive': falsePositive,
+      },
+    );
+  }
+
+  Future<AuditLogPage> loadAuditLogs({
+    int page = 1,
+    String? search,
+    String? severity,
+    String? actionType,
+  }) async {
+    try {
+      final query = <String, dynamic>{'page': page, 'page_size': 20};
+      if (search != null && search.trim().isNotEmpty) {
+        query['search'] = search.trim();
+      }
+      if (severity != null && severity.isNotEmpty) query['severity'] = severity;
+      if (actionType != null && actionType.isNotEmpty) {
+        query['action_type'] = actionType;
+      }
+
+      final response = await _apiClient.dio.get(
+        '/audit/logs/',
+        queryParameters: query,
+      );
+      final data = _asMap(response.data);
+      return AuditLogPage(
+        results: _asList(data['results']).map(AuditLogRecord.fromJson).toList(),
+        summary: AuditLogSummary.fromJson(_asMap(data['summary'])),
+        count: _int(data['count']),
+        hasNext: data['next'] != null,
+        hasPrevious: data['previous'] != null,
+      );
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<AuditLogRecord> loadAuditLog(int logId) async {
+    try {
+      final response = await _apiClient.dio.get('/audit/logs/$logId/');
+      return AuditLogRecord.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<AnalyticsData> loadAnalytics({int days = 7}) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/dashboard/analytics/',
+        queryParameters: {'days': days},
+      );
+      return AnalyticsData.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<void> _post(String path, {Object? data}) async {
+    try {
+      await _apiClient.dio.post(path, data: data);
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+}
+
+class FraudAlertListData {
+  const FraudAlertListData({
+    required this.summary,
+    required this.alerts,
+    required this.currentListCount,
+  });
+
+  final FraudSummary summary;
+  final List<FraudAlertRecord> alerts;
+  final int currentListCount;
+}
+
+class AdminFailure implements Exception {
+  const AdminFailure(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+List<CampaignSummary> _campaigns(Object? value) =>
+    _asList(value).map(CampaignSummary.fromJson).toList();
+
+List<Map<String, dynamic>> _asList(Object? value) {
+  if (value is List) return value.map(_asMap).toList();
+  if (value is Map) {
+    final results = value['results'];
+    if (results is List) return results.map(_asMap).toList();
+  }
+  return const [];
+}
+
+Map<String, dynamic> _asMap(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return value.map((key, item) => MapEntry('$key', item));
+  }
+  return <String, dynamic>{};
+}
+
+int _int(Object? value) => int.tryParse('$value') ?? 0;
+
+String _messageFromDio(DioException error) {
+  final data = _asMap(error.response?.data);
+  final message =
+      _firstMessage(data['message']) ??
+      _firstMessage(data['detail']) ??
+      _firstMessage(data['non_field_errors']);
+  if (message != null) return message;
+  if (error.response?.statusCode == 403) {
+    return 'You do not have permission to access this administration feature.';
+  }
+  return 'Unable to load administration data. Please try again.';
+}
+
+String? _firstMessage(Object? value) {
+  if (value is List && value.isNotEmpty) return _firstMessage(value.first);
+  if (value is Map) {
+    return _firstMessage(value['message']) ??
+        _firstMessage(value['detail']) ??
+        _firstMessage(value['non_field_errors']);
+  }
+  final text = value?.toString().trim();
+  return text == null || text.isEmpty ? null : text;
+}

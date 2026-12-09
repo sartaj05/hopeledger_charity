@@ -1,0 +1,121 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hopeledger_app/features/admin/data/admin_models.dart';
+
+void main() {
+  test('maps admin overview and pending approval counts', () {
+    final overview = AdminOverview.fromJson({
+      'total_users': 48,
+      'active_users': 42,
+      'blocked_users': 2,
+      'total_charities': 8,
+      'approved_charities': 5,
+      'total_campaigns': 12,
+      'active_campaigns': 7,
+      'total_help_requests': 21,
+      'pending_help_requests': 3,
+      'verified_help_requests': 15,
+      'total_donations': 30,
+      'total_donation_amount': '125000.50',
+      'pending_donations': 1,
+      'failed_donations': 2,
+      'donation_success_rate': 90,
+      'open_fraud_alerts': 4,
+    });
+    final pending = PendingApprovals.fromJson({
+      'pending_charities': 2,
+      'pending_charity_accounts': 1,
+      'pending_charity_profiles': 1,
+      'pending_help_requests': 3,
+      'pending_campaigns': 4,
+      'total_pending_approvals': 9,
+    });
+
+    expect(overview.totalUsers, 48);
+    expect(overview.totalDonationAmount, 125000.50);
+    expect(overview.openFraudAlerts, 4);
+    expect(pending.pendingCampaigns, 4);
+    expect(pending.totalPendingApprovals, 9);
+  });
+
+  test('maps fraud and audit records with safe action helpers', () {
+    final alert = FraudAlertRecord.fromJson({
+      'id': 15,
+      'alert_type': 'LARGE_DONATION',
+      'severity': 'HIGH',
+      'status': 'REVIEWED',
+      'title': 'Large donation detected',
+      'description': 'A donation crossed the review threshold.',
+      'risk_score': 80,
+      'user_email': 'donor@example.com',
+      'transaction_id': 'txn_15',
+      'donation_amount': '60000',
+      'created_at': '2026-12-09T10:00:00Z',
+    });
+    final log = AuditLogRecord.fromJson({
+      'id': 22,
+      'actor_email': 'admin@example.com',
+      'action_type': 'CAMPAIGN_APPROVED',
+      'action_label': 'Campaign Approved',
+      'severity': 'MEDIUM',
+      'severity_label': 'Medium',
+      'target_model': 'CharityCampaign',
+      'target_id': '3',
+      'message': 'Campaign was approved.',
+      'metadata': {'campaign_id': 3},
+      'created_at': '2026-12-09T11:00:00Z',
+    });
+
+    expect(alert.canReview, isFalse);
+    expect(alert.canResolve, isTrue);
+    expect(alert.donationAmount, 60000);
+    expect(log.actionLabel, 'Campaign Approved');
+    expect(log.metadata['campaign_id'], 3);
+  });
+
+  test('maps analytics trends and grouped breakdowns', () {
+    final data = AnalyticsData.fromJson({
+      'overview': {
+        'total_users': 10,
+        'active_users': 9,
+        'blocked_users': 1,
+        'total_charities': 2,
+        'approved_charities': 1,
+        'total_campaigns': 3,
+        'active_campaigns': 2,
+        'total_help_requests': 4,
+        'pending_help_requests': 1,
+        'verified_help_requests': 2,
+        'total_donations': 5,
+        'total_donation_amount': '1000',
+        'pending_donations': 0,
+        'failed_donations': 1,
+        'donation_success_rate': 83.3,
+        'campaign_goal_amount': '5000',
+        'campaign_collected_amount': '2500',
+        'open_fraud_alerts': 1,
+      },
+      'breakdowns': {
+        'users_by_role': [
+          {'label': 'Normal Users', 'value': 8},
+        ],
+      },
+      'trends': {
+        'period_days': 7,
+        'daily_donations': [
+          {
+            'date': '2026-12-09',
+            'label': '09 Dec',
+            'count': 2,
+            'amount': '500',
+          },
+        ],
+      },
+      'audit': {'total_logs': 20},
+    });
+
+    expect(data.periodDays, 7);
+    expect(data.dailyDonations.single.amount, 500);
+    expect(data.breakdowns['users_by_role']!.single.value, 8);
+    expect(data.auditValue('total_logs'), 20);
+  });
+}

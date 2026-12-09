@@ -5,6 +5,11 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/session_page.dart';
+import '../features/admin/presentation/admin_analytics_page.dart';
+import '../features/admin/presentation/admin_approvals_page.dart';
+import '../features/admin/presentation/admin_audit_page.dart';
+import '../features/admin/presentation/admin_dashboard_page.dart';
+import '../features/admin/presentation/admin_fraud_page.dart';
 import '../features/campaigns/data/campaign_models.dart';
 import '../features/campaigns/presentation/charity_campaign_form_page.dart';
 import '../features/campaigns/presentation/charity_campaigns_page.dart';
@@ -28,6 +33,11 @@ import '../features/notifications/presentation/notifications_page.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/shell/presentation/role_home_page.dart';
 
+bool isSuperAdminOnlyPath(String location) =>
+    location.startsWith('/superadmin/fraud') ||
+    location.startsWith('/superadmin/audit-logs') ||
+    location.startsWith('/superadmin/analytics');
+
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
   ref.listen(authControllerProvider, (previous, next) {
@@ -45,6 +55,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == '/charity' || location.startsWith('/charity/');
       final isSuperAdminWorkspace =
           location == '/superadmin' || location.startsWith('/superadmin/');
+      final isSuperAdminOnlyWorkspace = isSuperAdminOnlyPath(location);
       final isUserWorkspace =
           location == '/user' || location.startsWith('/user/');
       final isCampaignDonation =
@@ -74,6 +85,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       if (requiredRole != null &&
           authState.status == AuthStatus.authenticated) {
         final role = authState.user!.role;
+        if (isSuperAdminOnlyWorkspace && role != 'SUPERADMIN') {
+          return '/superadmin/approvals';
+        }
         final allowed = requiredRole == 'ADMIN'
             ? role == 'SUPERADMIN' || role == 'VERIFICATION_OFFICER'
             : role == requiredRole;
@@ -201,7 +215,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/superadmin/dashboard',
-        builder: (context, state) => const RoleHomePage(role: 'SUPERADMIN'),
+        builder: (context, state) => const AdminDashboardPage(),
+      ),
+      GoRoute(
+        path: '/superadmin/approvals',
+        builder: (context, state) => const AdminApprovalsPage(),
+      ),
+      GoRoute(
+        path: '/superadmin/fraud',
+        builder: (context, state) => const AdminFraudPage(),
+      ),
+      GoRoute(
+        path: '/superadmin/audit-logs',
+        builder: (context, state) => const AdminAuditPage(),
+      ),
+      GoRoute(
+        path: '/superadmin/analytics',
+        builder: (context, state) => const AdminAnalyticsPage(),
       ),
     ],
   );
