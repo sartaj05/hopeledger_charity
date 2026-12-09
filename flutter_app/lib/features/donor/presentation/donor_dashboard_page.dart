@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/language_button.dart';
 import '../../../core/widgets/workspace_overflow_menu.dart';
 import '../../auth/application/auth_controller.dart';
 import '../application/donor_dashboard_provider.dart';
@@ -15,6 +17,7 @@ class DonorDashboardPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dashboard = ref.watch(donorDashboardProvider);
     final isCompact = MediaQuery.sizeOf(context).width < 700;
+    final l10n = context.l10n;
 
     return Scaffold(
       appBar: AppBar(
@@ -22,40 +25,40 @@ class DonorDashboardPage extends ConsumerWidget {
         actions: [
           if (isCompact)
             WorkspaceOverflowMenu(
-              entries: const [
+              entries: [
                 WorkspaceMenuEntry(
                   value: '/user/profile',
-                  label: 'Profile settings',
+                  label: l10n.t('profile_settings'),
                   icon: Icons.account_circle_outlined,
                 ),
                 WorkspaceMenuEntry(
                   value: '/user/notifications',
-                  label: 'Notifications',
+                  label: l10n.t('notifications'),
                   icon: Icons.notifications_none_outlined,
                 ),
                 WorkspaceMenuEntry(
                   value: '/user/help-requests',
-                  label: 'My help requests',
+                  label: l10n.t('my_help_requests'),
                   icon: Icons.assignment_outlined,
                 ),
                 WorkspaceMenuEntry(
                   value: '/campaigns',
-                  label: 'Public campaigns',
+                  label: l10n.t('public_campaigns'),
                   icon: Icons.campaign_outlined,
                 ),
                 WorkspaceMenuEntry(
                   value: '/user/donations',
-                  label: 'Donation history',
+                  label: l10n.t('donation_history'),
                   icon: Icons.receipt_long_outlined,
                 ),
                 WorkspaceMenuEntry(
                   value: '/user/recurring-donations',
-                  label: 'Recurring donations',
+                  label: l10n.t('recurring_donations'),
                   icon: Icons.autorenew_outlined,
                 ),
                 WorkspaceMenuEntry(
                   value: '/ledger',
-                  label: 'Public ledger',
+                  label: l10n.t('public_ledger'),
                   icon: Icons.public_outlined,
                 ),
               ],
@@ -63,43 +66,44 @@ class DonorDashboardPage extends ConsumerWidget {
             )
           else ...[
             IconButton(
-              tooltip: 'Profile settings',
+              tooltip: l10n.t('profile_settings'),
               onPressed: () => context.go('/user/profile'),
               icon: const Icon(Icons.account_circle_outlined),
             ),
             IconButton(
-              tooltip: 'Notifications',
+              tooltip: l10n.t('notifications'),
               onPressed: () => context.go('/user/notifications'),
               icon: const Icon(Icons.notifications_none_outlined),
             ),
             IconButton(
-              tooltip: 'My help requests',
+              tooltip: l10n.t('my_help_requests'),
               onPressed: () => context.go('/user/help-requests'),
               icon: const Icon(Icons.assignment_outlined),
             ),
             IconButton(
-              tooltip: 'Public campaigns',
+              tooltip: l10n.t('public_campaigns'),
               onPressed: () => context.go('/campaigns'),
               icon: const Icon(Icons.campaign_outlined),
             ),
             IconButton(
-              tooltip: 'Donation history',
+              tooltip: l10n.t('donation_history'),
               onPressed: () => context.go('/user/donations'),
               icon: const Icon(Icons.receipt_long_outlined),
             ),
             IconButton(
-              tooltip: 'Recurring donations',
+              tooltip: l10n.t('recurring_donations'),
               onPressed: () => context.go('/user/recurring-donations'),
               icon: const Icon(Icons.autorenew_outlined),
             ),
             IconButton(
-              tooltip: 'Public ledger',
+              tooltip: l10n.t('public_ledger'),
               onPressed: () => context.go('/ledger'),
               icon: const Icon(Icons.public_outlined),
             ),
           ],
+          const LanguageButton(),
           IconButton(
-            tooltip: 'Sign out',
+            tooltip: l10n.t('sign_out'),
             onPressed: () async {
               await ref.read(authControllerProvider.notifier).logout();
               if (context.mounted) context.go('/');
@@ -127,6 +131,7 @@ class _DashboardContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
@@ -145,22 +150,22 @@ class _DashboardContent extends StatelessWidget {
                     final width = (constraints.maxWidth - spacing) / columns;
                     final stats = [
                       _StatItem(
-                        label: 'Total requests',
+                        label: l10n.t('total_requests'),
                         value: '${data.helpRequests.length}',
                         icon: Icons.assignment_outlined,
                       ),
                       _StatItem(
-                        label: 'Pending review',
+                        label: l10n.t('pending_review'),
                         value: '${data.pendingRequests}',
                         icon: Icons.pending_actions_outlined,
                       ),
                       _StatItem(
-                        label: 'Verified requests',
+                        label: l10n.t('verified_requests'),
                         value: '${data.verifiedRequests}',
                         icon: Icons.verified_outlined,
                       ),
                       _StatItem(
-                        label: 'Total donated',
+                        label: l10n.t('total_donated'),
                         value: _money(data.totalDonated),
                         icon: Icons.volunteer_activism_outlined,
                       ),
@@ -181,10 +186,10 @@ class _DashboardContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 _SectionCard(
-                  title: 'Recent notifications',
+                  title: l10n.t('recent_notifications'),
                   icon: Icons.notifications_none_outlined,
                   child: data.notifications.isEmpty
-                      ? const _EmptyState(text: 'You are all caught up.')
+                      ? _EmptyState(text: l10n.t('caught_up'))
                       : Column(
                           children: [
                             for (final notification in data.notifications)
@@ -194,12 +199,10 @@ class _DashboardContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 _SectionCard(
-                  title: 'My help requests',
+                  title: l10n.t('help_requests_section'),
                   icon: Icons.assignment_outlined,
                   child: data.helpRequests.isEmpty
-                      ? const _EmptyState(
-                          text: 'Your help requests will appear here.',
-                        )
+                      ? _EmptyState(text: l10n.t('help_requests_appear'))
                       : Column(
                           children: [
                             for (final request in data.helpRequests.take(3))
@@ -209,15 +212,13 @@ class _DashboardContent extends StatelessWidget {
                 ),
                 const SizedBox(height: 24),
                 _SectionCard(
-                  title: 'Recent donations',
+                  title: l10n.t('recent_donations'),
                   icon: Icons.volunteer_activism_outlined,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       data.donations.isEmpty
-                          ? const _EmptyState(
-                              text: 'Your donation history will appear here.',
-                            )
+                          ? _EmptyState(text: l10n.t('donation_history_appear'))
                           : Column(
                               children: [
                                 for (final donation in data.donations.take(3))
@@ -230,7 +231,7 @@ class _DashboardContent extends StatelessWidget {
                         child: OutlinedButton.icon(
                           onPressed: () => context.go('/user/donations'),
                           icon: const Icon(Icons.receipt_long_outlined),
-                          label: const Text('View full history and receipts'),
+                          label: Text(l10n.t('view_history_receipts')),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -240,7 +241,7 @@ class _DashboardContent extends StatelessWidget {
                           onPressed: () =>
                               context.go('/user/recurring-donations'),
                           icon: const Icon(Icons.autorenew_outlined),
-                          label: const Text('Manage recurring donations'),
+                          label: Text(l10n.t('manage_recurring_donations')),
                         ),
                       ),
                     ],
@@ -262,6 +263,7 @@ class _WelcomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(28),
@@ -272,14 +274,14 @@ class _WelcomeCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Donor workspace',
+                  l10n.t('donor_workspace'),
                   style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'Create requests, follow verification, and keep every contribution visible in one place.',
+                  l10n.t('donor_giving_description'),
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: Colors.blueGrey.shade700,
                     height: 1.5,
@@ -300,7 +302,12 @@ class _WelcomeCard extends StatelessWidget {
                   const SizedBox(width: 12),
                   Flexible(
                     child: Text(
-                      '${data.verifiedRequests} verified request${data.verifiedRequests == 1 ? '' : 's'} in your history',
+                      l10n.format(
+                        data.verifiedRequests == 1
+                            ? 'verified_history_one'
+                            : 'verified_history_many',
+                        {'count': data.verifiedRequests},
+                      ),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),

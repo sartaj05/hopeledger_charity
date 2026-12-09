@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/localization/app_localizations.dart';
+import '../../../core/widgets/language_button.dart';
 import '../application/auth_controller.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -26,9 +28,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
+    final l10n = context.l10n;
 
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(actions: const [LanguageButton()]),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
@@ -44,13 +47,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
-                          'Welcome back',
+                          l10n.t('welcome_back'),
                           style: Theme.of(context).textTheme.headlineMedium
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Sign in to continue to your HopeLedger workspace.',
+                          l10n.t('sign_in_continue'),
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(color: Colors.blueGrey.shade700),
                         ),
@@ -74,13 +77,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           controller: _usernameController,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Username or email',
+                          decoration: InputDecoration(
+                            labelText: l10n.t('username_or_email'),
                             prefixIcon: Icon(Icons.person_outline),
                           ),
                           validator: (value) {
                             if (value == null || value.trim().isEmpty) {
-                              return 'Enter your username or email';
+                              return l10n.t('enter_username_or_email');
                             }
                             return null;
                           },
@@ -90,13 +93,13 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                           controller: _passwordController,
                           obscureText: true,
                           textInputAction: TextInputAction.done,
-                          decoration: const InputDecoration(
-                            labelText: 'Password',
+                          decoration: InputDecoration(
+                            labelText: l10n.t('password'),
                             prefixIcon: Icon(Icons.lock_outline),
                           ),
                           validator: (value) {
                             if (value == null || value.isEmpty) {
-                              return 'Enter your password';
+                              return l10n.t('enter_password');
                             }
                             return null;
                           },
@@ -134,11 +137,11 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Text('Sign in'),
+                              : Text(l10n.t('sign_in')),
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Your credentials are checked by the existing Django API and the session is stored securely on this device.',
+                          l10n.t('credentials_checked'),
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(

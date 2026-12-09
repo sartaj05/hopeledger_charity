@@ -34,6 +34,7 @@ import '../features/ledger/presentation/public_ledger_page.dart';
 import '../features/notifications/presentation/notifications_page.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/shell/presentation/role_home_page.dart';
+import '../features/settings/presentation/language_settings_page.dart';
 
 bool isSuperAdminOnlyPath(String location) =>
     location.startsWith('/superadmin/fraud') ||
@@ -148,6 +149,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/impact',
         builder: (context, state) => const ImpactReportPage(),
+      ),
+      GoRoute(
+        path: '/language',
+        builder: (context, state) => const LanguageSettingsPage(),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),
       GoRoute(

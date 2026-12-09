@@ -7,6 +7,7 @@ class SecureTokenStorage {
   static const accessTokenKey = 'hopeledger_access_token';
   static const refreshTokenKey = 'hopeledger_refresh_token';
   static const userKey = 'hopeledger_user';
+  static const localeKey = 'hopeledger_locale';
 
   final FlutterSecureStorage _storage;
 
@@ -15,6 +16,8 @@ class SecureTokenStorage {
   Future<String?> readRefreshToken() => _storage.read(key: refreshTokenKey);
 
   Future<String?> readUser() => _storage.read(key: userKey);
+
+  Future<String?> readLocale() => _storage.read(key: localeKey);
 
   Future<void> saveSession({
     required String accessToken,
@@ -35,6 +38,10 @@ class SecureTokenStorage {
 
   Future<void> saveUser(String userJson) async {
     await _storage.write(key: userKey, value: userJson);
+  }
+
+  Future<void> saveLocale(String locale) async {
+    await _storage.write(key: localeKey, value: locale);
   }
 
   Future<void> clearSession() async {

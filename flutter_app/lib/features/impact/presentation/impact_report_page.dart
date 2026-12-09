@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/impact_models.dart';
 import '../data/impact_repository.dart';
@@ -57,12 +58,13 @@ class _ImpactReportPageState extends ConsumerState<ImpactReportPage> {
   @override
   Widget build(BuildContext context) {
     final report = _report;
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Impact report'),
+        title: Text(l10n.t('impact_report')),
         actions: [
           IconButton(
-            tooltip: 'Refresh impact report',
+            tooltip: l10n.t('refresh_impact_report'),
             onPressed: _loading ? null : _loadReport,
             icon: const Icon(Icons.refresh),
           ),
@@ -99,17 +101,16 @@ class _ImpactReportPageState extends ConsumerState<ImpactReportPage> {
                       _OverviewGrid(overview: report.overview),
                       const SizedBox(height: 18),
                       _BreakdownCard(
-                        title: 'Where donations went',
+                        title: l10n.t('where_donations_went'),
                         items: report.donationTypeBreakdown,
-                        emptyLabel: 'No successful donations in this period.',
+                        emptyLabel: l10n.t('no_successful_donations'),
                       ),
                       if (report.categoryBreakdown.isNotEmpty) ...[
                         const SizedBox(height: 18),
                         _BreakdownCard(
-                          title: 'Help-request causes',
+                          title: l10n.t('help_request_causes'),
                           items: report.categoryBreakdown,
-                          emptyLabel:
-                              'No help-request donations in this period.',
+                          emptyLabel: l10n.t('no_help_request_donations'),
                         ),
                       ],
                       if (report.monthlyTrend.isNotEmpty) ...[
@@ -136,18 +137,19 @@ class _ReportIntro extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Giving, measured clearly',
+          l10n.t('giving_measured'),
           style: Theme.of(
             context,
           ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
-          'See how successful donations support people, campaigns, and verified charities. This report uses aggregate data and never exposes donor identities.',
+          l10n.t('impact_description'),
           style: Theme.of(context).textTheme.bodyLarge?.copyWith(
             color: Colors.blueGrey.shade700,
             height: 1.45,
@@ -156,11 +158,11 @@ class _ReportIntro extends StatelessWidget {
         const SizedBox(height: 18),
         DropdownButtonFormField<int>(
           initialValue: periodDays,
-          decoration: const InputDecoration(labelText: 'Reporting period'),
-          items: const [
-            DropdownMenuItem(value: 30, child: Text('Last 30 days')),
-            DropdownMenuItem(value: 90, child: Text('Last 90 days')),
-            DropdownMenuItem(value: 365, child: Text('Last 12 months')),
+          decoration: InputDecoration(labelText: l10n.t('reporting_period')),
+          items: [
+            DropdownMenuItem(value: 30, child: Text(l10n.t('last_30_days'))),
+            DropdownMenuItem(value: 90, child: Text(l10n.t('last_90_days'))),
+            DropdownMenuItem(value: 365, child: Text(l10n.t('last_12_months'))),
           ],
           onChanged: onPeriodChanged,
         ),
@@ -178,22 +180,22 @@ class _OverviewGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [
       _MetricItem(
-        label: 'Total supported',
+        label: context.l10n.t('total_supported'),
         value: _money(overview.totalAmount),
         icon: Icons.account_balance_wallet_outlined,
       ),
       _MetricItem(
-        label: 'Successful donations',
+        label: context.l10n.t('successful_donations'),
         value: '${overview.successfulDonations}',
         icon: Icons.volunteer_activism_outlined,
       ),
       _MetricItem(
-        label: 'People supported',
+        label: context.l10n.t('people_supported'),
         value: '${overview.helpRequestsSupported}',
         icon: Icons.people_alt_outlined,
       ),
       _MetricItem(
-        label: 'Charities reached',
+        label: context.l10n.t('charities_reached'),
         value: '${overview.charitiesSupported}',
         icon: Icons.verified_outlined,
       ),
@@ -311,7 +313,9 @@ class _BreakdownCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Semantics(
-                  label: '${item.label} funding progress',
+                  label: context.l10n.format('funding_progress', {
+                    'label': item.label,
+                  }),
                   value: _money(item.amount),
                   child: LinearProgressIndicator(
                     value: maximum <= 0 ? 0 : item.amount / maximum,
@@ -319,7 +323,12 @@ class _BreakdownCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '${item.count} successful donation${item.count == 1 ? '' : 's'}',
+                  context.l10n.format(
+                    item.count == 1
+                        ? 'successful_donation_one'
+                        : 'successful_donation_many',
+                    {'count': item.count},
+                  ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
                 if (item != items.last) const SizedBox(height: 14),
@@ -349,7 +358,7 @@ class _TrendCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Monthly giving trend',
+              context.l10n.t('monthly_giving_trend'),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
@@ -361,7 +370,9 @@ class _TrendCard extends StatelessWidget {
                   SizedBox(width: 74, child: Text(point.label)),
                   Expanded(
                     child: Semantics(
-                      label: '${point.label} donations',
+                      label: context.l10n.format('trend_donations', {
+                        'label': point.label,
+                      }),
                       value: _money(point.amount),
                       child: LinearProgressIndicator(
                         value: maximum <= 0 ? 0 : point.amount / maximum,
@@ -394,14 +405,14 @@ class _EmptyReport extends StatelessWidget {
             const Icon(Icons.insights_outlined, size: 48),
             const SizedBox(height: 12),
             Text(
-              'No impact data yet',
+              context.l10n.t('no_impact_data'),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Successful donations will appear here as aggregate impact metrics.',
+            Text(
+              context.l10n.t('impact_empty_description'),
               textAlign: TextAlign.center,
             ),
           ],

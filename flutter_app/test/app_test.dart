@@ -5,6 +5,7 @@ import 'package:hopeledger_app/app.dart';
 void main() {
   testWidgets('renders the HopeLedger foundation screen', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: HopeLedgerApp()));
+    await tester.pumpAndSettle();
 
     expect(find.text('HopeLedger'), findsOneWidget);
     expect(
@@ -16,6 +17,7 @@ void main() {
 
   testWidgets('login screen validates required credentials', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: HopeLedgerApp()));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Continue to sign in'));
     await tester.pumpAndSettle();

@@ -27,8 +27,12 @@ class ApiClient {
       InterceptorsWrapper(
         onRequest: (options, handler) async {
           final token = await _tokenStorage.readAccessToken();
+          final locale = await _tokenStorage.readLocale();
           if (token != null && token.isNotEmpty) {
             options.headers['Authorization'] = 'Bearer $token';
+          }
+          if (locale != null && locale.isNotEmpty) {
+            options.headers['Accept-Language'] = locale;
           }
           handler.next(options);
         },

@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/application/auth_controller.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/language_button.dart';
 import '../../../core/widgets/workspace_overflow_menu.dart';
 
 class RoleHomePage extends ConsumerWidget {
@@ -14,7 +16,8 @@ class RoleHomePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authControllerProvider).user;
-    final roleContent = _roleContent(role);
+    final l10n = context.l10n;
+    final roleContent = _roleContent(role, l10n);
     final isCompact = MediaQuery.sizeOf(context).width < 700;
 
     if (user == null) {
@@ -29,42 +32,42 @@ class RoleHomePage extends ConsumerWidget {
             WorkspaceOverflowMenu(
               entries: [
                 if (role == 'CHARITY') ...[
-                  const WorkspaceMenuEntry(
+                  WorkspaceMenuEntry(
                     value: '/charity/profile',
-                    label: 'Charity profile',
+                    label: l10n.t('charity_profile'),
                     icon: Icons.business_outlined,
                   ),
-                  const WorkspaceMenuEntry(
+                  WorkspaceMenuEntry(
                     value: '/charity/verification-documents',
-                    label: 'Verification documents',
+                    label: l10n.t('verification_documents'),
                     icon: Icons.folder_outlined,
                   ),
-                  const WorkspaceMenuEntry(
+                  WorkspaceMenuEntry(
                     value: '/charity/campaigns',
-                    label: 'Campaigns',
+                    label: l10n.t('campaigns'),
                     icon: Icons.campaign_outlined,
                   ),
                 ] else if (role == 'SUPERADMIN' ||
                     role == 'VERIFICATION_OFFICER') ...[
-                  const WorkspaceMenuEntry(
+                  WorkspaceMenuEntry(
                     value: '/superadmin/approvals',
-                    label: 'Approval queues',
+                    label: l10n.t('approval_queues'),
                     icon: Icons.verified_outlined,
                   ),
                   if (role == 'SUPERADMIN') ...[
-                    const WorkspaceMenuEntry(
+                    WorkspaceMenuEntry(
                       value: '/superadmin/analytics',
-                      label: 'Analytics',
+                      label: l10n.t('analytics'),
                       icon: Icons.insights_outlined,
                     ),
-                    const WorkspaceMenuEntry(
+                    WorkspaceMenuEntry(
                       value: '/superadmin/fraud',
-                      label: 'Fraud alerts',
+                      label: l10n.t('fraud_alerts'),
                       icon: Icons.shield_outlined,
                     ),
-                    const WorkspaceMenuEntry(
+                    WorkspaceMenuEntry(
                       value: '/superadmin/audit-logs',
-                      label: 'Audit logs',
+                      label: l10n.t('audit_logs'),
                       icon: Icons.receipt_long_outlined,
                     ),
                   ],
@@ -75,25 +78,26 @@ class RoleHomePage extends ConsumerWidget {
           else ...[
             if (role == 'CHARITY')
               IconButton(
-                tooltip: 'Charity profile',
+                tooltip: l10n.t('charity_profile'),
                 onPressed: () => context.go('/charity/profile'),
                 icon: const Icon(Icons.business_outlined),
               ),
             if (role == 'CHARITY')
               IconButton(
-                tooltip: 'Verification documents',
+                tooltip: l10n.t('verification_documents'),
                 onPressed: () => context.go('/charity/verification-documents'),
                 icon: const Icon(Icons.folder_outlined),
               ),
             if (role == 'CHARITY')
               IconButton(
-                tooltip: 'Campaigns',
+                tooltip: l10n.t('campaigns'),
                 onPressed: () => context.go('/charity/campaigns'),
                 icon: const Icon(Icons.campaign_outlined),
               ),
           ],
+          const LanguageButton(),
           IconButton(
-            tooltip: 'Sign out',
+            tooltip: l10n.t('sign_out'),
             onPressed: () async {
               await ref.read(authControllerProvider.notifier).logout();
               if (context.mounted) context.go('/');
@@ -134,7 +138,9 @@ class RoleHomePage extends ConsumerWidget {
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Welcome, ${user.displayName}.',
+                            l10n.format('welcome_user', {
+                              'name': user.displayName,
+                            }),
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(color: AppTheme.primary),
                           ),
@@ -153,7 +159,7 @@ class RoleHomePage extends ConsumerWidget {
                   ),
                   const SizedBox(height: 24),
                   Text(
-                    'Workspace modules',
+                    l10n.t('workspace_modules'),
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -185,43 +191,43 @@ class RoleHomePage extends ConsumerWidget {
     );
   }
 
-  _RoleContent _roleContent(String currentRole) {
+  _RoleContent _roleContent(String currentRole, AppLocalizations l10n) {
     switch (currentRole) {
       case 'CHARITY':
-        return const _RoleContent(
-          title: 'Charity workspace',
-          description:
-              'Manage your organization profile, campaigns, verification documents, and donation impact from one place.',
+        return _RoleContent(
+          title: l10n.t('charity_workspace'),
+          description: l10n.t('charity_workspace_description'),
           icon: Icons.volunteer_activism_outlined,
           modules: [
-            _ModuleItem(Icons.business_outlined, 'Organization profile'),
-            _ModuleItem(Icons.campaign_outlined, 'Campaigns'),
-            _ModuleItem(Icons.folder_outlined, 'Documents'),
+            _ModuleItem(
+              Icons.business_outlined,
+              l10n.t('organization_profile'),
+            ),
+            _ModuleItem(Icons.campaign_outlined, l10n.t('campaigns')),
+            _ModuleItem(Icons.folder_outlined, l10n.t('documents')),
           ],
         );
       case 'SUPERADMIN':
       case 'VERIFICATION_OFFICER':
-        return const _RoleContent(
-          title: 'Administration workspace',
-          description:
-              'Review platform activity, verification queues, donations, and audit signals with least-privilege access.',
+        return _RoleContent(
+          title: l10n.t('administration_workspace'),
+          description: l10n.t('administration_workspace_description'),
           icon: Icons.admin_panel_settings_outlined,
           modules: [
-            _ModuleItem(Icons.dashboard_outlined, 'Overview'),
-            _ModuleItem(Icons.verified_user_outlined, 'Approvals'),
-            _ModuleItem(Icons.receipt_long_outlined, 'Audit and reports'),
+            _ModuleItem(Icons.dashboard_outlined, l10n.t('overview')),
+            _ModuleItem(Icons.verified_user_outlined, l10n.t('approvals')),
+            _ModuleItem(Icons.receipt_long_outlined, l10n.t('audit_reports')),
           ],
         );
       default:
-        return const _RoleContent(
-          title: 'Donor workspace',
-          description:
-              'Discover verified charities, support help requests, and follow your giving history transparently.',
+        return _RoleContent(
+          title: l10n.t('donor_workspace'),
+          description: l10n.t('donor_workspace_description'),
           icon: Icons.favorite_border,
           modules: [
-            _ModuleItem(Icons.volunteer_activism_outlined, 'Give help'),
-            _ModuleItem(Icons.campaign_outlined, 'Campaigns'),
-            _ModuleItem(Icons.history, 'Donation history'),
+            _ModuleItem(Icons.volunteer_activism_outlined, l10n.t('give_help')),
+            _ModuleItem(Icons.campaign_outlined, l10n.t('campaigns')),
+            _ModuleItem(Icons.history, l10n.t('donation_history')),
           ],
         );
     }

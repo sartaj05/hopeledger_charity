@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/recurring_models.dart';
 import '../data/recurring_repository.dart';
@@ -56,18 +57,21 @@ class _RecurringDonationsPageState
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Cancel recurring donation?'),
+          title: Text(context.l10n.t('cancel_recurring_title')),
           content: Text(
-            'Future ${donation.frequencyLabel.toLowerCase()} contributions to ${donation.targetName} will stop.',
+            context.l10n.format('cancel_future_message', {
+              'frequency': donation.frequencyLabel.toLowerCase(),
+              'target': donation.targetName,
+            }),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Keep it'),
+              child: Text(context.l10n.t('keep_it')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Cancel schedule'),
+              child: Text(context.l10n.t('cancel_schedule')),
             ),
           ],
         ),
@@ -94,7 +98,9 @@ class _RecurringDonationsPageState
             if (item.id == updated.id) updated else item,
         ];
         _busyId = null;
-        _success = 'Recurring donation ${updated.statusLabel.toLowerCase()}.';
+        _success = context.l10n.format('recurring_updated', {
+          'status': updated.statusLabel.toLowerCase(),
+        });
       });
     } on RecurringDonationFailure catch (error) {
       if (!mounted) return;
@@ -107,12 +113,13 @@ class _RecurringDonationsPageState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Recurring donations'),
+        title: Text(l10n.t('recurring_title')),
         actions: [
           IconButton(
-            tooltip: 'Refresh recurring donations',
+            tooltip: l10n.t('refresh_recurring'),
             onPressed: _loading ? null : _loadDonations,
             icon: const Icon(Icons.refresh),
           ),
@@ -130,13 +137,13 @@ class _RecurringDonationsPageState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Keep your support going',
+                      l10n.t('keep_support_going'),
                       style: Theme.of(context).textTheme.headlineMedium
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Review, pause, resume, or cancel the recurring donations you have authorized through Razorpay.',
+                      l10n.t('recurring_description'),
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: Colors.blueGrey.shade700,
                         height: 1.45,
@@ -192,6 +199,7 @@ class _RecurringDonationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final canManage = !donation.isPending && !donation.isInactive;
     return Card(
       child: Padding(
@@ -223,14 +231,12 @@ class _RecurringDonationCard extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '${donation.successfulChargeCount} successful charge${donation.successfulChargeCount == 1 ? '' : 's'}${donation.nextChargeAt == null ? '' : ' · next charge ${_date(donation.nextChargeAt)}'}',
+              '${l10n.format(donation.successfulChargeCount == 1 ? 'successful_charge_one' : 'successful_charge_many', {'count': donation.successfulChargeCount})}${donation.nextChargeAt == null ? '' : ' · ${l10n.format('next_charge', {'date': _date(donation.nextChargeAt)})}'}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             if (donation.isPending) ...[
               const SizedBox(height: 12),
-              const Text(
-                'Authorization is waiting for confirmation. Complete the Razorpay checkout from the campaign page.',
-              ),
+              Text(l10n.t('authorization_pending')),
             ],
             if (canManage) ...[
               const SizedBox(height: 14),
@@ -242,13 +248,13 @@ class _RecurringDonationCard extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: busy ? null : () => onAction('pause'),
                       icon: const Icon(Icons.pause_circle_outline),
-                      label: const Text('Pause'),
+                      label: Text(l10n.t('pause')),
                     ),
                   if (donation.isPaused)
                     FilledButton.tonalIcon(
                       onPressed: busy ? null : () => onAction('resume'),
                       icon: const Icon(Icons.play_circle_outline),
-                      label: const Text('Resume'),
+                      label: Text(l10n.t('resume')),
                     ),
                   OutlinedButton.icon(
                     onPressed: busy ? null : () => onAction('cancel'),
@@ -259,7 +265,7 @@ class _RecurringDonationCard extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.cancel_outlined),
-                    label: const Text('Cancel'),
+                    label: Text(l10n.t('cancel')),
                   ),
                 ],
               ),
@@ -283,7 +289,7 @@ class _StatusChip extends StatelessWidget {
         ? Theme.of(context).colorScheme.primaryContainer
         : Theme.of(context).colorScheme.surfaceContainerHighest;
     return Semantics(
-      label: 'Recurring donation status',
+      label: context.l10n.t('recurring_status'),
       value: donation.statusLabel,
       child: Chip(
         avatar: Icon(
@@ -310,14 +316,14 @@ class _EmptyRecurringState extends StatelessWidget {
             const Icon(Icons.autorenew_outlined, size: 48),
             const SizedBox(height: 12),
             Text(
-              'No recurring donations yet',
+              context.l10n.t('no_recurring'),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Choose the recurring option when donating to a campaign to keep your support going.',
+            Text(
+              context.l10n.t('no_recurring_description'),
               textAlign: TextAlign.center,
             ),
           ],

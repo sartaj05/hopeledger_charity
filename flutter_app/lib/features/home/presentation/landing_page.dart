@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/app_config.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/language_button.dart';
 
 class LandingPage extends StatelessWidget {
   const LandingPage({super.key});
@@ -90,6 +92,8 @@ class _BrandHeader extends StatelessWidget {
               letterSpacing: -0.4,
             ),
           ),
+          const Spacer(),
+          const LanguageButton(),
         ],
       ),
     );
@@ -104,6 +108,7 @@ class _HeroCopy extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
+    final l10n = context.l10n;
 
     return Padding(
       padding: EdgeInsets.only(top: isWide ? 28 : 0),
@@ -111,7 +116,7 @@ class _HeroCopy extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Trusted giving, built around transparency.',
+            l10n.t('trusted_giving'),
             style: textTheme.displaySmall?.copyWith(
               fontWeight: FontWeight.w800,
               height: 1.08,
@@ -120,7 +125,7 @@ class _HeroCopy extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'HopeLedger brings donors, charities, and administrators into one secure workflow for meaningful help and accountable impact.',
+            l10n.t('landing_description'),
             style: textTheme.bodyLarge?.copyWith(
               color: Colors.blueGrey.shade700,
               height: 1.55,
@@ -130,31 +135,31 @@ class _HeroCopy extends StatelessWidget {
           FilledButton.icon(
             onPressed: () => context.go('/login'),
             icon: const Icon(Icons.arrow_forward),
-            label: const Text('Continue to sign in'),
+            label: Text(l10n.t('continue_sign_in')),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () => context.go('/charities'),
             icon: const Icon(Icons.volunteer_activism_outlined),
-            label: const Text('Explore approved charities'),
+            label: Text(l10n.t('explore_charities')),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () => context.go('/campaigns'),
             icon: const Icon(Icons.campaign_outlined),
-            label: const Text('Explore public campaigns'),
+            label: Text(l10n.t('explore_campaigns')),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () => context.go('/ledger'),
             icon: const Icon(Icons.receipt_long_outlined),
-            label: const Text('View public donation ledger'),
+            label: Text(l10n.t('view_public_ledger')),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () => context.go('/impact'),
             icon: const Icon(Icons.insights_outlined),
-            label: const Text('See our impact report'),
+            label: Text(l10n.t('see_impact_report')),
           ),
         ],
       ),
@@ -168,6 +173,7 @@ class _TrustCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
 
     return Card(
       child: Padding(
@@ -189,14 +195,14 @@ class _TrustCard extends StatelessWidget {
             ),
             const SizedBox(height: 24),
             Text(
-              'A clearer path from need to impact',
+              l10n.t('clearer_path'),
               style: Theme.of(
                 context,
               ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
             Text(
-              'The mobile client will use the same Django permissions, verification rules, payment flows, and audit trail as the existing web platform.',
+              l10n.t('landing_trust'),
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color: Colors.blueGrey.shade700,
                 height: 1.55,
@@ -214,6 +220,7 @@ class _FoundationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -223,14 +230,14 @@ class _FoundationCard extends StatelessWidget {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             Text(
-              'Flutter foundation',
+              l10n.t('flutter_foundation'),
               style: Theme.of(
                 context,
               ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
             ),
-            const _FoundationChip(label: 'Django API ready'),
-            const _FoundationChip(label: 'Secure token storage'),
-            const _FoundationChip(label: 'Feature routing ready'),
+            _FoundationChip(label: l10n.t('django_api_ready')),
+            _FoundationChip(label: l10n.t('secure_token_storage')),
+            _FoundationChip(label: l10n.t('feature_routing_ready')),
           ],
         ),
       ),
