@@ -1,6 +1,7 @@
 import hmac
 import hashlib
 import uuid
+from datetime import timedelta
 
 import razorpay
 from django.conf import settings
@@ -10,7 +11,12 @@ from django.utils import timezone
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.help_requests.models import HelpRequest
 
-from .models import Donation, DonationTransaction, PublicLedgerEntry
+from .models import (
+    Donation,
+    DonationTransaction,
+    PublicLedgerEntry,
+    RecurringDonation,
+)
 
 
 def get_razorpay_client():
@@ -37,6 +43,7 @@ def create_pending_donation(*, user, validated_data):
     validated_data.pop("help_request_id", None)
     validated_data.pop("charity_id", None)
     validated_data.pop("campaign_id", None)
+    validated_data.pop("donor_pan_number", None)
 
     donation = Donation.objects.create(
         donor=user,
@@ -99,6 +106,108 @@ def create_razorpay_order_for_donation(donation):
     return order
 
 
+def create_pending_recurring_donation(*, user, validated_data):
+    frequency = validated_data.pop("frequency")
+    help_request = validated_data.pop("help_request", None)
+    charity = validated_data.pop("charity", None)
+    campaign = validated_data.pop("campaign", None)
+
+    validated_data.pop("help_request_id", None)
+    validated_data.pop("charity_id", None)
+    validated_data.pop("campaign_id", None)
+    validated_data.pop("donor_pan_number", None)
+
+    with transaction.atomic():
+        recurring = RecurringDonation.objects.create(
+            donor=user,
+            frequency=frequency,
+            help_request=help_request,
+            charity=charity,
+            campaign=campaign,
+            **validated_data,
+        )
+        donation = Donation.objects.create(
+            donor=user,
+            donation_type=recurring.donation_type,
+            help_request=help_request,
+            charity=charity,
+            campaign=campaign,
+            amount=recurring.amount,
+            message=recurring.message,
+            is_anonymous=recurring.is_anonymous,
+            is_public=recurring.is_public,
+            recurring_donation=recurring,
+            status=Donation.DonationStatus.PENDING,
+        )
+        DonationTransaction.objects.create(
+            donation=donation,
+            gateway_provider=DonationTransaction.GatewayProvider.RAZORPAY,
+        )
+
+    return recurring
+
+
+def recurring_gateway_period(frequency):
+    if frequency == RecurringDonation.Frequency.YEARLY:
+        return "yearly", 1
+    return "monthly", 1
+
+
+def create_razorpay_subscription_for_recurring(recurring):
+    client = get_razorpay_client()
+    period, interval = recurring_gateway_period(recurring.frequency)
+    plan = client.plan.create(
+        data={
+            "period": period,
+            "interval": interval,
+            "item": {
+                "name": f"HopeLedger {recurring.get_frequency_display()} donation",
+                "amount": amount_to_paise(recurring.amount),
+                "currency": settings.RAZORPAY_CURRENCY,
+                "description": f"Recurring support for {recurring.receiver_name}",
+            },
+            "notes": {
+                "recurring_donation_id": str(recurring.id),
+                "donor_id": str(recurring.donor_id),
+            },
+        }
+    )
+    subscription = client.subscription.create(
+        data={
+            "plan_id": plan.get("id"),
+            "total_count": getattr(settings, "RAZORPAY_RECURRING_TOTAL_COUNT", 120),
+            "quantity": 1,
+            "customer_notify": 1,
+            "notes": {
+                "recurring_donation_id": str(recurring.id),
+                "donor_id": str(recurring.donor_id),
+                "donation_type": recurring.donation_type,
+            },
+        }
+    )
+
+    if not plan.get("id") or not subscription.get("id"):
+        raise ValueError("Razorpay returned an incomplete recurring subscription.")
+
+    recurring.gateway_plan_id = plan["id"]
+    recurring.gateway_subscription_id = subscription["id"]
+    recurring.gateway_response = {"plan": plan, "subscription": subscription}
+    recurring.save(
+        update_fields=[
+            "gateway_plan_id",
+            "gateway_subscription_id",
+            "gateway_response",
+            "updated_at",
+        ]
+    )
+    recurring.installment_donations.filter(
+        status=Donation.DonationStatus.PENDING
+    ).update(
+        updated_at=timezone.now(),
+    )
+    return subscription
+
+
 def verify_razorpay_signature(*, order_id, payment_id, signature):
     message = f"{order_id}|{payment_id}".encode("utf-8")
     secret = settings.RAZORPAY_KEY_SECRET.encode("utf-8")
@@ -110,6 +219,215 @@ def verify_razorpay_signature(*, order_id, payment_id, signature):
     ).hexdigest()
 
     return hmac.compare_digest(generated_signature, signature)
+
+
+def verify_razorpay_subscription_signature(
+    *, subscription_id, payment_id, signature
+):
+    message = f"{payment_id}|{subscription_id}".encode("utf-8")
+    secret = settings.RAZORPAY_KEY_SECRET.encode("utf-8")
+    generated_signature = hmac.new(
+        secret,
+        message,
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(generated_signature, signature)
+
+
+def mark_recurring_donation_authorized(
+    *, recurring, payment_id, signature, raw_response=None
+):
+    with transaction.atomic():
+        recurring = RecurringDonation.objects.select_for_update().get(pk=recurring.pk)
+        if recurring.status == RecurringDonation.Status.CANCELLED:
+            raise ValueError("This recurring donation has been cancelled.")
+
+        if recurring.status == RecurringDonation.Status.ACTIVE:
+            existing_donation = (
+                recurring.installment_donations.filter(
+                    status=Donation.DonationStatus.SUCCESS,
+                )
+                .order_by("created_at")
+                .first()
+            )
+            if existing_donation:
+                return recurring, existing_donation
+
+        initial_donation = (
+            recurring.installment_donations.select_related("transaction")
+            .filter(status=Donation.DonationStatus.PENDING)
+            .order_by("created_at")
+            .first()
+        )
+        if not initial_donation:
+            raise ValueError("Recurring donation authorization record was not found.")
+
+        initial_donation = mark_donation_successful_after_payment(
+            donation=initial_donation,
+            gateway_payment_id=payment_id,
+            gateway_signature=signature,
+            raw_response=raw_response,
+        )
+        now = timezone.now()
+        recurring.status = RecurringDonation.Status.ACTIVE
+        recurring.authorization_payment_id = payment_id
+        recurring.authorized_at = recurring.authorized_at or now
+        recurring.last_charge_at = initial_donation.donated_at or now
+        recurring.next_charge_at = now + timedelta(
+            days=365 if recurring.frequency == RecurringDonation.Frequency.YEARLY else 30
+        )
+        recurring.successful_charge_count = max(recurring.successful_charge_count, 1)
+        recurring.save(
+            update_fields=[
+                "status",
+                "authorization_payment_id",
+                "authorized_at",
+                "last_charge_at",
+                "next_charge_at",
+                "successful_charge_count",
+                "updated_at",
+            ]
+        )
+    return recurring, initial_donation
+
+
+def record_recurring_charge(*, recurring, payment_id, raw_response):
+    if not payment_id:
+        raise ValueError("Recurring charge payment ID is missing.")
+
+    with transaction.atomic():
+        recurring = RecurringDonation.objects.select_for_update().get(pk=recurring.pk)
+        existing_transaction = DonationTransaction.objects.filter(
+            gateway_payment_id=payment_id,
+        ).select_related("donation").first()
+        if existing_transaction:
+            return recurring, existing_transaction.donation
+
+        if recurring.status not in {
+            RecurringDonation.Status.PENDING,
+            RecurringDonation.Status.ACTIVE,
+            RecurringDonation.Status.PAST_DUE,
+        }:
+            raise ValueError("This recurring donation is not active.")
+
+        donation = (
+            recurring.installment_donations.filter(
+                status=Donation.DonationStatus.PENDING,
+            )
+            .order_by("created_at")
+            .first()
+        )
+        if donation is None or recurring.successful_charge_count > 0:
+            donation = Donation.objects.create(
+                donor=recurring.donor,
+                donation_type=recurring.donation_type,
+                help_request=recurring.help_request,
+                charity=recurring.charity,
+                campaign=recurring.campaign,
+                amount=recurring.amount,
+                message=recurring.message,
+                is_anonymous=recurring.is_anonymous,
+                is_public=recurring.is_public,
+                recurring_donation=recurring,
+                status=Donation.DonationStatus.PENDING,
+            )
+            DonationTransaction.objects.create(
+                donation=donation,
+                gateway_provider=DonationTransaction.GatewayProvider.RAZORPAY,
+                gateway_payment_id=payment_id,
+                raw_response=raw_response or {},
+            )
+        else:
+            donation.transaction.gateway_payment_id = payment_id
+            donation.transaction.raw_response = raw_response or {}
+            donation.transaction.save(
+                update_fields=["gateway_payment_id", "raw_response", "updated_at"]
+            )
+        donation = mark_donation_successful_after_payment(
+            donation=donation,
+            gateway_payment_id=payment_id,
+            gateway_signature="subscription-webhook-verified",
+            raw_response=raw_response,
+        )
+        now = timezone.now()
+        recurring.status = RecurringDonation.Status.ACTIVE
+        recurring.last_charge_at = donation.donated_at or now
+        recurring.next_charge_at = now + timedelta(
+            days=365 if recurring.frequency == RecurringDonation.Frequency.YEARLY else 30
+        )
+        recurring.successful_charge_count += 1
+        recurring.save(
+            update_fields=[
+                "status",
+                "last_charge_at",
+                "next_charge_at",
+                "successful_charge_count",
+                "updated_at",
+            ]
+        )
+    return recurring, donation
+
+
+def mark_recurring_charge_failed(*, recurring, raw_response=None):
+    recurring.status = RecurringDonation.Status.PAST_DUE
+    recurring.failed_charge_count += 1
+    recurring.gateway_response = {
+        **(recurring.gateway_response or {}),
+        "last_charge_failure": raw_response or {},
+    }
+    recurring.save(
+        update_fields=[
+            "status",
+            "failed_charge_count",
+            "gateway_response",
+            "updated_at",
+        ]
+    )
+    return recurring
+
+
+def update_razorpay_subscription(recurring, action):
+    if not recurring.gateway_subscription_id:
+        if action == "cancel":
+            recurring.status = RecurringDonation.Status.CANCELLED
+            recurring.cancelled_at = timezone.now()
+            recurring.save(update_fields=["status", "cancelled_at", "updated_at"])
+            return recurring
+        raise ValueError("Razorpay subscription is not ready yet.")
+
+    client = get_razorpay_client()
+    if action == "pause":
+        response = client.subscription.pause(
+            recurring.gateway_subscription_id,
+            {"pause_at": "now"},
+        )
+        recurring.status = RecurringDonation.Status.PAUSED
+        recurring.paused_at = timezone.now()
+    elif action == "resume":
+        response = client.subscription.resume(
+            recurring.gateway_subscription_id,
+            {"resume_at": "now"},
+        )
+        recurring.status = RecurringDonation.Status.ACTIVE
+        recurring.paused_at = None
+    elif action == "cancel":
+        response = client.subscription.cancel(
+            recurring.gateway_subscription_id,
+            {"cancel_at_cycle_end": 0},
+        )
+        recurring.status = RecurringDonation.Status.CANCELLED
+        recurring.cancelled_at = timezone.now()
+    else:
+        raise ValueError("Unsupported recurring donation action.")
+
+    recurring.gateway_response = {
+        **(recurring.gateway_response or {}),
+        f"last_{action}": response,
+    }
+    recurring.save(
+        update_fields=["status", "paused_at", "cancelled_at", "gateway_response", "updated_at"]
+    )
+    return recurring
 
 
 def verify_razorpay_webhook_signature(*, payload, signature):

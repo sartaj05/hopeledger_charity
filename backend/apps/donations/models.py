@@ -82,6 +82,14 @@ class Donation(TimeStampedModel):
     donated_at = models.DateTimeField(blank=True, null=True)
     refunded_at = models.DateTimeField(blank=True, null=True)
 
+    recurring_donation = models.ForeignKey(
+        "RecurringDonation",
+        on_delete=models.SET_NULL,
+        related_name="installment_donations",
+        blank=True,
+        null=True,
+    )
+
     is_anonymous = models.BooleanField(default=False)
     is_public = models.BooleanField(default=True)
 
@@ -133,6 +141,113 @@ class Donation(TimeStampedModel):
             return "Charity Campaign"
 
         return "Unknown"
+
+
+class RecurringDonation(TimeStampedModel):
+    class Frequency(models.TextChoices):
+        MONTHLY = "MONTHLY", "Monthly"
+        YEARLY = "YEARLY", "Yearly"
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending authorization"
+        ACTIVE = "ACTIVE", "Active"
+        PAUSED = "PAUSED", "Paused"
+        CANCELLED = "CANCELLED", "Cancelled"
+        COMPLETED = "COMPLETED", "Completed"
+        PAST_DUE = "PAST_DUE", "Past due"
+
+    donor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="recurring_donations",
+    )
+
+    donation_type = models.CharField(
+        max_length=30,
+        choices=Donation.DonationType.choices,
+    )
+
+    help_request = models.ForeignKey(
+        HelpRequest,
+        on_delete=models.SET_NULL,
+        related_name="recurring_donations",
+        blank=True,
+        null=True,
+    )
+
+    charity = models.ForeignKey(
+        CharityOrganization,
+        on_delete=models.SET_NULL,
+        related_name="recurring_donations",
+        blank=True,
+        null=True,
+    )
+
+    campaign = models.ForeignKey(
+        CharityCampaign,
+        on_delete=models.SET_NULL,
+        related_name="recurring_donations",
+        blank=True,
+        null=True,
+    )
+
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    frequency = models.CharField(max_length=20, choices=Frequency.choices)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+
+    is_anonymous = models.BooleanField(default=False)
+    is_public = models.BooleanField(default=True)
+    message = models.TextField(blank=True, default="")
+
+    gateway_plan_id = models.CharField(max_length=255, blank=True, default="")
+    gateway_subscription_id = models.CharField(
+        max_length=255,
+        blank=True,
+        null=True,
+        unique=True,
+    )
+    authorization_payment_id = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+    )
+    gateway_response = models.JSONField(default=dict, blank=True)
+
+    authorized_at = models.DateTimeField(blank=True, null=True)
+    next_charge_at = models.DateTimeField(blank=True, null=True)
+    last_charge_at = models.DateTimeField(blank=True, null=True)
+    paused_at = models.DateTimeField(blank=True, null=True)
+    cancelled_at = models.DateTimeField(blank=True, null=True)
+    successful_charge_count = models.PositiveIntegerField(default=0)
+    failed_charge_count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        verbose_name = "Recurring Donation"
+        verbose_name_plural = "Recurring Donations"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["donor", "status", "created_at"]),
+            models.Index(fields=["gateway_subscription_id"]),
+            models.Index(fields=["status", "next_charge_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.donor_id} - {self.amount} {self.frequency}"
+
+    @property
+    def receiver_name(self):
+        if self.donation_type == Donation.DonationType.HELP_REQUEST and self.help_request:
+            return self.help_request.full_name
+        if self.donation_type == Donation.DonationType.CHARITY and self.charity:
+            return self.charity.organization_name
+        if self.donation_type == Donation.DonationType.CAMPAIGN and self.campaign:
+            return self.campaign.title
+        return "Unknown Receiver"
 
 
 class DonationTransaction(TimeStampedModel):

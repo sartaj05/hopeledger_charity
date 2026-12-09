@@ -9,11 +9,13 @@ class PaymentGatewaySuccess {
     required this.orderId,
     required this.paymentId,
     required this.signature,
+    this.subscriptionId = '',
   });
 
   final String orderId;
   final String paymentId;
   final String signature;
+  final String subscriptionId;
 }
 
 class RazorpayGateway {
@@ -21,9 +23,10 @@ class RazorpayGateway {
 
   void open({
     required String keyId,
-    required int amountInMinorUnits,
+    int? amountInMinorUnits,
     required String currency,
-    required String orderId,
+    String? orderId,
+    String? subscriptionId,
     required String description,
     required String donorName,
     required String donorEmail,

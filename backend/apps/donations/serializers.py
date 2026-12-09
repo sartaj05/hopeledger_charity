@@ -8,8 +8,13 @@ from rest_framework import serializers
 from apps.accounts.models import User
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.help_requests.models import HelpRequest
-from .services import create_pending_donation
-from .models import Donation, DonationTransaction, PublicLedgerEntry
+from .services import create_pending_donation, create_pending_recurring_donation
+from .models import (
+    Donation,
+    DonationTransaction,
+    PublicLedgerEntry,
+    RecurringDonation,
+)
 
 
 class DonationCreateSerializer(serializers.Serializer):
@@ -360,6 +365,62 @@ class RazorpayOrderCreateSerializer(DonationCreateSerializer):
         )
 
         return donation
+
+
+class RecurringDonationCreateSerializer(DonationCreateSerializer):
+    frequency = serializers.ChoiceField(choices=RecurringDonation.Frequency.choices)
+
+    def create(self, validated_data):
+        request = self.context["request"]
+        return create_pending_recurring_donation(
+            user=request.user,
+            validated_data=validated_data,
+        )
+
+
+class RecurringDonationSerializer(serializers.ModelSerializer):
+    target_name = serializers.CharField(source="receiver_name", read_only=True)
+    frequency_label = serializers.CharField(
+        source="get_frequency_display", read_only=True
+    )
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+
+    class Meta:
+        model = RecurringDonation
+        fields = (
+            "id",
+            "donation_type",
+            "target_name",
+            "amount",
+            "frequency",
+            "frequency_label",
+            "status",
+            "status_label",
+            "next_charge_at",
+            "last_charge_at",
+            "authorized_at",
+            "successful_charge_count",
+            "failed_charge_count",
+            "created_at",
+        )
+
+
+class RazorpayRecurringVerifySerializer(serializers.Serializer):
+    recurring_donation_id = serializers.IntegerField()
+    razorpay_subscription_id = serializers.CharField(max_length=255)
+    razorpay_payment_id = serializers.CharField(max_length=255)
+    razorpay_signature = serializers.CharField(max_length=500)
+
+    def validate_recurring_donation_id(self, value):
+        request = self.context.get("request")
+        recurring = RecurringDonation.objects.filter(
+            id=value,
+            donor=request.user,
+        ).first()
+        if not recurring:
+            raise serializers.ValidationError("Recurring donation not found.")
+        self.context["recurring_donation"] = recurring
+        return value
 
 
 class RazorpayPaymentVerifySerializer(serializers.Serializer):

@@ -16,6 +16,11 @@ from .views import (
     RazorpayPaymentRetryAPIView,
     RazorpayPaymentVerifyAPIView,
     RazorpayWebhookAPIView,
+    RazorpayRecurringVerifyAPIView,
+    RecurringDonationCancelAPIView,
+    RecurringDonationListCreateAPIView,
+    RecurringDonationPauseAPIView,
+    RecurringDonationResumeAPIView,
     RefundDonationAPIView,
     MyDonationExportAPIView,
     SuperAdminDonationListAPIView,
@@ -56,6 +61,33 @@ urlpatterns = [
         "razorpay/webhook/",
         RazorpayWebhookAPIView.as_view(),
         name="razorpay_webhook",
+    ),
+
+    # Recurring donation subscriptions
+    path(
+        "recurring/",
+        RecurringDonationListCreateAPIView.as_view(),
+        name="recurring_donations",
+    ),
+    path(
+        "recurring/verify/",
+        RazorpayRecurringVerifyAPIView.as_view(),
+        name="recurring_donation_verify",
+    ),
+    path(
+        "recurring/<int:pk>/pause/",
+        RecurringDonationPauseAPIView.as_view(),
+        name="recurring_donation_pause",
+    ),
+    path(
+        "recurring/<int:pk>/resume/",
+        RecurringDonationResumeAPIView.as_view(),
+        name="recurring_donation_resume",
+    ),
+    path(
+        "recurring/<int:pk>/cancel/",
+        RecurringDonationCancelAPIView.as_view(),
+        name="recurring_donation_cancel",
     ),
 
     # User donation APIs

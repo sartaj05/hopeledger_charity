@@ -49,6 +49,11 @@ class DonorDashboardPage extends ConsumerWidget {
                   icon: Icons.receipt_long_outlined,
                 ),
                 WorkspaceMenuEntry(
+                  value: '/user/recurring-donations',
+                  label: 'Recurring donations',
+                  icon: Icons.autorenew_outlined,
+                ),
+                WorkspaceMenuEntry(
                   value: '/ledger',
                   label: 'Public ledger',
                   icon: Icons.public_outlined,
@@ -81,6 +86,11 @@ class DonorDashboardPage extends ConsumerWidget {
               tooltip: 'Donation history',
               onPressed: () => context.go('/user/donations'),
               icon: const Icon(Icons.receipt_long_outlined),
+            ),
+            IconButton(
+              tooltip: 'Recurring donations',
+              onPressed: () => context.go('/user/recurring-donations'),
+              icon: const Icon(Icons.autorenew_outlined),
             ),
             IconButton(
               tooltip: 'Public ledger',
@@ -221,6 +231,16 @@ class _DashboardContent extends StatelessWidget {
                           onPressed: () => context.go('/user/donations'),
                           icon: const Icon(Icons.receipt_long_outlined),
                           label: const Text('View full history and receipts'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              context.go('/user/recurring-donations'),
+                          icon: const Icon(Icons.autorenew_outlined),
+                          label: const Text('Manage recurring donations'),
                         ),
                       ),
                     ],

@@ -11,11 +11,13 @@ class PaymentGatewaySuccess {
     required this.orderId,
     required this.paymentId,
     required this.signature,
+    this.subscriptionId = '',
   });
 
   final String orderId;
   final String paymentId;
   final String signature;
+  final String subscriptionId;
 }
 
 class RazorpayGateway {
@@ -33,9 +35,10 @@ class RazorpayGateway {
 
   void open({
     required String keyId,
-    required int amountInMinorUnits,
+    int? amountInMinorUnits,
     required String currency,
-    required String orderId,
+    String? orderId,
+    String? subscriptionId,
     required String description,
     required String donorName,
     required String donorEmail,
@@ -49,11 +52,9 @@ class RazorpayGateway {
 
     final options = <String, dynamic>{
       'key': keyId,
-      'amount': amountInMinorUnits,
       'currency': currency,
       'name': 'HopeLedger',
       'description': description,
-      'order_id': orderId,
       'prefill': {
         'name': donorName,
         'email': donorEmail,
@@ -62,6 +63,12 @@ class RazorpayGateway {
       'notes': notes,
       'theme': {'color': '#1d4ed8'},
     };
+    if (subscriptionId != null && subscriptionId.isNotEmpty) {
+      options['subscription_id'] = subscriptionId;
+    } else {
+      options['amount'] = amountInMinorUnits;
+      options['order_id'] = orderId;
+    }
 
     try {
       _razorpay.open(options);
@@ -86,6 +93,8 @@ class RazorpayGateway {
           orderId: response.orderId ?? '',
           paymentId: response.paymentId ?? '',
           signature: response.signature ?? '',
+          subscriptionId:
+              response.data?['razorpay_subscription_id']?.toString() ?? '',
         ),
       ),
     );

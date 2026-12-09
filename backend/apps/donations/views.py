@@ -29,6 +29,7 @@ from .models import (
     DonationTransaction,
     PublicLedgerEntry,
     RazorpayWebhookEvent,
+    RecurringDonation,
 )
 from .serializers import (
     DonationCreateSerializer,
@@ -36,6 +37,9 @@ from .serializers import (
     DonationListSerializer,
     DonationRecordSerializer,
     PublicLedgerSerializer,
+    RecurringDonationCreateSerializer,
+    RecurringDonationSerializer,
+    RazorpayRecurringVerifySerializer,
 )
 
 from django.conf import settings
@@ -69,13 +73,19 @@ from .serializers import (
 from .services import (
     amount_to_paise,
     create_razorpay_order_for_donation,
+    create_razorpay_subscription_for_recurring,
     mark_donation_failed_after_payment,
     mark_donation_successful_after_payment,
     verify_razorpay_signature,
+    verify_razorpay_subscription_signature,
     refund_donation,
     reconcile_pending_donation_payment,
     reconcile_razorpay_payment,
     verify_razorpay_webhook_signature,
+    mark_recurring_donation_authorized,
+    mark_recurring_charge_failed,
+    record_recurring_charge,
+    update_razorpay_subscription,
 )
 
 
@@ -1096,6 +1106,207 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
         )
 
 
+class RecurringDonationListCreateAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        recurring = (
+            RecurringDonation.objects.filter(donor=request.user)
+            .select_related("help_request", "charity", "campaign")
+            .order_by("-created_at")
+        )
+        return Response(
+            {"results": RecurringDonationSerializer(recurring, many=True).data},
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request):
+        serializer = RecurringDonationCreateSerializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        recurring = serializer.save()
+
+        try:
+            subscription = create_razorpay_subscription_for_recurring(recurring)
+        except Exception as exc:
+            create_audit_log(
+                request=request,
+                target=recurring,
+                action_type=AuditLog.ActionType.PAYMENT_GATEWAY_FAILED,
+                severity=AuditLog.Severity.CRITICAL,
+                message=f"Recurring subscription creation failed for schedule {recurring.id}.",
+                metadata={
+                    "recurring_donation_id": recurring.id,
+                    "gateway": "RAZORPAY",
+                    "error_type": exc.__class__.__name__,
+                },
+            )
+            return Response(
+                {
+                    "message": "Unable to start recurring authorization. Please try again.",
+                    "recurring_donation": RecurringDonationSerializer(recurring).data,
+                },
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        create_audit_log(
+            request=request,
+            target=recurring,
+            action_type=AuditLog.ActionType.PAYMENT_ORDER_CREATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Recurring Razorpay subscription was created for schedule {recurring.id}.",
+            metadata={
+                "recurring_donation_id": recurring.id,
+                "gateway_subscription_id": subscription.get("id"),
+                "gateway_plan_id": recurring.gateway_plan_id,
+            },
+        )
+        return Response(
+            {
+                "message": "Recurring authorization is ready.",
+                "key_id": settings.RAZORPAY_KEY_ID,
+                "subscription": {
+                    "id": subscription.get("id"),
+                    "status": subscription.get("status"),
+                },
+                "recurring_donation": RecurringDonationSerializer(recurring).data,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class RazorpayRecurringVerifyAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = RazorpayRecurringVerifySerializer(
+            data=request.data,
+            context={"request": request},
+        )
+        serializer.is_valid(raise_exception=True)
+        recurring = serializer.context["recurring_donation"]
+        subscription_id = serializer.validated_data["razorpay_subscription_id"]
+        payment_id = serializer.validated_data["razorpay_payment_id"]
+        signature = serializer.validated_data["razorpay_signature"]
+
+        if recurring.gateway_subscription_id != subscription_id:
+            return Response(
+                {"message": "Razorpay subscription does not match this schedule."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if not verify_razorpay_subscription_signature(
+            subscription_id=subscription_id,
+            payment_id=payment_id,
+            signature=signature,
+        ):
+            create_audit_log(
+                request=request,
+                target=recurring,
+                action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=f"Recurring authorization signature failed for schedule {recurring.id}.",
+                metadata={"recurring_donation_id": recurring.id},
+            )
+            return Response(
+                {"message": "Recurring authorization could not be verified."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            recurring, donation = mark_recurring_donation_authorized(
+                recurring=recurring,
+                payment_id=payment_id,
+                signature=signature,
+                raw_response={
+                    "razorpay_subscription_id": subscription_id,
+                    "razorpay_payment_id": payment_id,
+                },
+            )
+        except ValueError as exc:
+            return Response({"message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response(
+            {
+                "message": "Recurring donation activated successfully.",
+                "recurring_donation": RecurringDonationSerializer(recurring).data,
+                "donation": DonationRecordSerializer(donation).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class RecurringDonationActionAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+    action = None
+
+    def post(self, request, pk):
+        recurring = generics.get_object_or_404(
+            RecurringDonation.objects.select_related(
+                "help_request", "charity", "campaign"
+            ),
+            pk=pk,
+            donor=request.user,
+        )
+        if self.action == "pause" and recurring.status != RecurringDonation.Status.ACTIVE:
+            return Response(
+                {"message": "Only an active recurring donation can be paused."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if self.action == "resume" and recurring.status != RecurringDonation.Status.PAUSED:
+            return Response(
+                {"message": "Only a paused recurring donation can be resumed."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if self.action == "cancel" and recurring.status in {
+            RecurringDonation.Status.CANCELLED,
+            RecurringDonation.Status.COMPLETED,
+        }:
+            return Response(
+                {
+                    "message": "This recurring donation is already inactive.",
+                    "recurring_donation": RecurringDonationSerializer(recurring).data,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        try:
+            recurring = update_razorpay_subscription(recurring, self.action)
+        except Exception:
+            return Response(
+                {"message": "Unable to update the recurring donation right now."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        action_message = {
+            "pause": "paused",
+            "resume": "resumed",
+            "cancel": "cancelled",
+        }[self.action]
+
+        return Response(
+            {
+                "message": f"Recurring donation {action_message} successfully.",
+                "recurring_donation": RecurringDonationSerializer(recurring).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class RecurringDonationPauseAPIView(RecurringDonationActionAPIView):
+    action = "pause"
+
+
+class RecurringDonationResumeAPIView(RecurringDonationActionAPIView):
+    action = "resume"
+
+
+class RecurringDonationCancelAPIView(RecurringDonationActionAPIView):
+    action = "cancel"
+
+
 class RazorpayPaymentRetryAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1567,8 +1778,10 @@ class RazorpayWebhookAPIView(APIView):
 
         event_name = event.get("event", "")
         payment = event.get("payload", {}).get("payment", {}).get("entity", {})
+        subscription = event.get("payload", {}).get("subscription", {}).get("entity", {})
         payment_id = payment.get("id")
         order_id = payment.get("order_id")
+        subscription_id = subscription.get("id") or payment.get("subscription_id")
         webhook_event, created = RazorpayWebhookEvent.objects.get_or_create(
             event_id=event_id,
             defaults={
@@ -1596,6 +1809,121 @@ class RazorpayWebhookAPIView(APIView):
                 "updated_at",
             ]
         )
+
+        recurring = (
+            RecurringDonation.objects.select_related(
+                "help_request", "charity", "campaign"
+            )
+            .filter(gateway_subscription_id=subscription_id)
+            .first()
+            if subscription_id
+            else None
+        )
+        recurring_events = {
+            "subscription.charged",
+            "subscription.pending",
+            "subscription.halted",
+            "subscription.paused",
+            "subscription.resumed",
+            "subscription.cancelled",
+            "subscription.completed",
+        }
+        if recurring and event_name in recurring_events:
+            webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.RECEIVED
+            try:
+                if event_name == "subscription.charged":
+                    try:
+                        payment_amount = int(payment.get("amount", 0))
+                    except (TypeError, ValueError):
+                        payment_amount = -1
+                    if (
+                        not payment_id
+                        or payment_amount != amount_to_paise(recurring.amount)
+                    ):
+                        raise ValueError(
+                            "Razorpay recurring charge did not match the scheduled amount."
+                        )
+                    recurring, donation = record_recurring_charge(
+                        recurring=recurring,
+                        payment_id=payment_id,
+                        raw_response=event,
+                    )
+                    webhook_event.donation_transaction = DonationTransaction.objects.filter(
+                        donation=donation
+                    ).first()
+                elif event_name == "subscription.pending":
+                    if recurring.status == RecurringDonation.Status.ACTIVE:
+                        recurring.status = RecurringDonation.Status.PAST_DUE
+                        recurring.save(update_fields=["status", "updated_at"])
+                elif event_name == "subscription.halted":
+                    recurring = mark_recurring_charge_failed(
+                        recurring=recurring,
+                        raw_response=event,
+                    )
+                else:
+                    status_map = {
+                        "subscription.paused": RecurringDonation.Status.PAUSED,
+                        "subscription.resumed": RecurringDonation.Status.ACTIVE,
+                        "subscription.cancelled": RecurringDonation.Status.CANCELLED,
+                        "subscription.completed": RecurringDonation.Status.COMPLETED,
+                    }
+                    recurring.status = status_map[event_name]
+                    if event_name == "subscription.paused":
+                        recurring.paused_at = timezone.now()
+                    elif event_name == "subscription.resumed":
+                        recurring.paused_at = None
+                    elif event_name == "subscription.cancelled":
+                        recurring.cancelled_at = timezone.now()
+                    recurring.gateway_response = {
+                        **(recurring.gateway_response or {}),
+                        "last_webhook": event,
+                    }
+                    recurring.save(
+                        update_fields=[
+                            "status",
+                            "paused_at",
+                            "cancelled_at",
+                            "gateway_response",
+                            "updated_at",
+                        ]
+                    )
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.PROCESSED
+                webhook_event.processed_at = timezone.now()
+                webhook_event.save(
+                    update_fields=[
+                        "donation_transaction",
+                        "processing_status",
+                        "processed_at",
+                        "updated_at",
+                    ]
+                )
+                return Response({"message": "Recurring webhook processed."}, status=200)
+            except ValueError as exc:
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.REJECTED
+                webhook_event.error_message = str(exc)
+                webhook_event.processed_at = timezone.now()
+                webhook_event.save(
+                    update_fields=[
+                        "processing_status",
+                        "error_message",
+                        "processed_at",
+                        "updated_at",
+                    ]
+                )
+                return Response(
+                    {"message": str(exc)},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            except Exception as exc:
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.FAILED
+                webhook_event.error_message = str(exc)
+                webhook_event.save(
+                    update_fields=["processing_status", "error_message", "updated_at"]
+                )
+                return Response(
+                    {"message": "Recurring webhook processing failed."},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
 
         transaction_lookup = Q()
         has_transaction_lookup = False

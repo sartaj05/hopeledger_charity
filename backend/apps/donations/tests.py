@@ -18,6 +18,7 @@ from .models import (
     DonationTransaction,
     PublicLedgerEntry,
     RazorpayWebhookEvent,
+    RecurringDonation,
 )
 from .services import (
     mark_donation_successful_after_payment,
@@ -556,3 +557,201 @@ class RazorpayPaymentTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response["Content-Type"], "application/pdf")
         self.assertTrue(response.content.startswith(b"%PDF"))
+
+    @override_settings(RAZORPAY_KEY_ID="test-key", RAZORPAY_KEY_SECRET="test-secret")
+    @patch("apps.donations.services.get_razorpay_client")
+    def test_donor_can_authorize_and_verify_a_recurring_donation(self, get_client):
+        charity_user = User.objects.create_user(
+            email="recurring-charity@example.com",
+            username="recurring-charity",
+            password="StrongPass123!",
+            role=User.UserRole.CHARITY,
+            is_active=True,
+            is_verified=True,
+        )
+        charity = CharityOrganization.objects.create(
+            user=charity_user,
+            organization_name="Recurring Charity",
+            registration_number="RECURRING-001",
+            contact_person_name="Recurring Owner",
+            contact_email=charity_user.email,
+            contact_phone="9876543210",
+            address="1 Recurring Road",
+            city="Noida",
+            state="Uttar Pradesh",
+            pincode="201301",
+            mission="Testing recurring donations.",
+            verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            is_verified=True,
+        )
+        get_client.return_value.plan.create.return_value = {
+            "id": "plan_recurring_123",
+        }
+        get_client.return_value.subscription.create.return_value = {
+            "id": "sub_recurring_123",
+            "status": "created",
+        }
+
+        response = self.client.post(
+            reverse("donations:recurring_donations"),
+            {
+                "donation_type": Donation.DonationType.CHARITY,
+                "charity_id": charity.id,
+                "amount": "125.00",
+                "frequency": RecurringDonation.Frequency.MONTHLY,
+                "is_anonymous": False,
+                "is_public": True,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        recurring = RecurringDonation.objects.get(donor=self.user)
+        self.assertEqual(recurring.gateway_subscription_id, "sub_recurring_123")
+        self.assertEqual(recurring.installment_donations.count(), 1)
+
+        signature = hmac.new(
+            b"test-secret",
+            b"pay_authorization_123|sub_recurring_123",
+            hashlib.sha256,
+        ).hexdigest()
+        verify_response = self.client.post(
+            reverse("donations:recurring_donation_verify"),
+            {
+                "recurring_donation_id": recurring.id,
+                "razorpay_subscription_id": "sub_recurring_123",
+                "razorpay_payment_id": "pay_authorization_123",
+                "razorpay_signature": signature,
+            },
+            format="json",
+        )
+
+        self.assertEqual(verify_response.status_code, status.HTTP_200_OK)
+        recurring.refresh_from_db()
+        self.assertEqual(recurring.status, RecurringDonation.Status.ACTIVE)
+        self.assertEqual(recurring.successful_charge_count, 1)
+        self.assertEqual(
+            recurring.installment_donations.get().status,
+            Donation.DonationStatus.SUCCESS,
+        )
+        self.assertTrue(
+            PublicLedgerEntry.objects.filter(
+                donation=recurring.installment_donations.get()
+            ).exists()
+        )
+        repeat_verify = self.client.post(
+            reverse("donations:recurring_donation_verify"),
+            {
+                "recurring_donation_id": recurring.id,
+                "razorpay_subscription_id": "sub_recurring_123",
+                "razorpay_payment_id": "pay_authorization_123",
+                "razorpay_signature": signature,
+            },
+            format="json",
+        )
+        self.assertEqual(repeat_verify.status_code, status.HTTP_200_OK)
+
+    @patch("apps.donations.services.get_razorpay_client")
+    def test_donor_can_pause_resume_and_cancel_recurring_donation(self, get_client):
+        recurring = RecurringDonation.objects.create(
+            donor=self.user,
+            donation_type=Donation.DonationType.CHARITY,
+            amount=Decimal("40.00"),
+            frequency=RecurringDonation.Frequency.MONTHLY,
+            status=RecurringDonation.Status.ACTIVE,
+            gateway_subscription_id="sub_lifecycle_123",
+        )
+        get_client.return_value.subscription.pause.return_value = {
+            "id": "sub_lifecycle_123",
+            "status": "paused",
+        }
+        get_client.return_value.subscription.resume.return_value = {
+            "id": "sub_lifecycle_123",
+            "status": "active",
+        }
+        get_client.return_value.subscription.cancel.return_value = {
+            "id": "sub_lifecycle_123",
+            "status": "cancelled",
+        }
+
+        pause = self.client.post(
+            reverse("donations:recurring_donation_pause", kwargs={"pk": recurring.id})
+        )
+        resume = self.client.post(
+            reverse("donations:recurring_donation_resume", kwargs={"pk": recurring.id})
+        )
+        cancel = self.client.post(
+            reverse("donations:recurring_donation_cancel", kwargs={"pk": recurring.id})
+        )
+
+        self.assertEqual(pause.status_code, status.HTTP_200_OK)
+        self.assertEqual(resume.status_code, status.HTTP_200_OK)
+        self.assertEqual(cancel.status_code, status.HTTP_200_OK)
+        recurring.refresh_from_db()
+        self.assertEqual(recurring.status, RecurringDonation.Status.CANCELLED)
+        get_client.return_value.subscription.pause.assert_called_once()
+        get_client.return_value.subscription.resume.assert_called_once()
+        get_client.return_value.subscription.cancel.assert_called_once()
+
+    @override_settings(RAZORPAY_WEBHOOK_SECRET="webhook-secret")
+    def test_recurring_charge_webhook_creates_one_installment(self):
+        recurring = RecurringDonation.objects.create(
+            donor=self.user,
+            donation_type=Donation.DonationType.CHARITY,
+            amount=Decimal("35.00"),
+            frequency=RecurringDonation.Frequency.MONTHLY,
+            status=RecurringDonation.Status.ACTIVE,
+            gateway_subscription_id="sub_webhook_123",
+        )
+        payload = {
+            "event": "subscription.charged",
+            "payload": {
+                "subscription": {"entity": {"id": "sub_webhook_123"}},
+                "payment": {
+                    "entity": {
+                        "id": "pay_subscription_123",
+                        "subscription_id": "sub_webhook_123",
+                        "amount": 3500,
+                        "status": "captured",
+                    }
+                },
+            },
+        }
+        raw_payload = json.dumps(payload).encode("utf-8")
+        signature = hmac.new(
+            b"webhook-secret",
+            raw_payload,
+            hashlib.sha256,
+        ).hexdigest()
+
+        response = self.client.post(
+            reverse("donations:razorpay_webhook"),
+            data=raw_payload,
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE=signature,
+            HTTP_X_RAZORPAY_EVENT_ID="evt_subscription_123",
+        )
+        duplicate = self.client.post(
+            reverse("donations:razorpay_webhook"),
+            data=raw_payload,
+            content_type="application/json",
+            HTTP_X_RAZORPAY_SIGNATURE=signature,
+            HTTP_X_RAZORPAY_EVENT_ID="evt_subscription_123",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(duplicate.status_code, status.HTTP_200_OK)
+        recurring.refresh_from_db()
+        self.assertEqual(recurring.successful_charge_count, 1)
+        self.assertEqual(
+            recurring.installment_donations.filter(
+                status=Donation.DonationStatus.SUCCESS
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            RazorpayWebhookEvent.objects.get(
+                event_id="evt_subscription_123"
+            ).processing_status,
+            RazorpayWebhookEvent.ProcessingStatus.PROCESSED,
+        )

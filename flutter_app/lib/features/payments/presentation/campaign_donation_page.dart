@@ -4,8 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../auth/application/auth_controller.dart';
+import '../../auth/data/auth_models.dart';
 import '../../campaigns/data/campaign_models.dart';
 import '../../campaigns/data/campaign_repository.dart';
+import '../../donations/data/recurring_models.dart';
+import '../../donations/data/recurring_repository.dart';
 import '../data/payment_gateway.dart';
 import '../data/payment_models.dart';
 import '../data/payment_repository.dart';
@@ -33,12 +36,15 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
 
   CampaignSummary? _campaign;
   DonationPaymentReceipt? _receipt;
+  RecurringDonation? _recurringDonation;
   String? _error;
   String? _statusMessage;
   bool _loading = true;
   bool _submitting = false;
   bool _isAnonymous = false;
   bool _isPublic = true;
+  bool _isRecurring = false;
+  String _frequency = 'MONTHLY';
 
   @override
   void initState() {
@@ -86,6 +92,14 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
     if (campaign == null || user == null || kIsWeb) return;
 
     final amount = double.parse(_amountController.text.trim());
+    if (_isRecurring) {
+      await _startRecurringPayment(
+        campaign: campaign,
+        user: user,
+        amount: amount,
+      );
+      return;
+    }
     setState(() {
       _submitting = true;
       _statusMessage = 'Creating a secure Razorpay order...';
@@ -140,6 +154,99 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
     }
   }
 
+  Future<void> _startRecurringPayment({
+    required CampaignSummary campaign,
+    required AuthUser user,
+    required double amount,
+  }) async {
+    setState(() {
+      _submitting = true;
+      _statusMessage = 'Preparing recurring authorization...';
+      _error = null;
+    });
+
+    try {
+      final subscription = await ref
+          .read(recurringDonationRepositoryProvider)
+          .createCampaignSubscription(
+            campaignId: campaign.id,
+            amount: amount,
+            frequency: _frequency,
+            message: _messageController.text,
+            isAnonymous: _isAnonymous,
+            isPublic: _isPublic,
+          );
+
+      if (!mounted) return;
+      setState(() {
+        _statusMessage =
+            'Authorize your ${subscription.frequencyLabel.toLowerCase()} donation in Razorpay.';
+      });
+      _gateway.open(
+        keyId: subscription.keyId,
+        currency: 'INR',
+        subscriptionId: subscription.subscriptionId,
+        description: 'Recurring support for ${campaign.title}',
+        donorName: user.displayName,
+        donorEmail: user.email,
+        donorPhone: user.phoneNumber ?? '',
+        notes: {'recurring_donation_id': '${subscription.recurringDonationId}'},
+        onSuccess: (payment) => _verifyRecurringPayment(subscription, payment),
+        onError: _handleGatewayError,
+      );
+    } on RecurringDonationFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = error.message;
+        _statusMessage = null;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = 'Unable to start recurring authorization. Please try again.';
+        _statusMessage = null;
+      });
+    }
+  }
+
+  Future<void> _verifyRecurringPayment(
+    RazorpaySubscription subscription,
+    PaymentGatewaySuccess payment,
+  ) async {
+    if (!mounted) return;
+    setState(() {
+      _statusMessage = 'Activating your recurring donation securely...';
+      _error = null;
+    });
+
+    try {
+      final result = await ref
+          .read(recurringDonationRepositoryProvider)
+          .verifyAuthorization(
+            recurringDonationId: subscription.recurringDonationId,
+            payment: payment,
+          );
+      if (!mounted) return;
+      setState(() {
+        _recurringDonation = result.recurringDonation;
+        _receipt = result.donation;
+        _submitting = false;
+        _statusMessage =
+            'Recurring donation activated. You can pause or cancel it from your donor workspace.';
+      });
+    } on RecurringDonationFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _error = error.message;
+        _statusMessage =
+            'Authorization completed, but confirmation needs another check.';
+      });
+    }
+  }
+
   Future<void> _verifyPayment(
     RazorpayOrder order,
     PaymentGatewaySuccess payment,
@@ -178,8 +285,9 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
     setState(() {
       _submitting = false;
       _error = message;
-      _statusMessage =
-          'The donation order remains pending until the payment is reconciled.';
+      _statusMessage = _isRecurring
+          ? 'The recurring schedule remains pending until authorization is confirmed.'
+          : 'The donation order remains pending until the payment is reconciled.';
     });
   }
 
@@ -273,6 +381,43 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                     },
                   ),
                   const SizedBox(height: 16),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    value: _isRecurring,
+                    onChanged: receipt == null && !kIsWeb
+                        ? (value) => setState(() => _isRecurring = value)
+                        : null,
+                    title: const Text('Make this a recurring donation'),
+                    subtitle: const Text(
+                      'Authorize a secure automatic contribution to this campaign.',
+                    ),
+                  ),
+                  if (_isRecurring) ...[
+                    DropdownButtonFormField<String>(
+                      initialValue: _frequency,
+                      decoration: const InputDecoration(
+                        labelText: 'Donation frequency',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'MONTHLY',
+                          child: Text('Monthly'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'YEARLY',
+                          child: Text('Yearly'),
+                        ),
+                      ],
+                      onChanged: receipt == null
+                          ? (value) {
+                              if (value != null) {
+                                setState(() => _frequency = value);
+                              }
+                            }
+                          : null,
+                    ),
+                    const SizedBox(height: 16),
+                  ],
                   TextFormField(
                     controller: _messageController,
                     enabled: receipt == null,
@@ -339,6 +484,14 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                         ),
                       ),
                     ),
+                    if (_recurringDonation != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        '${_recurringDonation!.frequencyLabel} schedule active · next charge ${_date(_recurringDonation!.nextChargeAt)}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
                   ],
                   const SizedBox(height: 18),
                   FilledButton.icon(
@@ -353,12 +506,18 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                           )
                         : const Icon(Icons.lock_outline),
                     label: Text(
-                      _submitting ? 'Processing...' : 'Pay with Razorpay',
+                      _submitting
+                          ? 'Processing...'
+                          : _isRecurring
+                          ? 'Start recurring donation'
+                          : 'Pay with Razorpay',
                     ),
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'You will return to this screen after HopeLedger verifies the payment.',
+                    _isRecurring
+                        ? 'You can pause or cancel recurring donations from your donor workspace.'
+                        : 'You will return to this screen after HopeLedger verifies the payment.',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
@@ -397,4 +556,10 @@ class _StatusBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+String _date(DateTime? value) {
+  if (value == null) return 'pending';
+  final local = value.toLocal();
+  return '${local.year}-${local.month.toString().padLeft(2, '0')}-${local.day.toString().padLeft(2, '0')}';
 }
