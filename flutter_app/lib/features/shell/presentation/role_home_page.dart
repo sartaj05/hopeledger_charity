@@ -23,6 +23,12 @@ class RoleHomePage extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('HopeLedger'),
         actions: [
+          if (role == 'CHARITY')
+            IconButton(
+              tooltip: 'Charity profile',
+              onPressed: () => context.go('/charity/profile'),
+              icon: const Icon(Icons.business_outlined),
+            ),
           IconButton(
             tooltip: 'Sign out',
             onPressed: () async {
