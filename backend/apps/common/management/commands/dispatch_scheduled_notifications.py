@@ -25,6 +25,11 @@ class Command(BaseCommand):
             limit=limit,
             stdout=self.stdout,
         )
+        call_command(
+            "dispatch_tax_receipts",
+            limit=limit,
+            stdout=self.stdout,
+        )
         self.stdout.write(
             self.style.SUCCESS("Scheduled notification dispatch complete.")
         )

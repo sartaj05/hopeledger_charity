@@ -38,7 +38,8 @@ class ScheduledNotificationDispatchTests(TestCase):
             stdout=output,
         )
 
-        self.assertEqual(call.call_count, 2)
+        self.assertEqual(call.call_count, 3)
         self.assertEqual(call.call_args_list[0].args[0], "dispatch_push_notifications")
         self.assertEqual(call.call_args_list[1].args[0], "dispatch_donation_reminders")
+        self.assertEqual(call.call_args_list[2].args[0], "dispatch_tax_receipts")
         self.assertIn("Scheduled notification dispatch complete.", output.getvalue())

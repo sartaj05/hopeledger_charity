@@ -516,6 +516,16 @@ class _DonationHistoryCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (donation.taxReceiptNumber != null) ...[
+              const SizedBox(height: 12),
+              Text(
+                '80G receipt ${donation.taxReceiptNumber} · ${_taxReceiptLabel(donation.taxReceiptDeliveryStatus)}',
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Colors.green.shade700,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerLeft,
@@ -571,6 +581,19 @@ class _DonationHistoryCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+String _taxReceiptLabel(String? status) {
+  switch (status) {
+    case 'SENT':
+      return 'emailed';
+    case 'PENDING':
+      return 'delivery pending';
+    case 'FAILED':
+      return 'delivery failed';
+    default:
+      return 'available';
   }
 }
 

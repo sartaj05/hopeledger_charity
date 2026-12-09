@@ -30,6 +30,7 @@ from .services import (
     mark_donation_successful_after_payment,
     refund_donation,
     reconcile_razorpay_payment,
+    issue_tax_receipt_if_eligible,
     verify_razorpay_webhook_signature,
     verify_razorpay_signature,
 )
@@ -841,3 +842,97 @@ class DonationReminderPreferenceTests(APITestCase):
         self.assertGreater(preference.next_reminder_at, timezone.now())
         send_mail.assert_called_once()
         self.assertIn("processed=1", output.getvalue())
+
+
+class TaxReceiptDeliveryTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="tax-donor@example.com",
+            username="tax-donor",
+            password="StrongPass123!",
+            is_active=True,
+            is_verified=True,
+        )
+        self.charity_user = User.objects.create_user(
+            email="tax-charity@example.com",
+            username="tax-charity",
+            password="StrongPass123!",
+            role=User.UserRole.CHARITY,
+            is_active=True,
+            is_verified=True,
+        )
+        self.charity = CharityOrganization.objects.create(
+            user=self.charity_user,
+            organization_name="Tax Support Foundation",
+            registration_number="NGO-TAX-001",
+            tax_approval_number="80G-TAX-001",
+            is_80g_eligible=True,
+            contact_person_name="Tax Contact",
+            contact_email="tax-charity@example.com",
+            contact_phone="9876543210",
+            address="Tax office",
+            city="Pune",
+            state="Maharashtra",
+            pincode="411001",
+            mission="Tax-supported education",
+        )
+
+    @patch("apps.donations.management.commands.dispatch_tax_receipts.EmailMessage.attach")
+    @patch("apps.donations.management.commands.dispatch_tax_receipts.EmailMessage.send")
+    def test_eligible_successful_donation_is_issued_and_emailed_once(
+        self,
+        send,
+        attach,
+    ):
+        donation = Donation.objects.create(
+            donor=self.user,
+            donation_type=Donation.DonationType.CHARITY,
+            charity=self.charity,
+            amount=Decimal("500.00"),
+            status=Donation.DonationStatus.SUCCESS,
+            donated_at=timezone.now(),
+        )
+        self.assertTrue(issue_tax_receipt_if_eligible(donation))
+        donation.refresh_from_db()
+        self.assertTrue(donation.tax_receipt_number.startswith("HL-"))
+        self.assertEqual(
+            donation.tax_receipt_delivery_status,
+            Donation.TaxReceiptDeliveryStatus.PENDING,
+        )
+
+        output = StringIO()
+        call_command("dispatch_tax_receipts", stdout=output)
+
+        donation.refresh_from_db()
+        self.assertEqual(
+            donation.tax_receipt_delivery_status,
+            Donation.TaxReceiptDeliveryStatus.SENT,
+        )
+        self.assertIsNotNone(donation.tax_receipt_delivered_at)
+        self.assertEqual(donation.tax_receipt_delivery_attempts, 1)
+        send.assert_called_once()
+        attach.assert_called_once()
+        attachment = attach.call_args.args
+        self.assertTrue(attachment[0].endswith(".pdf"))
+        self.assertTrue(attachment[1].startswith(b"%PDF"))
+        self.assertEqual(attachment[2], "application/pdf")
+        self.assertIn("sent=1", output.getvalue())
+
+    def test_non_80g_charity_does_not_create_tax_receipt(self):
+        self.charity.is_80g_eligible = False
+        self.charity.save(update_fields=["is_80g_eligible", "updated_at"])
+        donation = Donation.objects.create(
+            donor=self.user,
+            donation_type=Donation.DonationType.CHARITY,
+            charity=self.charity,
+            amount=Decimal("100.00"),
+            status=Donation.DonationStatus.SUCCESS,
+        )
+
+        self.assertFalse(issue_tax_receipt_if_eligible(donation))
+        donation.refresh_from_db()
+        self.assertIsNone(donation.tax_receipt_number)
+        self.assertEqual(
+            donation.tax_receipt_delivery_status,
+            Donation.TaxReceiptDeliveryStatus.NOT_APPLICABLE,
+        )

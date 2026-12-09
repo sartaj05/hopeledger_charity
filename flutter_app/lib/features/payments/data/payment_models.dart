@@ -44,6 +44,8 @@ class DonationPaymentReceipt {
     required this.transactionId,
     required this.status,
     required this.amount,
+    this.taxReceiptNumber,
+    this.taxReceiptDeliveryStatus,
   });
 
   factory DonationPaymentReceipt.fromJson(Map<String, dynamic> json) {
@@ -53,6 +55,10 @@ class DonationPaymentReceipt {
       transactionId: _asString(donation['transaction_id']),
       status: _asString(donation['status']),
       amount: _asDouble(donation['amount']),
+      taxReceiptNumber: _nullableString(donation['tax_receipt_number']),
+      taxReceiptDeliveryStatus: _nullableString(
+        donation['tax_receipt_delivery_status'],
+      ),
     );
   }
 
@@ -60,6 +66,8 @@ class DonationPaymentReceipt {
   final String transactionId;
   final String status;
   final double amount;
+  final String? taxReceiptNumber;
+  final String? taxReceiptDeliveryStatus;
 
   bool get isSuccessful => status == 'SUCCESS';
 }
@@ -71,6 +79,11 @@ double _asDouble(Object? value) => double.tryParse('$value') ?? 0;
 String _asString(Object? value, {String fallback = ''}) {
   final text = value?.toString().trim();
   return text == null || text.isEmpty || text == 'null' ? fallback : text;
+}
+
+String? _nullableString(Object? value) {
+  final text = _asString(value);
+  return text.isEmpty || text == 'null' ? null : text;
 }
 
 Map<String, dynamic> _asMap(Object? value) {

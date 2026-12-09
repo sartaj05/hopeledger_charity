@@ -516,15 +516,12 @@ def mark_donation_successful_after_payment(
 
         donation.status = Donation.DonationStatus.SUCCESS
         donation.donated_at = timezone.now()
-        if charity and charity.is_80g_eligible and charity.tax_approval_number:
-            donation.tax_receipt_number = f"HL-{timezone.now().year}-{uuid.uuid4().hex[:12].upper()}"
-            donation.tax_receipt_issued_at = timezone.now()
         donation.save(
             update_fields=[
-                "status", "donated_at", "tax_receipt_number",
-                "tax_receipt_issued_at", "updated_at",
+                "status", "donated_at", "updated_at",
             ]
         )
+        issue_tax_receipt_if_eligible(donation)
 
         transaction_obj = donation.transaction
         transaction_obj.gateway_payment_id = gateway_payment_id
@@ -588,6 +585,43 @@ def mark_donation_successful_after_payment(
         )
 
     return donation
+
+
+def issue_tax_receipt_if_eligible(donation):
+    """Queue one 80G receipt for a completed donation when the charity qualifies."""
+    charity = getattr(donation, "charity", None)
+    if (
+        donation.status != Donation.DonationStatus.SUCCESS
+        or not charity
+        or not charity.is_80g_eligible
+        or not charity.tax_approval_number
+    ):
+        return False
+
+    if donation.tax_receipt_number:
+        return True
+
+    now = timezone.now()
+    donation.tax_receipt_number = f"HL-{now.year}-{uuid.uuid4().hex[:12].upper()}"
+    donation.tax_receipt_issued_at = now
+    donation.tax_receipt_delivery_status = (
+        Donation.TaxReceiptDeliveryStatus.PENDING
+    )
+    donation.tax_receipt_delivery_attempts = 0
+    donation.tax_receipt_delivery_next_attempt_at = now
+    donation.tax_receipt_delivery_error = ""
+    donation.save(
+        update_fields=[
+            "tax_receipt_number",
+            "tax_receipt_issued_at",
+            "tax_receipt_delivery_status",
+            "tax_receipt_delivery_attempts",
+            "tax_receipt_delivery_next_attempt_at",
+            "tax_receipt_delivery_error",
+            "updated_at",
+        ]
+    )
+    return True
 
 
 def mark_donation_failed_after_payment(*, donation, raw_response=None):

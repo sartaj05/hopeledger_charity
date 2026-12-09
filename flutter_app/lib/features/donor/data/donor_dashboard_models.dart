@@ -158,6 +158,9 @@ class DonationSummary {
     this.helpRequestId,
     this.isAnonymous = false,
     this.isPublic = false,
+    this.taxReceiptNumber,
+    this.taxReceiptIssuedAt,
+    this.taxReceiptDeliveryStatus,
   });
 
   factory DonationSummary.fromJson(Map<String, dynamic> json) {
@@ -181,6 +184,13 @@ class DonationSummary {
       helpRequestId: _asNullableInt(json['help_request_id']),
       isAnonymous: _bool(json['is_anonymous']),
       isPublic: _bool(json['is_public']),
+      taxReceiptNumber: _nullableText(json['tax_receipt_number']),
+      taxReceiptIssuedAt: DateTime.tryParse(
+        '${json['tax_receipt_issued_at'] ?? ''}',
+      ),
+      taxReceiptDeliveryStatus: _nullableText(
+        json['tax_receipt_delivery_status'],
+      ),
     );
   }
 
@@ -203,6 +213,9 @@ class DonationSummary {
   final int? helpRequestId;
   final bool isAnonymous;
   final bool isPublic;
+  final String? taxReceiptNumber;
+  final DateTime? taxReceiptIssuedAt;
+  final String? taxReceiptDeliveryStatus;
 
   String get destination =>
       campaignTitle ?? charityName ?? helpRequestTitle ?? receiverName;

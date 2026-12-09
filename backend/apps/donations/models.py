@@ -23,6 +23,12 @@ class Donation(TimeStampedModel):
         CANCELLED = "CANCELLED", "Cancelled"
         REFUNDED = "REFUNDED", "Refunded"
 
+    class TaxReceiptDeliveryStatus(models.TextChoices):
+        NOT_APPLICABLE = "NOT_APPLICABLE", "Not applicable"
+        PENDING = "PENDING", "Pending delivery"
+        SENT = "SENT", "Sent"
+        FAILED = "FAILED", "Failed"
+
     donor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -67,6 +73,20 @@ class Donation(TimeStampedModel):
     donor_pan_number = models.CharField(max_length=10, blank=True, null=True)
     tax_receipt_number = models.CharField(max_length=80, unique=True, blank=True, null=True)
     tax_receipt_issued_at = models.DateTimeField(blank=True, null=True)
+    tax_receipt_delivery_status = models.CharField(
+        max_length=20,
+        choices=TaxReceiptDeliveryStatus.choices,
+        default=TaxReceiptDeliveryStatus.NOT_APPLICABLE,
+        db_index=True,
+    )
+    tax_receipt_delivery_attempts = models.PositiveSmallIntegerField(default=0)
+    tax_receipt_delivery_next_attempt_at = models.DateTimeField(
+        blank=True,
+        null=True,
+        db_index=True,
+    )
+    tax_receipt_delivered_at = models.DateTimeField(blank=True, null=True)
+    tax_receipt_delivery_error = models.TextField(blank=True, default="")
 
     transaction_id = models.CharField(
         max_length=100,

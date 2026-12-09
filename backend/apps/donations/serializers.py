@@ -8,7 +8,11 @@ from rest_framework import serializers
 from apps.accounts.models import User
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.help_requests.models import HelpRequest
-from .services import create_pending_donation, create_pending_recurring_donation
+from .services import (
+    create_pending_donation,
+    create_pending_recurring_donation,
+    issue_tax_receipt_if_eligible,
+)
 from .models import (
     Donation,
     DonationTransaction,
@@ -181,6 +185,8 @@ class DonationCreateSerializer(serializers.Serializer):
                 verified_at=timezone.now(),
             )
 
+            issue_tax_receipt_if_eligible(donation)
+
             if help_request:
                 help_request.received_amount += donation.amount
                 help_request.save(update_fields=["received_amount", "updated_at"])
@@ -248,6 +254,9 @@ class DonationListSerializer(serializers.ModelSerializer):
             "receiver_type",
             "amount",
             "message",
+            "tax_receipt_number",
+            "tax_receipt_issued_at",
+            "tax_receipt_delivery_status",
             "status",
             "donated_at",
             "refunded_at",
@@ -301,6 +310,9 @@ class DonationDetailSerializer(serializers.ModelSerializer):
             "receiver_type",
             "amount",
             "message",
+            "tax_receipt_number",
+            "tax_receipt_issued_at",
+            "tax_receipt_delivery_status",
             "status",
             "donated_at",
             "refunded_at",
