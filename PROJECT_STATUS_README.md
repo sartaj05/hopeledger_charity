@@ -140,6 +140,7 @@ flutter_app/
       payments/     Razorpay order creation, checkout adapter, and verification
       donations/    authenticated history and receipt downloads
       ledger/       public ledger search, pagination, and detail views
+      impact/       public aggregate impact reporting and trend summaries
       home/         public landing screen
       shell/        role workspaces
     routing/        GoRouter and protected-route policy
@@ -164,13 +165,15 @@ Continue in this order unless the user explicitly changes the priority:
 | 20 | Final responsive polish, accessibility, and release checks | Done (`87cbcc7`) |
 | 21 | Payment recovery and webhook reconciliation | Done (`a560e97`) |
 | 22 | Durable storage, monitoring, backups, and privacy controls | Done (`355b702`) |
-| 23 | Impact reporting, recurring donations, multilingual support, and push notifications | Next update |
+| 23a | Public impact reporting | Done (`9e5570a`) |
+| 23b | Recurring donations | Next update |
+| 23c | Multilingual support | Planned |
+| 23d | Push notifications | Planned |
 
-### Recommended next update: #23 Impact reporting, recurring donations, multilingual support, and push notifications
+### Recommended next update: #23b Recurring donations
 
-Extend the platform beyond one-time giving with measurable impact reports,
-recurring donation lifecycle support, localized client content, and reliable
-push-notification delivery.
+Extend the platform beyond one-time giving with recurring donation lifecycle
+support, localized client content, and reliable push-notification delivery.
 
 ## 5. Existing backend and web capabilities
 
@@ -186,6 +189,8 @@ Existing product areas include:
 - Charity and campaign approval workflows.
 - Donations, Razorpay payment verification, webhooks, refunds, receipts, and exports.
 - Public donation ledger.
+- Public aggregate impact reporting with period filters, donation/cause
+  breakdowns, and monthly giving trends.
 - Notifications.
 - Fraud monitoring and review workflow.
 - Business support tickets and grievances.
@@ -359,15 +364,14 @@ flutter test
 flutter build web
 ```
 
-Latest completed update validation for commit `355b702`:
+Latest completed update validation for commit `9e5570a`:
 
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
-- `python manage.py check_operational_readiness`: passed locally with the
-  development filesystem and database.
-- `python manage.py test`: passed, 54 tests.
-- The previous Flutter client validation remains green: analyze passed, 26
-  tests passed, and the web release build passed for `a560e97`.
+- `python manage.py test apps.dashboard`: passed, 2 tests.
+- `flutter analyze --no-pub`: passed.
+- `flutter test --no-pub`: passed, 27 tests.
+- `flutter build web --no-pub`: passed.
 - The authenticated Flutter smoke harness is wired into CI and installs
   ChromeDriver when staging credentials are configured; local execution still
   requires a running ChromeDriver and staging credentials.
