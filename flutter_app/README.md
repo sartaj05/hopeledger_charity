@@ -26,7 +26,7 @@ PostgreSQL port. For an Android emulator, use
 
 ## Current milestone
 
-The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, help-request, public-charity, public-campaign, payment, ledger, charity-profile, verification-document, charity-campaign, administration, and release-readiness milestones include:
+The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, help-request, public-charity, public-campaign, payment, ledger, charity-profile, verification-document, charity-campaign, administration, release-readiness, and payment-recovery milestones include:
 
 - Material 3 theme and responsive landing screen.
 - GoRouter navigation for the landing and sign-in routes.
@@ -66,9 +66,12 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
 - Screen-reader progress semantics for campaign and help-request funding states.
 - Compact-width accessibility widget coverage with enlarged text scaling.
 - CI analysis, tests, and Flutter web release builds, plus an optional authenticated Chrome smoke test driven by staging secrets.
+- Donation history actions to check Razorpay status after a lost callback and retry pending, failed, or cancelled payments.
+- Backend payment recovery endpoints that reuse a donation record while issuing a fresh Razorpay order.
+- Durable Razorpay webhook event records with event-ID idempotency, captured amount/order validation, and explicit processing outcomes.
 - Widget and model tests for the first two milestones.
 
-The next milestone will add payment recovery and webhook reconciliation for reliable donation status updates.
+The next milestone will add durable storage, monitoring, backups, and privacy controls for production operations.
 
 ## Planned feature order
 
@@ -80,6 +83,7 @@ The next milestone will add payment recovery and webhook reconciliation for reli
 6. Donations, Razorpay checkout, receipts, and public ledger.
 7. Administration, audit history, analytics, and responsive polish.
 8. Payment recovery and webhook reconciliation.
+9. Durable storage, monitoring, backups, and privacy controls.
 
 The Flutter app consumes the same backend contracts; it does not create a second database
 or duplicate Django business rules.

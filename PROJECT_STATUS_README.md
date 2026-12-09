@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-09<br>
 Current branch: `main`<br>
-Latest feature commit: `87cbcc7 feat: harden Flutter release readiness`
+Latest feature commit: `a560e97 feat: add payment recovery and webhook reconciliation`
 
 ## 1. Project purpose
 
@@ -68,6 +68,7 @@ These milestones are complete in `flutter_app/`:
 | 18 | Charity campaign management | Done | `76bba1d` |
 | 19 | Admin approvals, audit, fraud, and analytics screens | Done | `2b608cd` |
 | 20 | Final responsive polish, accessibility, and release checks | Done | `87cbcc7` |
+| 21 | Payment recovery and webhook reconciliation | Done | `a560e97` |
 
 ### What the current Flutter app can do
 
@@ -107,6 +108,9 @@ These milestones are complete in `flutter_app/`:
 - Expose campaign and help-request funding progress to screen readers with semantic labels and values.
 - Run compact-width and enlarged-text accessibility widget tests for landing and sign-in flows.
 - Run Flutter analysis, tests, and web release builds in CI, with an optional authenticated Chrome smoke test for staging credentials.
+- Check pending donation status against Razorpay after a lost callback and retry failed or cancelled payments from donation history.
+- Reconcile Razorpay webhooks with order/amount validation and durable, idempotent event records.
+- Keep webhook processing outcomes visible as received, processed, ignored, rejected, or failed for operational follow-up.
 
 ### Current Flutter structure
 
@@ -153,13 +157,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 18 | Charity campaign management | Done (`76bba1d`) |
 | 19 | Admin approvals, audit, fraud, and analytics screens | Done (`2b608cd`) |
 | 20 | Final responsive polish, accessibility, and release checks | Done (`87cbcc7`) |
-| 21 | Payment recovery and webhook reconciliation | Next update |
+| 21 | Payment recovery and webhook reconciliation | Done (`a560e97`) |
+| 22 | Durable storage, monitoring, backups, and privacy controls | Next update |
 
-### Recommended next update: #21 Payment recovery and webhook reconciliation
+### Recommended next update: #22 Durable storage, monitoring, backups, and privacy controls
 
-Complete the remaining payment reliability path: recover interrupted checkout
-states, reconcile Razorpay webhook events idempotently, and surface retry/status
-states consistently in the Flutter donation history.
+Move the remaining launch-critical operational controls into durable production
+configuration: private object storage, backup/restore checks, monitoring and
+alerts, and explicit privacy-retention and consent safeguards.
 
 ## 5. Existing backend and web capabilities
 
@@ -348,8 +353,11 @@ flutter test
 flutter build web
 ```
 
-Latest completed Flutter update validation for commit `87cbcc7`:
+Latest completed update validation for commit `a560e97`:
 
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- `python manage.py test apps.donations`: passed, 18 tests.
 - `flutter analyze --no-pub`: passed.
 - `flutter test --no-pub`: passed, 26 tests.
 - `flutter build web --no-pub`: passed.
