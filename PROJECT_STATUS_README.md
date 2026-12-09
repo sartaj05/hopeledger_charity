@@ -59,6 +59,7 @@ These milestones are complete in `flutter_app/`:
 | 9 | Help-request creation and category validation | Done | `18b401a` |
 | 10 | Help-request supporting documents, upload, and download | Done | `946c8b9` |
 | 11 | Public charity discovery and public charity profiles | Done | `bf3a407` |
+| 12 | Public campaign discovery and campaign detail view | Done | Working tree update |
 
 ### What the current Flutter app can do
 
@@ -76,6 +77,7 @@ These milestones are complete in `flutter_app/`:
 - Search public charities by name, mission, city, state, or registration number.
 - Filter the public charity directory by location.
 - Open a public charity profile with verification status, location, mission, registration number, website, and received amount.
+- Browse active public campaigns with search, funding progress, dates, charity context, and detail views.
 
 ### Current Flutter structure
 
@@ -94,6 +96,7 @@ flutter_app/
       notifications/
       help_requests/
       charities/    public directory and public profile
+      campaigns/    public campaign directory and detail views
       home/         public landing screen
       shell/        role workspaces
     routing/        GoRouter and protected-route policy
@@ -106,8 +109,7 @@ Continue in this order unless the user explicitly changes the priority:
 
 | # | Next feature | Current status |
 |---:|---|---|
-| 12 | Public campaign discovery | Next update |
-| 13 | Charity registration and charity profile flow | Pending Flutter implementation |
+| 13 | Charity registration and charity profile flow | Next update |
 | 14 | Charity verification document upload and review view | Pending Flutter implementation |
 | 15 | Charity campaign management | Pending Flutter implementation |
 | 16 | Razorpay donation checkout | Pending Flutter implementation and payment testing |
@@ -116,24 +118,12 @@ Continue in this order unless the user explicitly changes the priority:
 | 19 | Admin approvals, audit, fraud, and analytics screens | Pending Flutter implementation |
 | 20 | Final responsive polish, accessibility, and release checks | Pending |
 
-### Recommended next update: #12 public campaign discovery
+### Recommended next update: #13 charity registration and charity profile flow
 
-Use the existing anonymous public campaigns API in the backend and compare it
-with the React campaign experience before implementing Flutter. The feature
-should include:
-
-- A public campaign directory.
-- Search/filter-friendly campaign cards.
-- Goal, amount received, progress, charity name, and campaign status.
-- A public campaign detail screen.
-- Empty, loading, error, and retry states.
-- Responsive layout for narrow and wide screens.
-- Model/repository tests.
-- A separate commit, for example:
-  `feat: add public campaign discovery`.
-
-Do not start Razorpay checkout until the public campaign and detail contracts
-are stable.
+Use the existing charity registration, profile, and approval APIs in the
+backend and compare them with the React charity experience before implementing
+Flutter. Keep the registration flow separate from the later verification
+document and campaign-management updates.
 
 ## 5. Existing backend and web capabilities
 

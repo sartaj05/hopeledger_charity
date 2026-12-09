@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/session_page.dart';
+import '../features/campaigns/data/campaign_models.dart';
+import '../features/campaigns/presentation/campaign_detail_page.dart';
+import '../features/campaigns/presentation/campaigns_page.dart';
 import '../features/charities/presentation/charities_page.dart';
 import '../features/charities/presentation/charity_detail_page.dart';
 import '../features/donor/presentation/donor_dashboard_page.dart';
@@ -75,6 +78,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/charities/:charityId',
         builder: (context, state) => CharityDetailPage(
           charityId: int.parse(state.pathParameters['charityId']!),
+        ),
+      ),
+      GoRoute(
+        path: '/campaigns',
+        builder: (context, state) => const CampaignsPage(),
+      ),
+      GoRoute(
+        path: '/campaigns/:campaignId',
+        builder: (context, state) => CampaignDetailPage(
+          campaignId: int.parse(state.pathParameters['campaignId']!),
+          initialCampaign: state.extra is CampaignSummary
+              ? state.extra as CampaignSummary
+              : null,
         ),
       ),
       GoRoute(path: '/login', builder: (context, state) => const LoginPage()),

@@ -1,0 +1,308 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../data/campaign_models.dart';
+import '../data/campaign_repository.dart';
+
+class CampaignDetailPage extends ConsumerStatefulWidget {
+  const CampaignDetailPage({required this.campaignId, this.initialCampaign, super.key});
+
+  final int campaignId;
+  final CampaignSummary? initialCampaign;
+
+  @override
+  ConsumerState<CampaignDetailPage> createState() => _CampaignDetailPageState();
+}
+
+class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
+  CampaignSummary? _campaign;
+  String? _error;
+  bool _loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _campaign = widget.initialCampaign;
+    _loadCampaign();
+  }
+
+  Future<void> _loadCampaign() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+
+    try {
+      final campaign = widget.initialCampaign ??
+          await ref.read(campaignRepositoryProvider).loadPublicCampaign(widget.campaignId);
+      if (!mounted) return;
+      setState(() {
+        _campaign = campaign;
+        _loading = false;
+      });
+    } on CampaignFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.message;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final campaign = _campaign;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(campaign?.title ?? 'Campaign details')),
+      body: _loading && campaign == null
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null && campaign == null
+          ? _ErrorView(message: _error!, onRetry: _loadCampaign)
+          : RefreshIndicator(
+              onRefresh: _loadCampaign,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 36),
+                children: [
+                  Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 900),
+                      child: _CampaignContent(campaign: campaign!),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _CampaignContent extends StatelessWidget {
+  const _CampaignContent({required this.campaign});
+
+  final CampaignSummary campaign;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 28,
+                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                      child: Icon(
+                        Icons.campaign_outlined,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(
+                        campaign.displayCharityName,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: AppTheme.primary,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Chip(
+                      label: Text(campaign.status),
+                      avatar: const Icon(Icons.verified_outlined, size: 17),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  campaign.title,
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  campaign.description.isEmpty
+                      ? 'This campaign has not added a public description yet.'
+                      : campaign.description,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: Colors.blueGrey.shade700,
+                    height: 1.55,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Funding progress',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '₹${campaign.collectedAmount.toStringAsFixed(2)} raised',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      '${campaign.progressPercent}%',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    minHeight: 11,
+                    value: campaign.progressPercent / 100,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  '₹${campaign.remainingAmount.toStringAsFixed(2)} remaining of ₹${campaign.goalAmount.toStringAsFixed(2)} goal',
+                  style: TextStyle(color: Colors.blueGrey.shade700),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Wrap(
+              spacing: 28,
+              runSpacing: 18,
+              children: [
+                _InfoItem(
+                  label: 'Start date',
+                  value: _date(campaign.startDate),
+                  icon: Icons.calendar_today_outlined,
+                ),
+                _InfoItem(
+                  label: 'End date',
+                  value: _date(campaign.endDate),
+                  icon: Icons.event_available_outlined,
+                ),
+                _InfoItem(
+                  label: 'Campaign ID',
+                  value: '#${campaign.id}',
+                  icon: Icons.tag,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Card(
+          color: Theme.of(context).colorScheme.primaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(22),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.lock_outline, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'This public campaign view is backed by the same verified campaign data used by the HopeLedger transparency workflow. Donation checkout will be connected in the next Flutter payment update.',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onPrimaryContainer,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _InfoItem extends StatelessWidget {
+  const _InfoItem({required this.label, required this.value, required this.icon});
+
+  final String label;
+  final String value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: AppTheme.primary),
+        const SizedBox(width: 10),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 3),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ErrorView extends StatelessWidget {
+  const _ErrorView({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.cloud_off, size: 44, color: Colors.red.shade400),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _date(DateTime? value) {
+  if (value == null) return 'Not provided';
+  return '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+}
