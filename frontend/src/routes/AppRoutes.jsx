@@ -18,6 +18,7 @@ const CharityDashboardPage = lazy(() => import("../features/charity/dashboard/Ch
 const CharityDonationHistoryPage = lazy(() => import("../features/charity/donations/CharityDonationHistoryPage"));
 const CharityPayoutLedgerPage = lazy(() => import("../features/charity/payouts/CharityPayoutLedgerPage"));
 const CharityRefundRequestsPage = lazy(() => import("../features/charity/refunds/CharityRefundRequestsPage"));
+const CharityTaxCompliancePage = lazy(() => import("../features/charity/tax/CharityTaxCompliancePage"));
 const CharityProfilePage = lazy(() => import("../features/charity/profile/CharityProfilePage"));
 const CharityDocumentsPage = lazy(() => import("../features/charity/documents/CharityDocumentsPage"));
 
@@ -135,6 +136,7 @@ function AppRoutes() {
           <Route path="donations" element={<CharityDonationHistoryPage />} />
           <Route path="payouts" element={<CharityPayoutLedgerPage />} />
           <Route path="refunds" element={<CharityRefundRequestsPage />} />
+          <Route path="tax-compliance" element={<CharityTaxCompliancePage />} />
         </Route>
       </Route>
 

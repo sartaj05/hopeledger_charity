@@ -12,6 +12,7 @@ import {
   X,
   WalletCards,
   RotateCcw,
+  FileSpreadsheet,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -64,6 +65,11 @@ const menuItems = [
     label: "Refund Requests",
     path: "/charity/refunds",
     icon: RotateCcw,
+  },
+  {
+    label: "Tax Compliance",
+    path: "/charity/tax-compliance",
+    icon: FileSpreadsheet,
   },
 ];
 

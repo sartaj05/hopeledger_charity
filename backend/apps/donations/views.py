@@ -614,6 +614,96 @@ class TaxComplianceIssueForm10BEAPIView(APIView):
         return Response(TaxComplianceRecordSerializer(record).data, status=status.HTTP_200_OK)
 
 
+def charity_tax_records_for(request):
+    charity = getattr(request.user, "charity_profile", None)
+    if not charity:
+        return charity, TaxComplianceRecord.objects.none()
+    eligible_donations = Donation.objects.filter(
+        Q(charity=charity) | Q(campaign__charity=charity),
+        status=Donation.DonationStatus.SUCCESS,
+        charity__is_80g_eligible=True,
+        charity__tax_approval_number__gt="",
+    ).select_related("donor", "charity")
+    for donation in eligible_donations:
+        ensure_tax_compliance_record(donation)
+    records = TaxComplianceRecord.objects.filter(
+        Q(donation__charity=charity) | Q(donation__campaign__charity=charity),
+        donation__status=Donation.DonationStatus.SUCCESS,
+    ).select_related("donation").order_by("-donation_date")
+    return charity, records
+
+
+class CharityTaxComplianceListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get(self, request):
+        charity, records = charity_tax_records_for(request)
+        if not charity:
+            return Response({"detail": "Charity profile is required."}, status=status.HTTP_404_NOT_FOUND)
+        serializer = TaxComplianceRecordSerializer(records, many=True)
+        create_audit_log(
+            request=request,
+            target=charity,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.HIGH,
+            target_display="Charity Form 10BD/10BE dashboard",
+            message="A charity viewed its tax compliance preparation records.",
+            metadata={"record_count": records.count()},
+        )
+        return Response({"results": serializer.data, "charity": {"id": charity.id, "name": charity.organization_name, "is_80g_eligible": charity.is_80g_eligible, "tax_approval_number": charity.tax_approval_number}}, status=status.HTTP_200_OK)
+
+
+class CharityTaxComplianceExportAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get(self, request):
+        charity, records = charity_tax_records_for(request)
+        if not charity:
+            return Response({"detail": "Charity profile is required."}, status=status.HTTP_404_NOT_FOUND)
+        response = HttpResponse(content_type="text/csv")
+        response["Content-Disposition"] = 'attachment; filename="charity-form-10bd-10be-preparation.csv"'
+        writer = csv.writer(response)
+        writer.writerow(["Financial Year", "Transaction ID", "Donation Date", "Donor Name", "Donor Email", "Donor PAN", "Donation Amount", "Form 10BD Status", "Form 10BD Reference", "Form 10BE Status", "Form 10BE Number"])
+        for record in records:
+            writer.writerow([record.financial_year, record.donation.transaction_id, record.donation_date.isoformat(), record.donor_name, record.donor_email, record.donor_pan_number, record.donation_amount, record.form_10bd_status, record.form_10bd_reference, record.form_10be_status, record.form_10be_number])
+        return response
+
+
+class CharityTaxComplianceFileAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def post(self, request, pk):
+        charity = getattr(request.user, "charity_profile", None)
+        record = generics.get_object_or_404(
+            TaxComplianceRecord.objects.select_related("donation", "donation__charity", "donation__campaign__charity"),
+            donation_id=pk,
+        )
+        record_charity = record.donation.charity or getattr(record.donation.campaign, "charity", None)
+        if not charity or record_charity != charity:
+            return Response({"detail": "This tax record is not assigned to your charity."}, status=status.HTTP_403_FORBIDDEN)
+        if record.form_10bd_status == TaxComplianceRecord.Form10BDStatus.PENDING_DATA:
+            return Response({"detail": "Complete donor PAN and donee approval data before filing."}, status=status.HTTP_400_BAD_REQUEST)
+        form_10bd_reference = str(request.data.get("form_10bd_reference", "")).strip()
+        form_10be_number = str(request.data.get("form_10be_number", "")).strip()
+        if not form_10bd_reference or not form_10be_number:
+            return Response({"detail": "Form 10BD filing reference and official Form 10BE number are required."}, status=status.HTTP_400_BAD_REQUEST)
+        record.form_10bd_status = TaxComplianceRecord.Form10BDStatus.REPORTED
+        record.form_10bd_reference = form_10bd_reference
+        record.form_10be_status = TaxComplianceRecord.Form10BEStatus.ISSUED
+        record.form_10be_number = form_10be_number
+        record.form_10be_issued_at = timezone.now()
+        record.save(update_fields=["form_10bd_status", "form_10bd_reference", "form_10be_status", "form_10be_number", "form_10be_issued_at", "updated_at"])
+        create_audit_log(
+            request=request,
+            target=record.donation,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Charity recorded Form 10BD reference {form_10bd_reference} and Form 10BE {form_10be_number}.",
+            metadata={"donation_id": record.donation_id, "form_10bd_reference": form_10bd_reference, "form_10be_number": form_10be_number},
+        )
+        return Response(TaxComplianceRecordSerializer(record).data, status=status.HTTP_200_OK)
+
+
 class MyDonationForm10BEAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
