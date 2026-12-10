@@ -1,7 +1,11 @@
 from datetime import timedelta
 from decimal import Decimal
+from io import StringIO
 
+from django.conf import settings
+from django.core.management import call_command
 from django.db.models import Count, F, Sum
+from django.core.management.base import CommandError
 from django.db.models.functions import TruncDate, TruncMonth
 from django.utils import timezone
 
@@ -939,3 +943,52 @@ class SuperAdminAnalyticsAPIView(APIView):
         }
 
         return Response(data, status=status.HTTP_200_OK)
+class ProductionReadinessAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        output = StringIO()
+        try:
+            call_command("check_production_readiness", stdout=output)
+            ready = True
+        except CommandError as error:
+            ready = False
+            failure_summary = str(error)
+        else:
+            failure_summary = ""
+
+        checks = []
+        for line in output.getvalue().splitlines():
+            if ": " not in line:
+                continue
+            label, detail = line.split(": ", 1)
+            passed = not any(
+                marker in detail.lower()
+                for marker in (
+                    "not ready",
+                    "missing",
+                    "unavailable",
+                    "pending",
+                    "failed",
+                    "demo-only",
+                )
+            )
+            checks.append(
+                {
+                    "key": label.strip().lower().replace(" ", "_"),
+                    "label": label.strip().title(),
+                    "status": "PASS" if passed else "FAIL",
+                    "detail": detail.strip(),
+                }
+            )
+
+        return Response(
+            {
+                "ready": ready,
+                "payment_mode": settings.PAYMENT_OPERATING_MODE,
+                "checks": checks,
+                "failure_summary": failure_summary,
+            },
+            status=status.HTTP_200_OK,
+        )
+

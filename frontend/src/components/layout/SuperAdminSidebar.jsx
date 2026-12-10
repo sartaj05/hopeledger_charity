@@ -12,6 +12,7 @@ import {
   Users,
   X,
   LifeBuoy,
+  Rocket,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -29,6 +30,11 @@ const menuItems = [
     label: "Notifications",
     path: "/superadmin/notifications",
     icon: Bell,
+  },
+  {
+    label: "Launch Readiness",
+    path: "/superadmin/launch-readiness",
+    icon: Rocket,
   },
   {
     label: "Users",

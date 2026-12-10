@@ -7,6 +7,7 @@ from .views import (
     PendingApprovalsAPIView,
     RecentActivityAPIView,
     SuperAdminAnalyticsAPIView,
+    ProductionReadinessAPIView,
     UserStatsAPIView,
 )
 
@@ -16,6 +17,7 @@ app_name = "dashboard"
 urlpatterns = [
     path("impact/", PublicImpactReportAPIView.as_view(), name="public_impact"),
     path("overview/", DashboardOverviewAPIView.as_view(), name="dashboard_overview"),
+    path("production-readiness/", ProductionReadinessAPIView.as_view(), name="production_readiness"),
     path(
         "pending-approvals/",
         PendingApprovalsAPIView.as_view(),

@@ -39,6 +39,7 @@ const PendingCharitiesPage = lazy(() => import("../features/superadmin/charities
 const DonationRecordsPage = lazy(() => import("../features/superadmin/donations/DonationRecordsPage"));
 const PendingHelpRequestsPage = lazy(() => import("../features/superadmin/helpRequests/PendingHelpRequestsPage"));
 const AnalyticsPage = lazy(() => import("../features/superadmin/analytics/AnalyticsPage"));
+const ProductionReadinessPage = lazy(() => import("../features/superadmin/launch/ProductionReadinessPage"));
 
 import LandingPage from "../features/public/LandingPage";
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
@@ -154,6 +155,7 @@ function AppRoutes() {
           <Route path="support" element={<AdminSupportPage />} />
           <Route path="fraud" element={<FraudAlertsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="launch-readiness" element={<ProductionReadinessPage />} />
         </Route>
       </Route>
 
