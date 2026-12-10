@@ -445,7 +445,10 @@ class CharityPaymentOnboardingAPIView(APIView):
 
     def post(self, request, pk):
         charity = generics.get_object_or_404(CharityOrganization, pk=pk)
-        serializer = CharityPaymentOnboardingSerializer(data=request.data)
+        serializer = CharityPaymentOnboardingSerializer(
+            data=request.data,
+            context={"charity": charity},
+        )
         serializer.is_valid(raise_exception=True)
 
         charity.payment_onboarding_status = serializer.validated_data[

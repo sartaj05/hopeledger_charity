@@ -115,6 +115,30 @@ function PendingCharitiesPage() {
     }
   }
 
+  async function handlePaymentOnboarding(charityId, payload) {
+    try {
+      setActionLoadingKey(`onboarding-${charityId}`);
+      setError("");
+      setSuccess("");
+
+      await axiosInstance.post(
+        `/charities/admin/${charityId}/payment-onboarding/`,
+        payload
+      );
+
+      setSuccess("Charity payment onboarding status updated.");
+      await fetchCharityAccounts();
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
+          "Unable to update charity payment onboarding."
+      );
+    } finally {
+      setActionLoadingKey("");
+    }
+  }
+
   function getCurrentList() {
     if (activeTab === "APPROVED") {
       return approvedCharities;
@@ -279,6 +303,7 @@ function PendingCharitiesPage() {
                 <TableHead>Location</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Created</TableHead>
+                <TableHead>Payment onboarding</TableHead>
                 <TableHead>Action</TableHead>
               </tr>
             </thead>
@@ -287,7 +312,7 @@ function PendingCharitiesPage() {
               {filteredCharities.length === 0 ? (
                 <tr>
                   <td
-                    colSpan="8"
+                    colSpan="9"
                     className="px-6 py-12 text-center text-sm font-medium text-slate-500"
                   >
                     No charity registration records found.
@@ -393,6 +418,14 @@ function PendingCharitiesPage() {
                     </TableCell>
 
                     <TableCell>{formatDate(item.created_at)}</TableCell>
+
+                    <TableCell>
+                      <PaymentOnboardingEditor
+                        item={item}
+                        loading={actionLoadingKey === `onboarding-${item.charity_profile_id}`}
+                        onSubmit={handlePaymentOnboarding}
+                      />
+                    </TableCell>
 
                     <TableCell>
                       {activeTab === "PENDING" ? (
@@ -525,6 +558,60 @@ function StatusBadge({ status }) {
     >
       {status || "N/A"}
     </span>
+  );
+}
+
+function PaymentOnboardingEditor({ item, loading, onSubmit }) {
+  const [status, setStatus] = useState(
+    item.payment_onboarding_status || "NOT_STARTED"
+  );
+  const [accountId, setAccountId] = useState(
+    item.payment_merchant_account_id || ""
+  );
+
+  useEffect(() => {
+    setStatus(item.payment_onboarding_status || "NOT_STARTED");
+    setAccountId(item.payment_merchant_account_id || "");
+  }, [item.payment_merchant_account_id, item.payment_onboarding_status]);
+
+  if (!item.charity_profile_id) {
+    return <span className="text-xs font-semibold text-slate-400">Profile required</span>;
+  }
+
+  return (
+    <div className="min-w-[260px] space-y-2">
+      <select
+        value={status}
+        onChange={(event) => setStatus(event.target.value)}
+        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+        disabled={loading}
+      >
+        <option value="NOT_STARTED">Not started</option>
+        <option value="PENDING">Pending provider review</option>
+        <option value="ACTIVE">Active receiving merchant</option>
+        <option value="SUSPENDED">Suspended</option>
+      </select>
+      <input
+        value={accountId}
+        onChange={(event) => setAccountId(event.target.value)}
+        placeholder="Razorpay linked account ID"
+        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+        disabled={loading}
+      />
+      <button
+        type="button"
+        onClick={() =>
+          onSubmit(item.charity_profile_id, {
+            payment_onboarding_status: status,
+            payment_merchant_account_id: accountId.trim(),
+          })
+        }
+        disabled={loading}
+        className="w-full rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-60"
+      >
+        {loading ? "Saving..." : "Save onboarding"}
+      </button>
+    </div>
   );
 }
 

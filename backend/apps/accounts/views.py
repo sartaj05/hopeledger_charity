@@ -894,6 +894,12 @@ class CharityAccountsAdminListAPIView(APIView):
                 "city": charity.city if charity else None,
                 "state": charity.state if charity else None,
                 "profile_status": charity.verification_status if charity else "NOT_CREATED",
+                "payment_onboarding_status": (
+                    charity.payment_onboarding_status if charity else "NOT_STARTED"
+                ),
+                "payment_merchant_account_id": (
+                    charity.payment_merchant_account_id if charity else ""
+                ),
             }
 
         response = Response(

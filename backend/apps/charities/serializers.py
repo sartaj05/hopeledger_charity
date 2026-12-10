@@ -331,6 +331,20 @@ class CharityPaymentOnboardingSerializer(serializers.Serializer):
     def validate(self, attrs):
         status_value = attrs["payment_onboarding_status"]
         account_id = attrs.get("payment_merchant_account_id", "").strip()
+        charity = self.context.get("charity")
+        if (
+            status_value == CharityOrganization.PaymentOnboardingStatus.ACTIVE
+            and charity
+            and (
+                charity.verification_status
+                != CharityOrganization.VerificationStatus.APPROVED
+                or not charity.is_verified
+                or charity.is_blocked
+            )
+        ):
+            raise serializers.ValidationError(
+                "A charity must be approved, verified, and unblocked before payment onboarding can be activated."
+            )
         if (
             status_value == CharityOrganization.PaymentOnboardingStatus.ACTIVE
             and not account_id

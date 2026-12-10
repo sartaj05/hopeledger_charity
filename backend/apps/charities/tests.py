@@ -101,6 +101,50 @@ class CharityPrivacyApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(b"".join(response.streaming_content), b"private certificate")
 
+    def test_reviewer_can_activate_payment_onboarding_for_approved_charity(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            reverse(
+                "charities:admin_charity_payment_onboarding",
+                kwargs={"pk": self.charity.id},
+            ),
+            {
+                "payment_onboarding_status": "ACTIVE",
+                "payment_merchant_account_id": "acc_RazorpaySeva001",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.charity.refresh_from_db()
+        self.assertEqual(self.charity.payment_onboarding_status, "ACTIVE")
+        self.assertEqual(
+            self.charity.payment_merchant_account_id,
+            "acc_RazorpaySeva001",
+        )
+
+    def test_payment_onboarding_cannot_activate_unapproved_charity(self):
+        self.charity.verification_status = CharityOrganization.VerificationStatus.PENDING
+        self.charity.is_verified = False
+        self.charity.save(update_fields=["verification_status", "is_verified", "updated_at"])
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            reverse(
+                "charities:admin_charity_payment_onboarding",
+                kwargs={"pk": self.charity.id},
+            ),
+            {
+                "payment_onboarding_status": "ACTIVE",
+                "payment_merchant_account_id": "acc_RazorpaySeva001",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("approved", str(response.data).lower())
+
     def test_verification_documents_can_be_uploaded_reviewed_and_downloaded(self):
         self.client.force_authenticate(user=self.charity_user)
         upload_response = self.client.post(
