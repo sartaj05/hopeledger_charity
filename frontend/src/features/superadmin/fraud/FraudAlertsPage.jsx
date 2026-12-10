@@ -325,6 +325,10 @@ function FraudAlertsPage() {
             <option value="REPEATED_RECEIVER">Repeated Receiver</option>
             <option value="ANONYMOUS_HIGH_VALUE">Anonymous High Value</option>
             <option value="BLOCKED_USER_ACTIVITY">Blocked User Activity</option>
+            <option value="DUPLICATE_DONATION">Duplicate Donation</option>
+            <option value="UNUSUAL_REFUND">Unusual Refund</option>
+            <option value="FOREIGN_SOURCE_ANOMALY">Foreign Source Anomaly</option>
+            <option value="UNVERIFIED_ACCOUNT_ACTIVITY">Unverified Account Activity</option>
           </select>
 
           <button
@@ -529,6 +533,7 @@ function FraudAlertDetailModal({
               <DetailBox label="Severity" value={alert.severity} />
               <DetailBox label="Status" value={alert.status} />
               <DetailBox label="Risk Score" value={`${alert.risk_score}/100`} />
+              <DetailBox label="Risk Band" value={alert.risk_band || formatRiskBand(alert.risk_score)} />
               <DetailBox label="User Email" value={alert.user_email || "N/A"} />
               <DetailBox
                 label="Transaction ID"
@@ -733,6 +738,14 @@ function RiskBar({ score }) {
 function formatLabel(value) {
   if (!value) return "N/A";
   return value.replaceAll("_", " ");
+}
+
+function formatRiskBand(score) {
+  const value = Number(score || 0);
+  if (value >= 80) return "CRITICAL";
+  if (value >= 60) return "HIGH";
+  if (value >= 30) return "MEDIUM";
+  return "LOW";
 }
 
 function formatDateTime(value) {

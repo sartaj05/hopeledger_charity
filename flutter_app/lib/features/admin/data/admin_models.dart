@@ -329,6 +329,7 @@ class FraudAlertRecord {
     required this.title,
     required this.description,
     required this.riskScore,
+    required this.riskBand,
     required this.userEmail,
     required this.username,
     required this.transactionId,
@@ -348,6 +349,7 @@ class FraudAlertRecord {
       title: _text(json['title'], fallback: 'Fraud alert'),
       description: _text(json['description'], fallback: 'Review this alert.'),
       riskScore: _int(json['risk_score']),
+      riskBand: _text(json['risk_band'], fallback: 'MEDIUM'),
       userEmail: _nullableText(json['user_email']),
       username: _nullableText(json['username']),
       transactionId: _nullableText(json['transaction_id']),
@@ -366,6 +368,7 @@ class FraudAlertRecord {
   final String title;
   final String description;
   final int riskScore;
+  final String riskBand;
   final String? userEmail;
   final String? username;
   final String? transactionId;

@@ -467,6 +467,10 @@ class _FilterCard extends StatelessWidget {
                 'REPEATED_RECEIVER': 'Repeated receiver',
                 'ANONYMOUS_HIGH_VALUE': 'Anonymous high value',
                 'BLOCKED_USER_ACTIVITY': 'Blocked user activity',
+                'DUPLICATE_DONATION': 'Duplicate donation',
+                'UNUSUAL_REFUND': 'Unusual refund',
+                'FOREIGN_SOURCE_ANOMALY': 'Foreign source anomaly',
+                'UNVERIFIED_ACCOUNT_ACTIVITY': 'Unverified account activity',
               },
               onChanged: onAlertTypeChanged,
             ),
@@ -577,7 +581,7 @@ class _FraudCard extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   Text(
-                    'Risk ${alert.riskScore}/100',
+                    'Risk ${alert.riskScore}/100 · ${alert.riskBand}',
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(
@@ -649,6 +653,7 @@ class _FraudDetailDialog extends StatelessWidget {
             _DetailLine(label: 'Status', value: alert.status),
             _DetailLine(label: 'Severity', value: alert.severity),
             _DetailLine(label: 'Risk score', value: '${alert.riskScore}/100'),
+            _DetailLine(label: 'Risk band', value: alert.riskBand),
             _DetailLine(
               label: 'User',
               value: alert.userEmail ?? alert.username ?? 'Unknown',

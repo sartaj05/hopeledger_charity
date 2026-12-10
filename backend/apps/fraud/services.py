@@ -1,10 +1,9 @@
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db.models import Count
 from django.utils import timezone
 
-from apps.donations.models import Donation
+from apps.donations.models import Donation, FCRADonorVerification, RefundRequest
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.fraud.models import FraudAlert
@@ -15,6 +14,9 @@ ANONYMOUS_HIGH_VALUE_LIMIT = Decimal("25000.00")
 FREQUENT_DONATION_COUNT_LIMIT = 5
 REPEATED_RECEIVER_COUNT_LIMIT = 3
 LOOKBACK_HOURS = 24
+DUPLICATE_LOOKBACK_MINUTES = 10
+UNUSUAL_REFUND_COUNT_LIMIT = 2
+UNUSUAL_REFUND_AMOUNT = Decimal("25000.00")
 
 
 def get_receiver_key(donation):
@@ -64,7 +66,7 @@ def create_alert_once(
         user=user,
         title=title,
         description=description,
-        risk_score=risk_score,
+        risk_score=min(max(int(risk_score), 0), 100),
         metadata=metadata,
     )
 
@@ -144,6 +146,23 @@ def scan_donation_for_fraud(donation):
             created_alerts.append(alert)
 
     if user:
+        if not user.is_verified:
+            alert, created = create_alert_once(
+                alert_type=FraudAlert.AlertType.UNVERIFIED_ACCOUNT_ACTIVITY,
+                severity=FraudAlert.Severity.HIGH,
+                donation=donation,
+                user=user,
+                title="Unverified account donation activity detected",
+                description=(
+                    f"Unverified account {user.email} completed donation "
+                    f"{donation.transaction_id}. Review account verification before settlement."
+                ),
+                risk_score=70,
+                metadata={"user_id": user.id, "transaction_id": donation.transaction_id},
+            )
+            if created:
+                created_alerts.append(alert)
+
         if getattr(user, "is_blocked", False):
             alert, created = create_alert_once(
                 alert_type=FraudAlert.AlertType.BLOCKED_USER_ACTIVITY,
@@ -166,6 +185,39 @@ def scan_donation_for_fraud(donation):
             if created:
                 created_alerts.append(alert)
 
+        recent_duplicate_donations = Donation.objects.filter(
+            donor=user,
+            amount=amount,
+            status=Donation.DonationStatus.SUCCESS,
+            created_at__gte=now - timedelta(minutes=DUPLICATE_LOOKBACK_MINUTES),
+        ).exclude(pk=donation.pk)
+        duplicate_count = sum(
+            get_receiver_key(item) == get_receiver_key(donation)
+            for item in recent_duplicate_donations
+        )
+        if duplicate_count:
+            alert, created = create_alert_once(
+                alert_type=FraudAlert.AlertType.DUPLICATE_DONATION,
+                severity=FraudAlert.Severity.HIGH,
+                donation=donation,
+                user=user,
+                title="Potential duplicate donation detected",
+                description=(
+                    f"Donation {donation.transaction_id} matches {duplicate_count} "
+                    "recent donation(s) by amount and receiver."
+                ),
+                risk_score=75,
+                metadata={
+                    "duplicate_count": duplicate_count,
+                    "amount": str(amount),
+                    "receiver_key": get_receiver_key(donation),
+                    "lookback_minutes": DUPLICATE_LOOKBACK_MINUTES,
+                },
+            )
+            if created:
+                created_alerts.append(alert)
+
+    if user:
         recent_user_donations = Donation.objects.filter(
             donor=user,
             status=Donation.DonationStatus.SUCCESS,
@@ -192,6 +244,28 @@ def scan_donation_for_fraud(donation):
                 },
             )
 
+            if created:
+                created_alerts.append(alert)
+
+    if donation.donor_source_classification == Donation.SourceClassification.FOREIGN:
+        verification = FCRADonorVerification.objects.filter(donation=donation).first()
+        if not verification or verification.status != FCRADonorVerification.Status.APPROVED:
+            alert, created = create_alert_once(
+                alert_type=FraudAlert.AlertType.FOREIGN_SOURCE_ANOMALY,
+                severity=FraudAlert.Severity.CRITICAL,
+                donation=donation,
+                user=user,
+                title="Foreign-source donation requires review",
+                description=(
+                    f"Foreign-source donation {donation.transaction_id} does not have "
+                    "an approved FCRA verification record."
+                ),
+                risk_score=95,
+                metadata={
+                    "country_code": donation.donor_country_code,
+                    "verification_status": verification.status if verification else None,
+                },
+            )
             if created:
                 created_alerts.append(alert)
 
@@ -236,6 +310,41 @@ def scan_donation_for_fraud(donation):
     return created_alerts
 
 
+def scan_refund_for_fraud(refund_request):
+    if not refund_request or refund_request.status != RefundRequest.Status.COMPLETED:
+        return []
+
+    since = timezone.now() - timedelta(hours=LOOKBACK_HOURS)
+    recent_refunds = RefundRequest.objects.filter(
+        requester=refund_request.requester,
+        status=RefundRequest.Status.COMPLETED,
+        processed_at__gte=since,
+    ).count()
+    amount = refund_request.donation.amount or Decimal("0.00")
+    if recent_refunds < UNUSUAL_REFUND_COUNT_LIMIT and amount < UNUSUAL_REFUND_AMOUNT:
+        return []
+
+    alert, created = create_alert_once(
+        alert_type=FraudAlert.AlertType.UNUSUAL_REFUND,
+        severity=FraudAlert.Severity.HIGH,
+        donation=refund_request.donation,
+        user=refund_request.requester,
+        title="Unusual refund activity detected",
+        description=(
+            f"Refund request {refund_request.id} is part of unusual refund activity: "
+            f"{recent_refunds} refund(s) in the last {LOOKBACK_HOURS} hours."
+        ),
+        risk_score=78,
+        metadata={
+            "refund_request_id": refund_request.id,
+            "recent_refund_count": recent_refunds,
+            "amount": str(amount),
+            "lookback_hours": LOOKBACK_HOURS,
+        },
+    )
+    return [alert] if created else []
+
+
 def scan_recent_successful_donations():
     donations = Donation.objects.filter(
         status=Donation.DonationStatus.SUCCESS,
@@ -251,6 +360,13 @@ def scan_recent_successful_donations():
     for donation in donations:
         alerts = scan_donation_for_fraud(donation)
         created_count += len(alerts)
+
+    recent_refunds = RefundRequest.objects.filter(
+        status=RefundRequest.Status.COMPLETED,
+        processed_at__gte=timezone.now() - timedelta(hours=LOOKBACK_HOURS),
+    ).select_related("donation", "requester")
+    for refund_request in recent_refunds:
+        created_count += len(scan_refund_for_fraud(refund_request))
 
     return created_count
 

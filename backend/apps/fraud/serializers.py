@@ -4,6 +4,7 @@ from apps.fraud.models import FraudAlert
 
 
 class FraudAlertListSerializer(serializers.ModelSerializer):
+    risk_band = serializers.CharField(read_only=True)
     user_email = serializers.EmailField(source="user.email", read_only=True)
     username = serializers.CharField(source="user.username", read_only=True)
     transaction_id = serializers.CharField(
@@ -35,6 +36,7 @@ class FraudAlertListSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "risk_score",
+            "risk_band",
             "user",
             "user_email",
             "username",

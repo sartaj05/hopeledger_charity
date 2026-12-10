@@ -12,6 +12,10 @@ class FraudAlert(TimeStampedModel):
         REPEATED_RECEIVER = "REPEATED_RECEIVER", "Repeated Receiver"
         ANONYMOUS_HIGH_VALUE = "ANONYMOUS_HIGH_VALUE", "Anonymous High Value"
         BLOCKED_USER_ACTIVITY = "BLOCKED_USER_ACTIVITY", "Blocked User Activity"
+        DUPLICATE_DONATION = "DUPLICATE_DONATION", "Duplicate Donation"
+        UNUSUAL_REFUND = "UNUSUAL_REFUND", "Unusual Refund"
+        FOREIGN_SOURCE_ANOMALY = "FOREIGN_SOURCE_ANOMALY", "Foreign Source Anomaly"
+        UNVERIFIED_ACCOUNT_ACTIVITY = "UNVERIFIED_ACCOUNT_ACTIVITY", "Unverified Account Activity"
 
     class Severity(models.TextChoices):
         LOW = "LOW", "Low"
@@ -101,6 +105,16 @@ class FraudAlert(TimeStampedModel):
 
     def __str__(self):
         return f"{self.alert_type} - {self.severity} - {self.status}"
+
+    @property
+    def risk_band(self):
+        if self.risk_score >= 80:
+            return "CRITICAL"
+        if self.risk_score >= 60:
+            return "HIGH"
+        if self.risk_score >= 30:
+            return "MEDIUM"
+        return "LOW"
 
     def mark_reviewed(self, reviewed_by):
         self.status = self.Status.REVIEWED
