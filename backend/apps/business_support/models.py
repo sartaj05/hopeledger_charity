@@ -1,5 +1,8 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.common.models import TimeStampedModel
 
@@ -53,6 +56,10 @@ class SupportTicket(TimeStampedModel):
     )
     resolution_note = models.TextField(blank=True, default="")
     resolved_at = models.DateTimeField(null=True, blank=True)
+    sla_due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    first_response_at = models.DateTimeField(null=True, blank=True)
+    escalated_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    escalation_level = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         ordering = ["-created_at"]
@@ -60,10 +67,44 @@ class SupportTicket(TimeStampedModel):
             models.Index(fields=["status", "priority", "created_at"]),
             models.Index(fields=["requester", "status"]),
             models.Index(fields=["assigned_to", "status"]),
+            models.Index(fields=["status", "sla_due_at"]),
         ]
 
     def __str__(self):
         return f"#{self.id} {self.subject}"
+
+    @classmethod
+    def sla_hours_for_priority(cls, priority):
+        configured = {
+            cls.Priority.LOW: getattr(settings, "GRIEVANCE_SLA_HOURS_LOW", 72),
+            cls.Priority.MEDIUM: getattr(settings, "GRIEVANCE_SLA_HOURS_MEDIUM", 48),
+            cls.Priority.HIGH: getattr(settings, "GRIEVANCE_SLA_HOURS_HIGH", 24),
+        }
+        return configured.get(priority, configured[cls.Priority.MEDIUM])
+
+    def calculate_sla_due_at(self, *, base=None):
+        base = base or self.created_at or timezone.now()
+        return base + timedelta(hours=self.sla_hours_for_priority(self.priority))
+
+    @property
+    def sla_status(self):
+        if self.status in {self.Status.RESOLVED, self.Status.CLOSED, self.Status.REJECTED}:
+            return "RESOLVED"
+        if self.escalated_at:
+            return "ESCALATED"
+        if self.sla_due_at and self.sla_due_at <= timezone.now():
+            return "BREACHED"
+        return "ON_TRACK"
+
+    def save(self, *args, **kwargs):
+        if not self.sla_due_at:
+            self.sla_due_at = self.calculate_sla_due_at()
+        if (
+            self.status in {self.Status.RESOLVED, self.Status.CLOSED}
+            and not self.resolved_at
+        ):
+            self.resolved_at = timezone.now()
+        super().save(*args, **kwargs)
 
 
 class SupportTicketMessage(TimeStampedModel):

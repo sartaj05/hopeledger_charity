@@ -17,6 +17,8 @@ class SupportTicketSerializer(serializers.ModelSerializer):
     requester_email = serializers.EmailField(source="requester.email", read_only=True)
     assigned_to_email = serializers.EmailField(source="assigned_to.email", read_only=True)
     messages = serializers.SerializerMethodField()
+    sla_status = serializers.CharField(read_only=True)
+    is_overdue = serializers.SerializerMethodField()
 
     class Meta:
         model = SupportTicket
@@ -33,13 +35,20 @@ class SupportTicketSerializer(serializers.ModelSerializer):
             "status",
             "resolution_note",
             "resolved_at",
+            "sla_due_at",
+            "first_response_at",
+            "escalated_at",
+            "escalation_level",
+            "sla_status",
+            "is_overdue",
             "created_at",
             "updated_at",
             "messages",
         )
         read_only_fields = (
             "id", "requester", "requester_email", "assigned_to", "assigned_to_email",
-            "status", "resolution_note", "resolved_at", "created_at", "updated_at",
+            "status", "resolution_note", "resolved_at", "sla_due_at", "first_response_at",
+            "escalated_at", "escalation_level", "created_at", "updated_at",
         )
 
     @extend_schema_field(serializers.ListField(child=serializers.DictField()))
@@ -47,6 +56,9 @@ class SupportTicketSerializer(serializers.ModelSerializer):
         return SupportTicketMessageSerializer(
             obj.messages.all(), many=True, context=self.context
         ).data
+
+    def get_is_overdue(self, obj):
+        return obj.sla_status in {"BREACHED", "ESCALATED"}
 
 
 class SupportTicketMessageSerializer(serializers.ModelSerializer):
@@ -115,11 +127,22 @@ class AdminSupportTicketListAPIView(generics.ListAPIView):
         queryset = SupportTicket.objects.select_related("requester", "assigned_to").prefetch_related("messages__author")
         status_filter = self.request.query_params.get("status", "").strip()
         category = self.request.query_params.get("category", "").strip()
+        sla_status = self.request.query_params.get("sla_status", "").strip().upper()
+        assigned_to = self.request.query_params.get("assigned_to", "").strip()
 
         if status_filter:
             queryset = queryset.filter(status=status_filter)
         if category:
             queryset = queryset.filter(category=category)
+        if assigned_to:
+            queryset = queryset.filter(assigned_to_id=assigned_to)
+        if sla_status == "BREACHED":
+            queryset = queryset.filter(
+                sla_due_at__lte=timezone.now(),
+                status__in=[SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS],
+            )
+        elif sla_status == "ESCALATED":
+            queryset = queryset.filter(escalated_at__isnull=False)
 
         return queryset
 
@@ -144,9 +167,9 @@ class AdminSupportTicketUpdateAPIView(APIView):
                 )
 
         serializer.is_valid(raise_exception=True)
-        ticket = serializer.save(
-            assigned_to=serializer.validated_data.get("assigned_to", request.user),
-            resolved_at=(
+        save_kwargs = {
+            "assigned_to": serializer.validated_data.get("assigned_to", request.user),
+            "resolved_at": (
                 timezone.now()
                 if request.data.get("status") in {
                     SupportTicket.Status.RESOLVED,
@@ -154,7 +177,15 @@ class AdminSupportTicketUpdateAPIView(APIView):
                 }
                 else ticket.resolved_at
             ),
-        )
+        }
+        if "priority" in request.data and ticket.status in {
+            SupportTicket.Status.OPEN,
+            SupportTicket.Status.IN_PROGRESS,
+        }:
+            save_kwargs["sla_due_at"] = ticket.calculate_sla_due_at(
+                base=ticket.created_at or timezone.now(),
+            )
+        ticket = serializer.save(**save_kwargs)
 
         create_audit_log(
             request=request,
@@ -185,6 +216,11 @@ class SupportTicketReplyAPIView(APIView):
             author=request.user,
             body=serializer.validated_data["body"],
         )
+        if is_admin and not ticket.first_response_at:
+            ticket.first_response_at = timezone.now()
+            if ticket.status == SupportTicket.Status.OPEN:
+                ticket.status = SupportTicket.Status.IN_PROGRESS
+            ticket.save(update_fields=["first_response_at", "status", "updated_at"])
         create_audit_log(
             request=request,
             target=ticket,
@@ -196,4 +232,50 @@ class SupportTicketReplyAPIView(APIView):
         return Response(
             SupportTicketMessageSerializer(reply).data,
             status=status.HTTP_201_CREATED,
+        )
+
+
+class AdminGrievanceSLAReportAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        now = timezone.now()
+        tickets = list(
+            SupportTicket.objects.select_related("requester", "assigned_to")
+        )
+        open_tickets = [
+            ticket
+            for ticket in tickets
+            if ticket.status in {SupportTicket.Status.OPEN, SupportTicket.Status.IN_PROGRESS}
+        ]
+        overdue = [
+            ticket
+            for ticket in open_tickets
+            if ticket.sla_status in {"BREACHED", "ESCALATED"}
+        ]
+        return Response(
+            {
+                "generated_at": now,
+                "summary": {
+                    "total": len(tickets),
+                    "open": sum(ticket.status == SupportTicket.Status.OPEN for ticket in tickets),
+                    "in_progress": sum(ticket.status == SupportTicket.Status.IN_PROGRESS for ticket in tickets),
+                    "resolved": sum(
+                        ticket.status
+                        in {SupportTicket.Status.RESOLVED, SupportTicket.Status.CLOSED}
+                        for ticket in tickets
+                    ),
+                    "breached": sum(ticket.sla_status == "BREACHED" for ticket in open_tickets),
+                    "escalated": sum(ticket.sla_status == "ESCALATED" for ticket in open_tickets),
+                },
+                "officers": list(
+                    User.objects.filter(
+                        role__in=[User.UserRole.SUPERADMIN, User.UserRole.VERIFICATION_OFFICER],
+                        is_active=True,
+                        is_blocked=False,
+                    ).values("id", "email", "role")
+                ),
+                "overdue": SupportTicketSerializer(overdue, many=True).data,
+            },
+            status=status.HTTP_200_OK,
         )

@@ -1,4 +1,4 @@
-import { RefreshCw, Send } from "lucide-react";
+import { AlertTriangle, RefreshCw, Send } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import axiosInstance from "../../../api/axiosInstance";
@@ -9,6 +9,7 @@ const statuses = ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED", "REJECTED"];
 function AdminSupportPage() {
   const [tickets, setTickets] = useState([]);
   const [selectedTicket, setSelectedTicket] = useState(null);
+  const [slaReport, setSlaReport] = useState(null);
   const [reply, setReply] = useState("");
   const [loading, setLoading] = useState(true);
   const [replying, setReplying] = useState(false);
@@ -18,11 +19,15 @@ function AdminSupportPage() {
     try {
       setLoading(true);
       setError("");
-      const response = await axiosInstance.get("/support/admin/");
+      const [response, reportResponse] = await Promise.all([
+        axiosInstance.get("/support/admin/"),
+        axiosInstance.get("/support/admin/sla-report/"),
+      ]);
       const nextTickets = Array.isArray(response.data)
         ? response.data
         : response.data.results || [];
       setTickets(nextTickets);
+      setSlaReport(reportResponse.data);
       setSelectedTicket((current) =>
         current ? nextTickets.find((ticket) => ticket.id === current.id) || current : current
       );
@@ -46,6 +51,18 @@ function AdminSupportPage() {
       setSelectedTicket((current) => current?.id === ticket.id ? response.data : current);
     } catch (err) {
       setError(err.response?.data?.detail || "Unable to update ticket status.");
+    }
+  }
+
+  async function assignTicket(ticket, assignedTo) {
+    try {
+      const response = await axiosInstance.patch(`/support/admin/${ticket.id}/`, {
+        assigned_to: assignedTo ? Number(assignedTo) : null,
+      });
+      setTickets((current) => current.map((item) => item.id === ticket.id ? response.data : item));
+      setSelectedTicket((current) => current?.id === ticket.id ? response.data : current);
+    } catch (err) {
+      setError(err.response?.data?.detail || "Unable to assign ticket.");
     }
   }
 
@@ -74,19 +91,27 @@ function AdminSupportPage() {
         <div>
           <p className="text-sm font-bold uppercase tracking-[0.18em] text-blue-700">SuperAdmin</p>
           <h1 className="mt-2 text-3xl font-bold text-slate-950">Support & grievances</h1>
-          <p className="mt-2 text-sm text-slate-500">Review complaints, reply to requesters, and keep statuses current.</p>
+          <p className="mt-2 text-sm text-slate-500">Review complaints, assign officers, reply to requesters, and track grievance SLAs.</p>
         </div>
         <button type="button" onClick={loadTickets} className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50"><RefreshCw size={16} /> Refresh</button>
       </div>
 
       {error && <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</div>}
 
+      <section className="grid gap-4 md:grid-cols-5">
+        <Metric label="Open" value={slaReport?.summary?.open || 0} />
+        <Metric label="In progress" value={slaReport?.summary?.in_progress || 0} />
+        <Metric label="Resolved" value={slaReport?.summary?.resolved || 0} tone="green" />
+        <Metric label="Breached" value={slaReport?.summary?.breached || 0} tone="red" />
+        <Metric label="Escalated" value={slaReport?.summary?.escalated || 0} tone="amber" />
+      </section>
+
       <section className="overflow-x-auto rounded-3xl border border-slate-200 bg-white shadow-sm">
         <table className="min-w-full divide-y divide-slate-200">
-          <thead><tr><Head>Ticket</Head><Head>Requester</Head><Head>Category</Head><Head>Priority</Head><Head>Status</Head></tr></thead>
+          <thead><tr><Head>Ticket</Head><Head>Requester</Head><Head>Category</Head><Head>Priority</Head><Head>Status</Head><Head>SLA</Head><Head>Officer</Head></tr></thead>
           <tbody className="divide-y divide-slate-200">
             {tickets.length === 0 ? (
-              <tr><td colSpan="5" className="p-10 text-center text-sm text-slate-500">No support tickets found.</td></tr>
+              <tr><td colSpan="7" className="p-10 text-center text-sm text-slate-500">No support tickets found.</td></tr>
             ) : tickets.map((ticket) => (
               <tr key={ticket.id} className="hover:bg-slate-50">
                 <Cell>
@@ -101,6 +126,19 @@ function AdminSupportPage() {
                 <Cell>
                   <select value={ticket.status} onChange={(event) => updateStatus(ticket, event.target.value)} className="rounded-full border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
                     {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
+                  </select>
+                </Cell>
+                <Cell>
+                  <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${ticket.sla_status === "ESCALATED" ? "bg-red-100 text-red-800" : ticket.sla_status === "BREACHED" ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-800"}`}>
+                    {ticket.sla_status === "ESCALATED" && <AlertTriangle size={13} />}
+                    {ticket.sla_status || "ON_TRACK"}
+                  </span>
+                  <p className="mt-1 text-xs text-slate-500">{formatDateTime(ticket.sla_due_at)}</p>
+                </Cell>
+                <Cell>
+                  <select value={ticket.assigned_to || ""} onChange={(event) => assignTicket(ticket, event.target.value)} className="max-w-44 rounded-full border border-slate-300 bg-white px-3 py-2 text-xs font-bold">
+                    <option value="">Unassigned</option>
+                    {(slaReport?.officers || []).map((officer) => <option key={officer.id} value={officer.id}>{officer.email}</option>)}
                   </select>
                 </Cell>
               </tr>
@@ -119,6 +157,7 @@ function AdminSupportPage() {
             </div>
             <button type="button" onClick={() => setSelectedTicket(null)} className="rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Close thread</button>
           </div>
+          <div className="mt-5 rounded-2xl bg-slate-50 p-4 text-sm text-slate-600"><span className="font-bold">SLA due:</span> {formatDateTime(selectedTicket.sla_due_at)} · <span className="font-bold">First response:</span> {formatDateTime(selectedTicket.first_response_at)} · <span className="font-bold">Escalation:</span> {selectedTicket.escalation_level || 0}</div>
           <div className="mt-5 space-y-3">
             <MessageCard message={{ body: selectedTicket.description, author_email: selectedTicket.requester_email, created_at: selectedTicket.created_at }} original />
             {(selectedTicket.messages || []).map((item) => <MessageCard key={item.id} message={item} />)}
@@ -139,6 +178,7 @@ function MessageCard({ message, original = false }) {
 
 function Head({ children }) { return <th className="whitespace-nowrap px-6 py-4 text-left text-xs font-bold uppercase tracking-wide text-slate-500">{children}</th>; }
 function Cell({ children }) { return <td className="whitespace-nowrap px-6 py-4 text-sm text-slate-600">{children}</td>; }
+function Metric({ label, value, tone = "blue" }) { const styles = { blue: "bg-blue-50 text-blue-700", green: "bg-emerald-50 text-emerald-700", red: "bg-red-50 text-red-700", amber: "bg-amber-50 text-amber-700" }; return <div className={`rounded-3xl p-5 ${styles[tone]}`}><p className="text-xs font-bold uppercase tracking-wide">{label}</p><p className="mt-2 text-3xl font-black">{value}</p></div>; }
 function formatDateTime(value) { return value ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "N/A"; }
 
 export default AdminSupportPage;

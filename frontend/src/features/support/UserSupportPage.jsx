@@ -176,7 +176,7 @@ function UserSupportPage() {
               >
                 <div className="min-w-0">
                   <p className="truncate font-bold text-slate-950">#{ticket.id} · {ticket.subject}</p>
-                  <p className="mt-1 text-sm text-slate-500">{ticket.category} · {ticket.priority}</p>
+                  <p className="mt-1 text-sm text-slate-500">{ticket.category} · {ticket.priority} · SLA {ticket.sla_status || "ON_TRACK"}</p>
                   <p className="mt-2 line-clamp-2 text-sm text-slate-600">{ticket.description}</p>
                 </div>
                 <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">{ticket.status}</span>
@@ -193,7 +193,7 @@ function UserSupportPage() {
             <div>
               <p className="text-xs font-bold uppercase tracking-wide text-blue-700">Ticket #{selectedTicket.id}</p>
               <h2 className="mt-2 text-2xl font-bold text-slate-950">{selectedTicket.subject}</h2>
-              <p className="mt-1 text-sm text-slate-500">{selectedTicket.category} · {selectedTicket.priority} · {selectedTicket.status}</p>
+              <p className="mt-1 text-sm text-slate-500">{selectedTicket.category} · {selectedTicket.priority} · {selectedTicket.status} · SLA {selectedTicket.sla_status || "ON_TRACK"}</p>
             </div>
             <button type="button" onClick={() => setSelectedTicket(null)} className="rounded-full border border-slate-300 px-4 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50">Close</button>
           </div>

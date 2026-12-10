@@ -6,6 +6,7 @@ from .views import (
     MySupportTicketDetailAPIView,
     MySupportTicketListCreateAPIView,
     SupportTicketReplyAPIView,
+    AdminGrievanceSLAReportAPIView,
 )
 
 
@@ -17,4 +18,5 @@ urlpatterns = [
     path("<int:pk>/reply/", SupportTicketReplyAPIView.as_view(), name="ticket_reply"),
     path("admin/", AdminSupportTicketListAPIView.as_view(), name="admin_tickets"),
     path("admin/<int:pk>/", AdminSupportTicketUpdateAPIView.as_view(), name="admin_ticket_update"),
+    path("admin/sla-report/", AdminGrievanceSLAReportAPIView.as_view(), name="admin_sla_report"),
 ]

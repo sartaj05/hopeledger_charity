@@ -191,6 +191,9 @@ KYC_EXPIRY_ALERT_DAYS = config("KYC_EXPIRY_ALERT_DAYS", default=60, cast=int)
 PRIVACY_CONTACT_EMAIL = config("PRIVACY_CONTACT_EMAIL", default="privacy@hopeledger.local")
 GRIEVANCE_OFFICER_EMAIL = config("GRIEVANCE_OFFICER_EMAIL", default="grievance@hopeledger.local")
 INCIDENT_CONTACT_EMAIL = config("INCIDENT_CONTACT_EMAIL", default="ops@hopeledger.local")
+GRIEVANCE_SLA_HOURS_LOW = config("GRIEVANCE_SLA_HOURS_LOW", default=72, cast=int)
+GRIEVANCE_SLA_HOURS_MEDIUM = config("GRIEVANCE_SLA_HOURS_MEDIUM", default=48, cast=int)
+GRIEVANCE_SLA_HOURS_HIGH = config("GRIEVANCE_SLA_HOURS_HIGH", default=24, cast=int)
 LEGAL_LAST_UPDATED = config("LEGAL_LAST_UPDATED", default="2026-12-10")
 
 
