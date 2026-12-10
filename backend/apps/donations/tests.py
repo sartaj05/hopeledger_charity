@@ -405,6 +405,49 @@ class RazorpayPaymentTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
         self.assertIn("not fully configured", response.data["message"])
 
+    @patch("apps.donations.services.get_razorpay_client")
+    def test_demo_only_blocks_real_payment_order_creation(self, get_client):
+        with self.settings(PAYMENT_OPERATING_MODE="DEMO_ONLY"):
+            response = self.client.post(
+                reverse("donations:razorpay_order_create"),
+                {
+                    "donation_type": Donation.DonationType.CHARITY,
+                    "charity_id": self.charity.id,
+                    "amount": "250.00",
+                },
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.data["message"],
+            "Real donations are disabled in demo-only mode.",
+        )
+        get_client.assert_not_called()
+
+    def test_demo_only_blocks_recurring_authorization(self):
+        with self.settings(PAYMENT_OPERATING_MODE="DEMO_ONLY"):
+            response = self.client.post(
+                reverse("donations:recurring_donations"),
+                {
+                    "donation_type": Donation.DonationType.CHARITY,
+                    "charity_id": self.charity.id,
+                    "amount": "125.00",
+                    "frequency": RecurringDonation.Frequency.MONTHLY,
+                    "is_anonymous": False,
+                    "is_public": True,
+                },
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            response.data["message"],
+            "Real donations are disabled in demo-only mode.",
+        )
+        recurring = RecurringDonation.objects.get(donor=self.user)
+        self.assertEqual(recurring.status, RecurringDonation.Status.CANCELLED)
+
     @override_settings(
         RAZORPAY_KEY_ID="test-key",
         RAZORPAY_KEY_SECRET="test-secret",

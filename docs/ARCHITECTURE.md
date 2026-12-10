@@ -76,7 +76,9 @@ The deployment selects exactly one payment operating mode with
   controls.
 - `DEMO_ONLY`: real payment order and recurring authorization creation is
   disabled. This is the default when `DEBUG=False` unless another mode is
-  explicitly configured and passes its production checks.
+  explicitly configured and passes its production checks. The Render service
+  template sets this mode explicitly; local mock donations remain available
+  only while `DEBUG=True`.
 
 Super-admin payment onboarding is recorded at
 `/api/charities/admin/<id>/payment-onboarding/`. Recurring payments remain

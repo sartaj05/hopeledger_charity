@@ -38,6 +38,8 @@ services:
         sync: false
       - key: RAZORPAY_CURRENCY
         value: INR
+      - key: PAYMENT_OPERATING_MODE
+        value: DEMO_ONLY
       - key: PUSH_NOTIFICATIONS_ENABLED
         value: "False"
       - key: FCM_PROJECT_ID
@@ -119,6 +121,8 @@ services:
         sync: false
       - key: RAZORPAY_CURRENCY
         value: INR
+      - key: PAYMENT_OPERATING_MODE
+        value: DEMO_ONLY
       - key: PUSH_NOTIFICATIONS_ENABLED
         sync: false
       - key: FCM_PROJECT_ID
