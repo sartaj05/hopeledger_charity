@@ -15,6 +15,7 @@ from .views import (
     PrivacySettingsAPIView,
     DataRightsRequestListCreateAPIView,
     AccountDataExportAPIView,
+    DPDPRetentionAutomationAPIView,
     RegisterAPIView,
     RejectCharityAccountAPIView,
 )
@@ -41,6 +42,11 @@ urlpatterns = [
     path("privacy/", PrivacySettingsAPIView.as_view(), name="privacy"),
     path("data-rights/", DataRightsRequestListCreateAPIView.as_view(), name="data_rights"),
     path("data-export/", AccountDataExportAPIView.as_view(), name="data_export"),
+    path(
+        "admin/dpdp-retention/",
+        DPDPRetentionAutomationAPIView.as_view(),
+        name="admin_dpdp_retention",
+    ),
 
     path(
         "charity-track/<str:registration_number>/",

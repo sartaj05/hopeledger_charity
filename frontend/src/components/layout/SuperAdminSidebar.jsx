@@ -19,6 +19,7 @@ import {
   MailCheck,
   CalendarClock,
   Globe2,
+  DatabaseZap,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -96,6 +97,11 @@ const menuItems = [
     label: "FCRA Reviews",
     path: "/superadmin/fcra-verifications",
     icon: Globe2,
+  },
+  {
+    label: "DPDP Retention",
+    path: "/superadmin/dpdp-retention",
+    icon: DatabaseZap,
   },
   {
     label: "Fraud Alerts",

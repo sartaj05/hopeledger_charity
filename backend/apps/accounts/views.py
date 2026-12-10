@@ -28,6 +28,7 @@ from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
 from .models import DataRightsRequest, PhoneVerificationCode, User
+from .retention import build_retention_report, run_retention_cleanup
 from .serializers import (
     LoginSerializer,
     PasswordChangeSerializer,
@@ -513,6 +514,33 @@ class PrivacySettingsAPIView(generics.RetrieveUpdateAPIView):
                 "policy_accepted": bool(user.privacy_policy_accepted_at),
             },
         )
+
+
+class DPDPRetentionAutomationAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        return Response(
+            build_retention_report(),
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request):
+        report = run_retention_cleanup(execute=True)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            target_model="DPDP_RETENTION",
+            target_display="DPDP retention cleanup",
+            message="SuperAdmin executed the DPDP retention cleanup job.",
+            metadata={
+                "deleted": report.get("deleted", {}),
+                "retention_days": report.get("retention_days"),
+                "legal_record_exceptions": report.get("legal_record_exceptions", {}).get("models", []),
+            },
+        )
+        return Response(report, status=status.HTTP_200_OK)
 
 
 class DataRightsRequestListCreateAPIView(generics.ListCreateAPIView):
