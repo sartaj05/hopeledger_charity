@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/reliability/mobile_reliability.dart';
 import '../../../core/theme/app_theme.dart';
 import '../data/help_request_repository.dart';
 
@@ -34,13 +37,40 @@ class _CreateHelpRequestPageState extends ConsumerState<CreateHelpRequestPage> {
   bool _isUrgent = false;
   bool _beneficiaryConsent = false;
   bool _saving = false;
+  bool _draftRestored = false;
   String? _error;
+  Timer? _draftTimer;
 
   bool get _needsBusinessDetails =>
       _category == 'BUSINESS' || _category == 'LIVELIHOOD';
 
   @override
+  void initState() {
+    super.initState();
+    for (final controller in [
+      _fullNameController,
+      _relationshipController,
+      _phoneController,
+      _cityController,
+      _stateController,
+      _pincodeController,
+      _titleController,
+      _reasonController,
+      _amountController,
+      _businessTypeController,
+      _businessPlanController,
+      _equipmentController,
+      _incomeController,
+      _skillsController,
+    ]) {
+      controller.addListener(_queueDraftSave);
+    }
+    Future<void>.microtask(_restoreDraft);
+  }
+
+  @override
   void dispose() {
+    _draftTimer?.cancel();
     _fullNameController.dispose();
     _relationshipController.dispose();
     _phoneController.dispose();
@@ -56,6 +86,72 @@ class _CreateHelpRequestPageState extends ConsumerState<CreateHelpRequestPage> {
     _incomeController.dispose();
     _skillsController.dispose();
     super.dispose();
+  }
+
+  void _queueDraftSave() {
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 450), () {
+      unawaited(_persistDraft());
+    });
+  }
+
+  Map<String, dynamic> _draftPayload() => {
+        'full_name': _fullNameController.text,
+        'beneficiary_relationship': _relationshipController.text,
+        'phone_number': _phoneController.text,
+        'city': _cityController.text,
+        'state': _stateController.text,
+        'pincode': _pincodeController.text,
+        'category': _category,
+        'title': _titleController.text,
+        'reason': _reasonController.text,
+        'required_amount': _amountController.text,
+        'is_urgent': _isUrgent,
+        'beneficiary_consent': _beneficiaryConsent,
+        'business_type': _businessTypeController.text,
+        'business_plan': _businessPlanController.text,
+        'equipment_needed': _equipmentController.text,
+        'beneficiary_skills': _skillsController.text,
+        'expected_monthly_income': _incomeController.text,
+      };
+
+  Future<void> _persistDraft() async {
+    final draft = _draftPayload();
+    if (draft.values.every(
+      (value) => value == null || '$value'.trim().isEmpty || value == false,
+    )) {
+      return;
+    }
+    await ref.read(mobileDraftStoreProvider).save('help_request', draft);
+  }
+
+  Future<void> _restoreDraft() async {
+    final draft = await ref.read(mobileDraftStoreProvider).read('help_request');
+    if (!mounted || draft == null) return;
+    void setText(TextEditingController controller, String key) {
+      controller.text = '${draft[key] ?? ''}';
+    }
+
+    setText(_fullNameController, 'full_name');
+    setText(_relationshipController, 'beneficiary_relationship');
+    setText(_phoneController, 'phone_number');
+    setText(_cityController, 'city');
+    setText(_stateController, 'state');
+    setText(_pincodeController, 'pincode');
+    setText(_titleController, 'title');
+    setText(_reasonController, 'reason');
+    setText(_amountController, 'required_amount');
+    setText(_businessTypeController, 'business_type');
+    setText(_businessPlanController, 'business_plan');
+    setText(_equipmentController, 'equipment_needed');
+    setText(_incomeController, 'expected_monthly_income');
+    setText(_skillsController, 'beneficiary_skills');
+    setState(() {
+      _category = '${draft['category'] ?? 'OTHER'}';
+      _isUrgent = draft['is_urgent'] == true;
+      _beneficiaryConsent = draft['beneficiary_consent'] == true;
+      _draftRestored = true;
+    });
   }
 
   Future<void> _submit() async {
@@ -97,6 +193,7 @@ class _CreateHelpRequestPageState extends ConsumerState<CreateHelpRequestPage> {
 
     try {
       await ref.read(helpRequestRepositoryProvider).createRequest(payload);
+      await ref.read(mobileDraftStoreProvider).clear('help_request');
       if (!mounted) return;
       context.go('/user/help-requests');
     } on HelpRequestFailure catch (error) {
@@ -155,6 +252,10 @@ class _CreateHelpRequestPageState extends ConsumerState<CreateHelpRequestPage> {
                         const SizedBox(height: 24),
                         if (_error != null) ...[
                           _ErrorBanner(message: _error!),
+                          const SizedBox(height: 18),
+                        ],
+                        if (_draftRestored) ...[
+                          const _DraftBanner(),
                           const SizedBox(height: 18),
                         ],
                         _SectionTitle(title: 'Beneficiary details'),
@@ -244,6 +345,7 @@ class _CreateHelpRequestPageState extends ConsumerState<CreateHelpRequestPage> {
                               onChanged: (value) {
                                 if (value != null) {
                                   setState(() => _category = value);
+                                  _queueDraftSave();
                                 }
                               },
                             ),
@@ -281,15 +383,19 @@ class _CreateHelpRequestPageState extends ConsumerState<CreateHelpRequestPage> {
                             incomeController: _incomeController,
                             skillsController: _skillsController,
                             consent: _beneficiaryConsent,
-                            onConsentChanged: (value) =>
-                                setState(() => _beneficiaryConsent = value),
+                            onConsentChanged: (value) {
+                              setState(() => _beneficiaryConsent = value);
+                              _queueDraftSave();
+                            },
                           ),
                         ],
                         const SizedBox(height: 18),
                         CheckboxListTile(
                           value: _isUrgent,
-                          onChanged: (value) =>
-                              setState(() => _isUrgent = value ?? false),
+                          onChanged: (value) {
+                            setState(() => _isUrgent = value ?? false);
+                            _queueDraftSave();
+                          },
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
                           title: const Text(
@@ -564,6 +670,25 @@ class _ErrorBanner extends StatelessWidget {
         border: Border.all(color: Colors.red.shade200),
       ),
       child: Text(message, style: TextStyle(color: Colors.red.shade800)),
+    );
+  }
+}
+
+class _DraftBanner extends StatelessWidget {
+  const _DraftBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.blue.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.blue.shade200),
+      ),
+      child: const Text(
+        'Your saved draft was restored. It remains on this device until the request is submitted.',
+      ),
     );
   }
 }

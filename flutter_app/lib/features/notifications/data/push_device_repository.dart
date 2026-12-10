@@ -2,15 +2,20 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/reliability/mobile_reliability.dart';
 
 final pushDeviceRepositoryProvider = Provider<PushDeviceRepository>(
-  (ref) => PushDeviceRepository(ref.watch(apiClientProvider)),
+  (ref) => PushDeviceRepository(
+    ref.watch(apiClientProvider),
+    ref.watch(mobileRetryQueueProvider),
+  ),
 );
 
 class PushDeviceRepository {
-  PushDeviceRepository(this._apiClient);
+  PushDeviceRepository(this._apiClient, this._retryQueue);
 
   final ApiClient _apiClient;
+  final MobileRetryQueue _retryQueue;
 
   Future<void> register({
     required String token,
@@ -19,6 +24,7 @@ class PushDeviceRepository {
     String appVersion = '',
   }) async {
     try {
+      await _retryQueue.flush(_apiClient.dio);
       await _apiClient.dio.post(
         '/notifications/devices/',
         data: {
@@ -29,6 +35,17 @@ class PushDeviceRepository {
         },
       );
     } on DioException catch (error) {
+      if (_isRetryable(error)) {
+        await _retryQueue.enqueue(
+          path: '/notifications/devices/',
+          payload: {
+            'token': token,
+            'platform': platform,
+            'locale': locale,
+            'app_version': appVersion,
+          },
+        );
+      }
       throw PushDeviceFailure(_messageFromDio(error));
     }
   }
@@ -43,6 +60,11 @@ class PushDeviceRepository {
       throw PushDeviceFailure(_messageFromDio(error));
     }
   }
+}
+
+bool _isRetryable(DioException error) {
+  final status = error.response?.statusCode;
+  return status == null || status == 408 || status == 429 || status >= 500;
 }
 
 class PushDeviceFailure implements Exception {

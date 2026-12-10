@@ -216,10 +216,28 @@ class PushNotificationService {
   }
 
   void _handleTarget(RemoteMessage message) {
-    final target = message.data['target_url'];
-    if (target is String && target.startsWith('/')) {
-      _onTarget?.call(target);
-    }
+    final rawTarget = message.data['target_url'] ?? message.data['action_url'];
+    if (rawTarget is! String || rawTarget.isEmpty) return;
+    final uri = Uri.tryParse(rawTarget);
+    if (uri == null || uri.path.isEmpty || !uri.path.startsWith('/')) return;
+    final target = '${uri.path}${uri.hasQuery ? '?${uri.query}' : ''}';
+    if (_isSafeTarget(uri.path)) _onTarget?.call(target);
+  }
+
+  bool _isSafeTarget(String path) {
+    const allowedPrefixes = [
+      '/user',
+      '/charity',
+      '/superadmin',
+      '/campaigns',
+      '/ledger',
+      '/impact',
+      '/legal',
+      '/chatbot',
+    ];
+    return allowedPrefixes.any(
+      (prefix) => path == prefix || path.startsWith('$prefix/'),
+    );
   }
 
   Future<void> _stopSubscriptions() async {

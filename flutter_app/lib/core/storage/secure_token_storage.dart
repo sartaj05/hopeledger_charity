@@ -19,6 +19,13 @@ class SecureTokenStorage {
 
   Future<String?> readLocale() => _storage.read(key: localeKey);
 
+  Future<String?> readValue(String key) => _storage.read(key: key);
+
+  Future<void> writeValue(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  Future<void> deleteValue(String key) => _storage.delete(key: key);
+
   Future<void> saveSession({
     required String accessToken,
     required String refreshToken,

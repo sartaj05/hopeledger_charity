@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/reliability/mobile_reliability.dart';
 import '../data/campaign_management_repository.dart';
 import '../data/campaign_models.dart';
 
@@ -28,25 +31,75 @@ class _CharityCampaignFormPageState
   DateTime? _startDate;
   DateTime? _endDate;
   String? _error;
+  bool _draftRestored = false;
   bool _loading = true;
   bool _saving = false;
+  Timer? _draftTimer;
 
   @override
   void initState() {
     super.initState();
+    for (final controller in [
+      _titleController,
+      _descriptionController,
+      _goalController,
+    ]) {
+      controller.addListener(_queueDraftSave);
+    }
     if (widget.isEditing) {
       Future<void>.microtask(_loadCampaign);
     } else {
       _loading = false;
+      Future<void>.microtask(_restoreDraft);
     }
   }
 
   @override
   void dispose() {
+    _draftTimer?.cancel();
     _titleController.dispose();
     _descriptionController.dispose();
     _goalController.dispose();
     super.dispose();
+  }
+
+  void _queueDraftSave() {
+    if (widget.isEditing) return;
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 450), () {
+      unawaited(_persistDraft());
+    });
+  }
+
+  Map<String, dynamic> _draftPayload() => {
+        'title': _titleController.text,
+        'description': _descriptionController.text,
+        'goal_amount': _goalController.text,
+        'start_date': _startDate?.toIso8601String(),
+        'end_date': _endDate?.toIso8601String(),
+      };
+
+  Future<void> _persistDraft() async {
+    final draft = _draftPayload();
+    if (draft.values.every(
+      (value) => value == null || '$value'.trim().isEmpty,
+    )) {
+      return;
+    }
+    await ref.read(mobileDraftStoreProvider).save('campaign', draft);
+  }
+
+  Future<void> _restoreDraft() async {
+    final draft = await ref.read(mobileDraftStoreProvider).read('campaign');
+    if (!mounted || draft == null) return;
+    _titleController.text = '${draft['title'] ?? ''}';
+    _descriptionController.text = '${draft['description'] ?? ''}';
+    _goalController.text = '${draft['goal_amount'] ?? ''}';
+    setState(() {
+      _startDate = DateTime.tryParse('${draft['start_date'] ?? ''}');
+      _endDate = DateTime.tryParse('${draft['end_date'] ?? ''}');
+      _draftRestored = true;
+    });
   }
 
   Future<void> _loadCampaign() async {
@@ -109,6 +162,7 @@ class _CharityCampaignFormPageState
       }
       _error = null;
     });
+    _queueDraftSave();
   }
 
   Future<void> _save() async {
@@ -151,6 +205,7 @@ class _CharityCampaignFormPageState
           image: _selectedImage,
         );
       }
+      await ref.read(mobileDraftStoreProvider).clear('campaign');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -200,6 +255,10 @@ class _CharityCampaignFormPageState
                   children: [
                     if (_error != null) ...[
                       _MessageBanner(message: _error!),
+                      const SizedBox(height: 14),
+                    ],
+                    if (_draftRestored) ...[
+                      const _DraftBanner(),
                       const SizedBox(height: 14),
                     ],
                     if (cannotEdit)
@@ -398,6 +457,25 @@ class _DateButton extends StatelessWidget {
           const SizedBox(height: 4),
           Text(date == null ? 'Not set' : _formatDate(date!)),
         ],
+      ),
+    );
+  }
+}
+
+class _DraftBanner extends StatelessWidget {
+  const _DraftBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.blue.shade50,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.blue.shade200),
+      ),
+      child: const Text(
+        'Your saved campaign draft was restored. It remains on this device until submission.',
       ),
     );
   }
