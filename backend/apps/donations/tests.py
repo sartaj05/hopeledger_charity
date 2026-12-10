@@ -979,6 +979,11 @@ class DonationReminderPreferenceTests(APITestCase):
 
 class TaxReceiptDeliveryTests(APITestCase):
     def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email="tax-admin@example.com",
+            username="tax-admin",
+            password="StrongPass123!",
+        )
         self.user = User.objects.create_user(
             email="tax-donor@example.com",
             username="tax-donor",
@@ -998,6 +1003,7 @@ class TaxReceiptDeliveryTests(APITestCase):
             user=self.charity_user,
             organization_name="Tax Support Foundation",
             registration_number="NGO-TAX-001",
+            pan_number="ABCDE1234F",
             tax_approval_number="80G-TAX-001",
             is_80g_eligible=True,
             contact_person_name="Tax Contact",
@@ -1009,6 +1015,49 @@ class TaxReceiptDeliveryTests(APITestCase):
             pincode="411001",
             mission="Tax-supported education",
         )
+
+    def test_form_10bd_export_and_form_10be_download_follow_filing_record(self):
+        donation = Donation.objects.create(
+            donor=self.user,
+            donation_type=Donation.DonationType.CHARITY,
+            charity=self.charity,
+            amount=Decimal("500.00"),
+            donor_pan_number="QWERT1234Z",
+            status=Donation.DonationStatus.SUCCESS,
+            donated_at=timezone.now(),
+        )
+        self.assertTrue(issue_tax_receipt_if_eligible(donation))
+
+        self.client.force_authenticate(user=self.admin)
+        export_response = self.client.get(
+            reverse("donations:admin_form_10bd_export")
+        )
+        self.assertEqual(export_response.status_code, status.HTTP_200_OK)
+        self.assertIn(b"QWERT1234Z", export_response.content)
+
+        issue_response = self.client.post(
+            reverse(
+                "donations:admin_issue_form_10be",
+                kwargs={"pk": donation.id},
+            ),
+            {
+                "form_10bd_reference": "10BD-FY26-0001",
+                "form_10be_number": "10BE-FY26-0001",
+            },
+            format="json",
+        )
+        self.assertEqual(issue_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(issue_response.data["form_10be_status"], "ISSUED")
+
+        self.client.force_authenticate(user=self.user)
+        form_response = self.client.get(
+            reverse(
+                "donations:my_donation_form_10be",
+                kwargs={"pk": donation.id},
+            )
+        )
+        self.assertEqual(form_response.status_code, status.HTTP_200_OK)
+        self.assertIn(b"10BE-FY26-0001", form_response.content)
 
     @patch("apps.donations.management.commands.dispatch_tax_receipts.EmailMessage.attach")
     @patch("apps.donations.management.commands.dispatch_tax_receipts.EmailMessage.send")

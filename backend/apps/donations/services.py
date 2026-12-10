@@ -18,6 +18,7 @@ from .models import (
     PublicLedgerEntry,
     RecurringDonation,
 )
+from .tax_compliance import ensure_tax_compliance_record
 
 
 def get_razorpay_client():
@@ -44,8 +45,6 @@ def create_pending_donation(*, user, validated_data):
     validated_data.pop("help_request_id", None)
     validated_data.pop("charity_id", None)
     validated_data.pop("campaign_id", None)
-    validated_data.pop("donor_pan_number", None)
-
     donation = Donation.objects.create(
         donor=user,
         help_request=help_request,
@@ -116,8 +115,6 @@ def create_pending_recurring_donation(*, user, validated_data):
     validated_data.pop("help_request_id", None)
     validated_data.pop("charity_id", None)
     validated_data.pop("campaign_id", None)
-    validated_data.pop("donor_pan_number", None)
-
     with transaction.atomic():
         recurring = RecurringDonation.objects.create(
             donor=user,
@@ -134,6 +131,7 @@ def create_pending_recurring_donation(*, user, validated_data):
             charity=charity,
             campaign=campaign,
             amount=recurring.amount,
+            donor_pan_number=recurring.donor_pan_number,
             message=recurring.message,
             is_anonymous=recurring.is_anonymous,
             is_public=recurring.is_public,
@@ -327,6 +325,7 @@ def record_recurring_charge(*, recurring, payment_id, raw_response):
                 charity=recurring.charity,
                 campaign=recurring.campaign,
                 amount=recurring.amount,
+                donor_pan_number=recurring.donor_pan_number,
                 message=recurring.message,
                 is_anonymous=recurring.is_anonymous,
                 is_public=recurring.is_public,
@@ -601,6 +600,7 @@ def issue_tax_receipt_if_eligible(donation):
         return False
 
     if donation.tax_receipt_number:
+        ensure_tax_compliance_record(donation)
         return True
 
     now = timezone.now()
@@ -623,6 +623,7 @@ def issue_tax_receipt_if_eligible(donation):
             "updated_at",
         ]
     )
+    ensure_tax_compliance_record(donation)
     return True
 
 

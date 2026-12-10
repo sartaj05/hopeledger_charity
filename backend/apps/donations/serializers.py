@@ -18,6 +18,7 @@ from .models import (
     DonationTransaction,
     PublicLedgerEntry,
     RecurringDonation,
+    TaxComplianceRecord,
     DonationReminderPreference,
 )
 
@@ -325,6 +326,33 @@ class DonationDetailSerializer(serializers.ModelSerializer):
 
 class DonationRecordSerializer(DonationDetailSerializer):
     pass
+
+
+class TaxComplianceRecordSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TaxComplianceRecord
+        fields = (
+            "id",
+            "donation",
+            "financial_year",
+            "donor_name",
+            "donor_email",
+            "donor_pan_number",
+            "donee_name",
+            "donee_pan_number",
+            "donee_registration_number",
+            "donee_80g_approval_number",
+            "donation_amount",
+            "donation_date",
+            "form_10bd_status",
+            "form_10bd_reference",
+            "form_10be_status",
+            "form_10be_number",
+            "form_10be_issued_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
 
 
 class PublicLedgerEntrySerializer(serializers.ModelSerializer):

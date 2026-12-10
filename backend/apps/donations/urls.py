@@ -29,6 +29,8 @@ from .views import (
     TaxDonationExportAPIView,
     DonationReminderPreferenceAPIView,
     PaymentCapabilitiesAPIView,
+    TaxComplianceIssueForm10BEAPIView,
+    MyDonationForm10BEAPIView,
 )
 
 
@@ -105,6 +107,7 @@ urlpatterns = [
     path("my/<int:pk>/", MyDonationDetailAPIView.as_view(), name="my_donation_detail"),
     path("my/<int:pk>/receipt/", DonationReceiptAPIView.as_view(), name="my_donation_receipt"),
     path("my/<int:pk>/receipt.pdf/", DonationReceiptPdfAPIView.as_view(), name="my_donation_receipt_pdf"),
+    path("my/<int:pk>/form-10be/", MyDonationForm10BEAPIView.as_view(), name="my_donation_form_10be"),
 
     # Charity donation APIs
     path(
@@ -137,4 +140,6 @@ urlpatterns = [
         name="admin_donation_summary",
     ),
     path("admin/tax-export/", TaxDonationExportAPIView.as_view(), name="admin_tax_export"),
+    path("admin/tax-compliance/10bd.csv", TaxDonationExportAPIView.as_view(), name="admin_form_10bd_export"),
+    path("admin/tax-compliance/<int:pk>/issue-form-10be/", TaxComplianceIssueForm10BEAPIView.as_view(), name="admin_issue_form_10be"),
 ]

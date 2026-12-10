@@ -164,6 +164,58 @@ class Donation(TimeStampedModel):
         return "Unknown"
 
 
+class TaxComplianceRecord(TimeStampedModel):
+    class Form10BDStatus(models.TextChoices):
+        PENDING_DATA = "PENDING_DATA", "Pending donor or donee data"
+        READY = "READY", "Ready for Form 10BD"
+        REPORTED = "REPORTED", "Included in Form 10BD"
+
+    class Form10BEStatus(models.TextChoices):
+        NOT_ISSUED = "NOT_ISSUED", "Not issued"
+        ISSUED = "ISSUED", "Issued"
+
+    donation = models.OneToOneField(
+        Donation,
+        on_delete=models.PROTECT,
+        related_name="tax_compliance",
+    )
+    financial_year = models.CharField(max_length=9, db_index=True)
+    donor_name = models.CharField(max_length=255)
+    donor_email = models.EmailField()
+    donor_pan_number = models.CharField(max_length=10, blank=True, default="")
+    donee_name = models.CharField(max_length=255)
+    donee_pan_number = models.CharField(max_length=10, blank=True, default="")
+    donee_registration_number = models.CharField(max_length=100)
+    donee_80g_approval_number = models.CharField(max_length=100)
+    donation_amount = models.DecimalField(max_digits=12, decimal_places=2)
+    donation_date = models.DateTimeField()
+    form_10bd_status = models.CharField(
+        max_length=20,
+        choices=Form10BDStatus.choices,
+        default=Form10BDStatus.PENDING_DATA,
+        db_index=True,
+    )
+    form_10bd_reference = models.CharField(max_length=255, blank=True, default="")
+    form_10be_status = models.CharField(
+        max_length=20,
+        choices=Form10BEStatus.choices,
+        default=Form10BEStatus.NOT_ISSUED,
+        db_index=True,
+    )
+    form_10be_number = models.CharField(max_length=255, blank=True, default="")
+    form_10be_issued_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        ordering = ["-donation_date"]
+        indexes = [
+            models.Index(fields=["financial_year", "form_10bd_status"]),
+            models.Index(fields=["form_10be_status", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"10BD/{self.financial_year}/{self.donation_id}"
+
+
 class RecurringDonation(TimeStampedModel):
     class Frequency(models.TextChoices):
         MONTHLY = "MONTHLY", "Monthly"
@@ -213,6 +265,7 @@ class RecurringDonation(TimeStampedModel):
     )
 
     amount = models.DecimalField(max_digits=12, decimal_places=2)
+    donor_pan_number = models.CharField(max_length=10, blank=True, default="")
     frequency = models.CharField(max_length=20, choices=Frequency.choices)
     status = models.CharField(
         max_length=20,

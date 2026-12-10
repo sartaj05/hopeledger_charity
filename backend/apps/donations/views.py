@@ -31,6 +31,7 @@ from .models import (
     RazorpayWebhookEvent,
     DonationReminderPreference,
     RecurringDonation,
+    TaxComplianceRecord,
 )
 from .serializers import (
     DonationCreateSerializer,
@@ -42,6 +43,7 @@ from .serializers import (
     RecurringDonationCreateSerializer,
     RecurringDonationSerializer,
     RazorpayRecurringVerifySerializer,
+    TaxComplianceRecordSerializer,
 )
 from .payment_modes import PaymentModeError, payment_capabilities
 
@@ -90,6 +92,7 @@ from .services import (
     record_recurring_charge,
     update_razorpay_subscription,
 )
+from .tax_compliance import ensure_tax_compliance_record
 
 
 def razorpay_order_response(*, message, order, donation, response_status):
@@ -491,23 +494,148 @@ class TaxDonationExportAPIView(APIView):
     def get(self, request):
         donations = Donation.objects.filter(
             status=Donation.DonationStatus.SUCCESS,
-            tax_receipt_number__isnull=False,
+            charity__is_80g_eligible=True,
+            charity__tax_approval_number__gt="",
         ).select_related("donor", "charity").order_by("donated_at")
+        for donation in donations:
+            ensure_tax_compliance_record(donation)
+
+        records = TaxComplianceRecord.objects.filter(
+            donation__status=Donation.DonationStatus.SUCCESS,
+        ).select_related("donation").order_by("donation_date")
+        financial_year = request.query_params.get("financial_year", "").strip()
+        if financial_year:
+            records = records.filter(financial_year=financial_year)
+
         response = HttpResponse(content_type="text/csv")
         response["Content-Disposition"] = 'attachment; filename="hopeledger-form-10bd-preparation.csv"'
         writer = csv.writer(response)
-        writer.writerow(["Receipt Number", "Transaction ID", "Donation Date", "Donor Name", "Donor PAN", "Amount", "Charity", "Charity PAN", "80G Status"])
-        for donation in donations:
+        writer.writerow([
+            "Financial Year",
+            "Transaction ID",
+            "Donation Date",
+            "Donor Name",
+            "Donor Email",
+            "Donor PAN",
+            "Donation Amount",
+            "Donee Name",
+            "Donee PAN",
+            "Donee Registration Number",
+            "80G Approval Number",
+            "Form 10BD Status",
+            "Form 10BD Reference",
+            "Form 10BE Number",
+        ])
+        for record in records:
+            donation = record.donation
             writer.writerow([
-                donation.tax_receipt_number, donation.transaction_id,
-                donation.donated_at.isoformat() if donation.donated_at else "",
-                donation.donor.get_full_name() or donation.donor.email,
-                donation.donor_pan_number or "", donation.amount,
-                donation.charity.organization_name if donation.charity else donation.receiver_name,
-                donation.charity.pan_number if donation.charity else "",
-                "ELIGIBLE" if donation.charity and donation.charity.is_80g_eligible else "NOT_CONFIRMED",
+                record.financial_year,
+                donation.transaction_id,
+                record.donation_date.isoformat(),
+                record.donor_name,
+                record.donor_email,
+                record.donor_pan_number,
+                record.donation_amount,
+                record.donee_name,
+                record.donee_pan_number,
+                record.donee_registration_number,
+                record.donee_80g_approval_number,
+                record.form_10bd_status,
+                record.form_10bd_reference,
+                record.form_10be_number,
             ])
-        create_audit_log(request=request, action_type=AuditLog.ActionType.DONATION_LIST_VIEWED, severity=AuditLog.Severity.HIGH, target_model="Donation", target_display="Tax donation export", message="A tax donation export was downloaded.", metadata={"record_count": donations.count()})
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.HIGH,
+            target_model="TaxComplianceRecord",
+            target_display="Form 10BD preparation export",
+            message="A Form 10BD preparation export was downloaded.",
+            metadata={"record_count": records.count(), "financial_year": financial_year},
+        )
+        return response
+
+
+class TaxComplianceIssueForm10BEAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        record = generics.get_object_or_404(
+            TaxComplianceRecord.objects.select_related("donation"),
+            donation_id=pk,
+        )
+        form_10bd_reference = str(request.data.get("form_10bd_reference", "")).strip()
+        form_10be_number = str(request.data.get("form_10be_number", "")).strip()
+        if not form_10bd_reference or not form_10be_number:
+            return Response(
+                {
+                    "message": (
+                        "The filed Form 10BD reference and official Form 10BE number "
+                        "are required before issuing the donor document."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        record.form_10bd_status = TaxComplianceRecord.Form10BDStatus.REPORTED
+        record.form_10bd_reference = form_10bd_reference
+        record.form_10be_status = TaxComplianceRecord.Form10BEStatus.ISSUED
+        record.form_10be_number = form_10be_number
+        record.form_10be_issued_at = timezone.now()
+        record.save(
+            update_fields=[
+                "form_10bd_status",
+                "form_10bd_reference",
+                "form_10be_status",
+                "form_10be_number",
+                "form_10be_issued_at",
+                "updated_at",
+            ]
+        )
+        create_audit_log(
+            request=request,
+            target=record.donation,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Form 10BE {record.form_10be_number} was recorded for donation {record.donation.transaction_id}.",
+            metadata={
+                "donation_id": record.donation_id,
+                "form_10bd_reference": record.form_10bd_reference,
+                "form_10be_number": record.form_10be_number,
+            },
+        )
+        return Response(TaxComplianceRecordSerializer(record).data, status=status.HTTP_200_OK)
+
+
+class MyDonationForm10BEAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        record = generics.get_object_or_404(
+            TaxComplianceRecord.objects.select_related("donation", "donation__charity"),
+            donation_id=pk,
+            donation__donor=request.user,
+            form_10be_status=TaxComplianceRecord.Form10BEStatus.ISSUED,
+        )
+        content = f"""<!doctype html>
+<html><head><meta charset="utf-8"><title>Form 10BE {escape(record.form_10be_number)}</title>
+<style>body{{font-family:Arial,sans-serif;color:#102a43;max-width:760px;margin:40px auto;padding:24px}}h1{{color:#164e7a}}.card{{border:1px solid #d9e2ec;border-radius:16px;padding:24px}}.row{{display:flex;justify-content:space-between;border-bottom:1px solid #e6edf3;padding:12px 0;gap:24px}}.label{{color:#627d98}}</style>
+</head><body><div class="card"><h1>Form 10BE</h1>
+<p>This donor document records the Form 10BD filing reference supplied by the eligible donee.</p>
+<div class="row"><span class="label">Form 10BE number</span><strong>{escape(record.form_10be_number)}</strong></div>
+<div class="row"><span class="label">Form 10BD reference</span><strong>{escape(record.form_10bd_reference)}</strong></div>
+<div class="row"><span class="label">Donor</span><strong>{escape(record.donor_name)}</strong></div>
+<div class="row"><span class="label">Donor PAN</span><strong>{escape(record.donor_pan_number)}</strong></div>
+<div class="row"><span class="label">Donee</span><strong>{escape(record.donee_name)}</strong></div>
+<div class="row"><span class="label">Donee PAN</span><strong>{escape(record.donee_pan_number)}</strong></div>
+<div class="row"><span class="label">80G approval</span><strong>{escape(record.donee_80g_approval_number)}</strong></div>
+<div class="row"><span class="label">Donation amount</span><strong>INR {record.donation_amount}</strong></div>
+<div class="row"><span class="label">Donation date</span><strong>{escape(str(record.donation_date))}</strong></div>
+</div></body></html>"""
+        response = HttpResponse(content, content_type="text/html; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="form-10be-{record.form_10be_number}.html"'
+        )
         return response
 
 
