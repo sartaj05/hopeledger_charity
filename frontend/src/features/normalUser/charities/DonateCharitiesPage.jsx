@@ -318,6 +318,8 @@ function DonateCharityModal({
     message: "",
     is_anonymous: false,
     is_public: false,
+    donor_country_code: "IN",
+    fcra_declaration: "",
   });
 
   const [loading, setLoading] = useState(false);
@@ -379,6 +381,8 @@ function DonateCharityModal({
         message: formData.message,
         is_anonymous: formData.is_anonymous,
         is_public: formData.is_public,
+        donor_country_code: formData.donor_country_code,
+        fcra_declaration: formData.fcra_declaration,
       });
 
       onSuccess(response.data?.donation);
@@ -409,6 +413,8 @@ function DonateCharityModal({
           message: formData.message,
           is_anonymous: formData.is_anonymous,
           is_public: formData.is_public,
+          donor_country_code: formData.donor_country_code,
+          fcra_declaration: formData.fcra_declaration,
         },
         donorName: userInfo.donorName,
         donorEmail: userInfo.donorEmail,
@@ -477,6 +483,48 @@ function DonateCharityModal({
           {!canDonate && (
             <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
               Payments are unavailable for this deployment.
+            </div>
+          )}
+
+          <div>
+            <label className="mb-2 block text-sm font-bold text-slate-700">
+              Donor source country
+            </label>
+            <select
+              name="donor_country_code"
+              value={formData.donor_country_code}
+              onChange={handleChange}
+              disabled={loading}
+              className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3.5 text-sm font-medium text-slate-800 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+            >
+              <option value="IN">India (domestic source)</option>
+              <option value="US">United States</option>
+              <option value="GB">United Kingdom</option>
+              <option value="AE">United Arab Emirates</option>
+              <option value="SG">Singapore</option>
+              <option value="AU">Australia</option>
+              <option value="ZZ">Other foreign source</option>
+            </select>
+          </div>
+
+          {formData.donor_country_code !== "IN" && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+              <p className="text-sm font-bold text-amber-950">
+                FCRA donor declaration required
+              </p>
+              <p className="mt-1 text-xs leading-5 text-amber-800">
+                Foreign-source donations are held for charity FCRA review before a payment order is created.
+              </p>
+              <textarea
+                name="fcra_declaration"
+                value={formData.fcra_declaration}
+                onChange={handleChange}
+                required
+                rows={3}
+                maxLength={2000}
+                placeholder="Confirm the foreign source and accuracy of your donor information."
+                className="mt-3 w-full rounded-2xl border border-amber-300 bg-white p-3 text-sm text-slate-800 outline-none focus:border-amber-600 focus:ring-4 focus:ring-amber-100"
+              />
             </div>
           )}
 

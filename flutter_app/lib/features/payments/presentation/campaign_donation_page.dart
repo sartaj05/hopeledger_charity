@@ -32,6 +32,7 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _messageController = TextEditingController();
+  final _fcraDeclarationController = TextEditingController();
   late final RazorpayGateway _gateway;
 
   CampaignSummary? _campaign;
@@ -45,6 +46,7 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
   bool _isAnonymous = false;
   bool _isPublic = false;
   bool _isRecurring = false;
+  String _donorCountryCode = 'IN';
   String _frequency = 'MONTHLY';
   PaymentCapabilities _paymentCapabilities = PaymentCapabilities.safeDefault;
 
@@ -66,6 +68,7 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
     _gateway.dispose();
     _amountController.dispose();
     _messageController.dispose();
+    _fcraDeclarationController.dispose();
     super.dispose();
   }
 
@@ -145,6 +148,8 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
             message: _messageController.text,
             isAnonymous: _isAnonymous,
             isPublic: _isPublic,
+            donorCountryCode: _donorCountryCode,
+            fcraDeclaration: _fcraDeclarationController.text,
           );
 
       if (!mounted) return;
@@ -431,6 +436,46 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                       return null;
                     },
                   ),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    value: _donorCountryCode,
+                    decoration: const InputDecoration(
+                      labelText: 'Donor source country',
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'IN', child: Text('India (domestic source)')),
+                      DropdownMenuItem(value: 'US', child: Text('United States')),
+                      DropdownMenuItem(value: 'GB', child: Text('United Kingdom')),
+                      DropdownMenuItem(value: 'AE', child: Text('United Arab Emirates')),
+                      DropdownMenuItem(value: 'SG', child: Text('Singapore')),
+                      DropdownMenuItem(value: 'AU', child: Text('Australia')),
+                      DropdownMenuItem(value: 'ZZ', child: Text('Other foreign source')),
+                    ],
+                    onChanged: receipt == null
+                        ? (value) => setState(() => _donorCountryCode = value ?? 'IN')
+                        : null,
+                  ),
+                  if (_donorCountryCode != 'IN') ...[
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _fcraDeclarationController,
+                      enabled: receipt == null,
+                      maxLines: 3,
+                      maxLength: 2000,
+                      decoration: const InputDecoration(
+                        labelText: 'FCRA donor declaration',
+                        helperText: 'Foreign-source payments wait for charity FCRA review.',
+                        alignLabelWithHint: true,
+                      ),
+                      validator: (value) {
+                        if (_donorCountryCode != 'IN' &&
+                            (value?.trim().isEmpty ?? true)) {
+                          return 'Enter the foreign-source donor declaration.';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   if (_paymentCapabilities.recurringEnabled)
                     SwitchListTile.adaptive(

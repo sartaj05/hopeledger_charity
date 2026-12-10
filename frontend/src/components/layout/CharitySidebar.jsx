@@ -14,6 +14,7 @@ import {
   RotateCcw,
   FileSpreadsheet,
   ShieldAlert,
+  Globe2,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -76,6 +77,11 @@ const menuItems = [
     label: "KYC Alerts",
     path: "/charity/kyc-alerts",
     icon: ShieldAlert,
+  },
+  {
+    label: "FCRA Reviews",
+    path: "/charity/fcra-verifications",
+    icon: Globe2,
   },
 ];
 

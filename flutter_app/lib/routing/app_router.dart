@@ -28,6 +28,7 @@ import '../features/charities/presentation/saved_charities_page.dart';
 import '../features/donor/presentation/donor_dashboard_page.dart';
 import '../features/donations/presentation/donation_history_page.dart';
 import '../features/donations/presentation/recurring_donations_page.dart';
+import '../features/fcra/presentation/fcra_page.dart';
 import '../features/donations/presentation/donation_reminders_page.dart';
 import '../features/home/presentation/landing_page.dart';
 import '../features/help_requests/presentation/my_help_requests_page.dart';
@@ -193,6 +194,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const DonationRemindersPage(),
       ),
       GoRoute(
+        path: '/user/fcra-verifications',
+        builder: (context, state) => const FCRAPage(),
+      ),
+      GoRoute(
         path: '/user/campaign-subscriptions',
         builder: (context, state) => const CampaignSubscriptionsPage(),
       ),
@@ -267,6 +272,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/charity/fcra-verifications',
+        builder: (context, state) => const FCRAPage(),
+      ),
+      GoRoute(
         path: '/superadmin',
         redirect: (context, state) => '/superadmin/dashboard',
       ),
@@ -293,6 +302,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/superadmin/analytics',
         builder: (context, state) => const AdminAnalyticsPage(),
+      ),
+      GoRoute(
+        path: '/superadmin/fcra-verifications',
+        builder: (context, state) => const FCRAPage(),
       ),
     ],
   );

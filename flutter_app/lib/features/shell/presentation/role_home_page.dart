@@ -52,12 +52,22 @@ class RoleHomePage extends ConsumerWidget {
                     label: l10n.t('campaigns'),
                     icon: Icons.campaign_outlined,
                   ),
+                  const WorkspaceMenuEntry(
+                    value: '/charity/fcra-verifications',
+                    label: 'FCRA donor reviews',
+                    icon: Icons.public_outlined,
+                  ),
                 ] else if (role == 'SUPERADMIN' ||
                     role == 'VERIFICATION_OFFICER') ...[
                   WorkspaceMenuEntry(
                     value: '/superadmin/approvals',
                     label: l10n.t('approval_queues'),
                     icon: Icons.verified_outlined,
+                  ),
+                  const WorkspaceMenuEntry(
+                    value: '/superadmin/fcra-verifications',
+                    label: 'FCRA donor reviews',
+                    icon: Icons.public_outlined,
                   ),
                   if (role == 'SUPERADMIN') ...[
                     WorkspaceMenuEntry(
@@ -103,6 +113,12 @@ class RoleHomePage extends ConsumerWidget {
                 tooltip: l10n.t('campaigns'),
                 onPressed: () => context.go('/charity/campaigns'),
                 icon: const Icon(Icons.campaign_outlined),
+              ),
+            if (role == 'CHARITY')
+              IconButton(
+                tooltip: 'FCRA donor reviews',
+                onPressed: () => context.go('/charity/fcra-verifications'),
+                icon: const Icon(Icons.public_outlined),
               ),
           ],
           const LanguageButton(),

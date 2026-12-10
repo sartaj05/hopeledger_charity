@@ -77,6 +77,11 @@ class DonorDashboardPage extends ConsumerWidget {
                   icon: Icons.notifications_active_outlined,
                 ),
                 const WorkspaceMenuEntry(
+                  value: '/user/fcra-verifications',
+                  label: 'FCRA donation status',
+                  icon: Icons.public_outlined,
+                ),
+                const WorkspaceMenuEntry(
                   value: '/user/campaign-subscriptions',
                   label: 'Campaign updates',
                   icon: Icons.campaign_outlined,
@@ -139,6 +144,11 @@ class DonorDashboardPage extends ConsumerWidget {
               tooltip: 'Donation reminders',
               onPressed: () => context.go('/user/donation-reminders'),
               icon: const Icon(Icons.notifications_active_outlined),
+            ),
+            IconButton(
+              tooltip: 'FCRA donation status',
+              onPressed: () => context.go('/user/fcra-verifications'),
+              icon: const Icon(Icons.public_outlined),
             ),
             IconButton(
               tooltip: 'Campaign updates',

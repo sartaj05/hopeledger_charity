@@ -11,6 +11,7 @@ import {
   Target,
   UserCircle,
   ShieldCheck,
+  Globe2,
   X,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
@@ -78,6 +79,12 @@ const menuItems = [
     label: "Donation History",
     path: "/user/donations",
     icon: HandCoins,
+    end: true,
+  },
+  {
+    label: "FCRA Status",
+    path: "/user/fcra-verifications",
+    icon: Globe2,
     end: true,
   },
   {

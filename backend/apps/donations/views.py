@@ -37,6 +37,7 @@ from .models import (
     DonationReminderPreference,
     RecurringDonation,
     TaxComplianceRecord,
+    FCRADonorVerification,
 )
 from .serializers import (
     DonationCreateSerializer,
@@ -78,6 +79,8 @@ from .serializers import (
     PublicLedgerSerializer,
     RazorpayOrderCreateSerializer,
     RazorpayPaymentVerifySerializer,
+    FCRADonorVerificationSerializer,
+    FCRADonorVerificationReviewSerializer,
 )
 
 from .services import (
@@ -120,6 +123,159 @@ def razorpay_order_response(*, message, order, donation, response_status):
     )
 
 
+def fcra_verification_queryset_for(request):
+    queryset = FCRADonorVerification.objects.select_related(
+        "donation",
+        "donation__donor",
+        "donation__charity",
+        "donation__campaign",
+        "donation__campaign__charity",
+        "reviewer",
+    )
+    role = getattr(request.user, "role", None)
+
+    if role == "NORMAL_USER":
+        return queryset.filter(donation__donor=request.user)
+
+    if role == "CHARITY":
+        charity = getattr(request.user, "charity_profile", None)
+        if not charity:
+            return queryset.none()
+        return queryset.filter(
+            Q(donation__charity=charity)
+            | Q(donation__campaign__charity=charity)
+        ).distinct()
+
+    if role in {"SUPERADMIN", "VERIFICATION_OFFICER"}:
+        return queryset
+
+    return queryset.none()
+
+
+class FCRADonorVerificationListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if getattr(request.user, "role", None) not in {
+            "NORMAL_USER",
+            "CHARITY",
+            "SUPERADMIN",
+            "VERIFICATION_OFFICER",
+        }:
+            return Response(
+                {"detail": "You do not have permission to view FCRA records."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        records = fcra_verification_queryset_for(request)
+        data = FCRADonorVerificationSerializer(records, many=True).data
+        return Response(
+            {
+                "results": data,
+                "summary": {
+                    "total": len(data),
+                    "pending": sum(item["status"] == "PENDING" for item in data),
+                    "approved": sum(item["status"] == "APPROVED" for item in data),
+                    "rejected": sum(item["status"] == "REJECTED" for item in data),
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class FCRADonorVerificationReviewAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        reviewer_role = getattr(request.user, "role", None)
+        if reviewer_role not in {"CHARITY", "SUPERADMIN", "VERIFICATION_OFFICER"}:
+            return Response(
+                {"detail": "Only the receiving charity or an authorized reviewer can review FCRA records."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        record = generics.get_object_or_404(
+            FCRADonorVerification.objects.select_related(
+                "donation",
+                "donation__charity",
+                "donation__campaign",
+                "donation__campaign__charity",
+            ),
+            pk=pk,
+        )
+
+        if reviewer_role == "CHARITY":
+            charity = getattr(request.user, "charity_profile", None)
+            receiving_charity = record.donation.charity
+            if (
+                record.donation.campaign
+                and record.donation.campaign.charity_id
+            ):
+                receiving_charity = record.donation.campaign.charity
+            if not charity or receiving_charity != charity:
+                return Response(
+                    {"detail": "This FCRA record is not for your charity."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+
+        if record.status != FCRADonorVerification.Status.PENDING:
+            return Response(
+                {"detail": "This FCRA record has already been reviewed."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        review_serializer = FCRADonorVerificationReviewSerializer(data=request.data)
+        review_serializer.is_valid(raise_exception=True)
+        values = review_serializer.validated_data
+        approved = values["action"] == "APPROVE"
+
+        record.status = (
+            FCRADonorVerification.Status.APPROVED
+            if approved
+            else FCRADonorVerification.Status.REJECTED
+        )
+        record.document_reference = values.get("document_reference", "").strip()
+        record.review_note = values.get("review_note", "").strip()
+        record.reviewer = request.user
+        record.reviewed_at = timezone.now()
+        record.save(
+            update_fields=[
+                "status",
+                "document_reference",
+                "review_note",
+                "reviewer",
+                "reviewed_at",
+                "updated_at",
+            ]
+        )
+
+        if not approved and record.donation.status == Donation.DonationStatus.PENDING:
+            record.donation.status = Donation.DonationStatus.FAILED
+            record.donation.save(update_fields=["status", "updated_at"])
+
+        create_audit_log(
+            request=request,
+            target=record.donation,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=(
+                f"FCRA donor verification {record.status.lower()} for "
+                f"donation {record.donation.transaction_id}."
+            ),
+            metadata={
+                "fcra_verification_id": record.id,
+                "donation_id": record.donation_id,
+                "status": record.status,
+                "reviewer_id": request.user.id,
+            },
+        )
+
+        return Response(
+            FCRADonorVerificationSerializer(record).data,
+            status=status.HTTP_200_OK,
+        )
+
+
 class PaymentCapabilitiesAPIView(APIView):
     permission_classes = [permissions.AllowAny]
 
@@ -159,6 +315,31 @@ class DonationCreateAPIView(generics.CreateAPIView):
             raise
 
         donation = serializer.save()
+
+        if donation.donor_source_classification == Donation.SourceClassification.FOREIGN:
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_VALIDATION_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=(
+                    f"Mock foreign-source donation {donation.transaction_id} is "
+                    "pending FCRA donor verification."
+                ),
+                metadata={
+                    "donation_id": donation.id,
+                    "fcra_verification_id": donation.fcra_verification.id,
+                    "status": donation.fcra_verification.status,
+                },
+            )
+            return Response(
+                {
+                    "message": "Foreign-source donation is pending FCRA donor verification.",
+                    "fcra_verification_required": True,
+                    "donation": DonationRecordSerializer(donation).data,
+                },
+                status=status.HTTP_202_ACCEPTED,
+            )
 
         create_audit_log(
             request=request,
@@ -1599,6 +1780,31 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
             raise
 
         donation = serializer.save()
+        if donation.donor_source_classification == Donation.SourceClassification.FOREIGN:
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_VALIDATION_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=(
+                    f"Foreign-source donation {donation.transaction_id} is "
+                    "pending FCRA donor verification."
+                ),
+                metadata={
+                    "donation_id": donation.id,
+                    "fcra_verification_id": donation.fcra_verification.id,
+                    "status": donation.fcra_verification.status,
+                },
+            )
+            return Response(
+                {
+                    "message": "Foreign-source donation is pending FCRA donor verification.",
+                    "fcra_verification_required": True,
+                    "donation": DonationRecordSerializer(donation).data,
+                },
+                status=status.HTTP_202_ACCEPTED,
+            )
+
         try:
             order = create_razorpay_order_for_donation(donation)
         except PaymentModeError as exc:

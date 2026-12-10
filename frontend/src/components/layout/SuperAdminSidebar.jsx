@@ -18,6 +18,7 @@ import {
   Webhook,
   MailCheck,
   CalendarClock,
+  Globe2,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -90,6 +91,11 @@ const menuItems = [
     label: "KYC Alerts",
     path: "/superadmin/kyc-alerts",
     icon: CalendarClock,
+  },
+  {
+    label: "FCRA Reviews",
+    path: "/superadmin/fcra-verifications",
+    icon: Globe2,
   },
   {
     label: "Fraud Alerts",

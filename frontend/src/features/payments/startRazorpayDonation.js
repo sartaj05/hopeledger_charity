@@ -21,6 +21,16 @@ export async function startRazorpayDonation({
 
     const orderData = await createRazorpayOrder(payload);
 
+    if (orderData.fcra_verification_required) {
+      if (onError) {
+        onError(
+          orderData.message ||
+            "Your foreign-source donation is pending FCRA verification.",
+        );
+      }
+      return;
+    }
+
     const options = {
       key: orderData.key_id,
       amount: orderData.order.amount,

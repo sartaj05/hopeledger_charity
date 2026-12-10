@@ -176,6 +176,48 @@ class Donation(TimeStampedModel):
         return "Unknown"
 
 
+class FCRADonorVerification(TimeStampedModel):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending review"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+        BLOCKED = "BLOCKED", "Blocked"
+
+    donation = models.OneToOneField(
+        Donation,
+        on_delete=models.CASCADE,
+        related_name="fcra_verification",
+    )
+    source_country_code = models.CharField(max_length=2)
+    donor_declaration = models.TextField(max_length=2000)
+    document_reference = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="fcra_verifications_reviewed",
+    )
+    review_note = models.TextField(max_length=2000, blank=True, default="")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["source_country_code", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"FCRA verification for {self.donation.transaction_id} ({self.status})"
+
+
 class TaxComplianceRecord(TimeStampedModel):
     class Form10BDStatus(models.TextChoices):
         PENDING_DATA = "PENDING_DATA", "Pending donor or donee data"

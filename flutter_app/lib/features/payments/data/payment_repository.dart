@@ -29,6 +29,8 @@ class PaymentRepository {
     required String message,
     required bool isAnonymous,
     required bool isPublic,
+    String donorCountryCode = 'IN',
+    String fcraDeclaration = '',
   }) async {
     try {
       final response = await _apiClient.dio.post(
@@ -40,9 +42,17 @@ class PaymentRepository {
           'message': message.trim(),
           'is_anonymous': isAnonymous,
           'is_public': isPublic,
+          'donor_country_code': donorCountryCode,
+          'fcra_declaration': fcraDeclaration.trim(),
         },
       );
-      final order = RazorpayOrder.fromJson(_asMap(response.data));
+      final data = _asMap(response.data);
+      if (data['fcra_verification_required'] == true) {
+        throw PaymentFailure(
+          '${data['message'] ?? 'Foreign-source donation is pending FCRA review.'}',
+        );
+      }
+      final order = RazorpayOrder.fromJson(data);
       if (!order.isValid) {
         throw const PaymentFailure(
           'The payment order was incomplete. Please try again.',

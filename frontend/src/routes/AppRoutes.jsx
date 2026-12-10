@@ -49,6 +49,8 @@ const RefundRequestsPage = lazy(() => import("../features/superadmin/refunds/Ref
 const WebhookReplayPage = lazy(() => import("../features/superadmin/webhooks/WebhookReplayPage"));
 const ReceiptDeliveryPage = lazy(() => import("../features/superadmin/receipts/ReceiptDeliveryPage"));
 const KYCAlertsPage = lazy(() => import("../features/superadmin/kyc/KYCAlertsPage"));
+const FCRAReviewPage = lazy(() => import("../features/fcra/FCRAReviewPage"));
+const FCRAStatusPage = lazy(() => import("../features/fcra/FCRAStatusPage"));
 
 import LandingPage from "../features/public/LandingPage";
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
@@ -96,6 +98,7 @@ function AppRoutes() {
           <Route path="profile" element={<ProfilePage />} />
           <Route path="privacy" element={<PrivacyRightsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="fcra-verifications" element={<FCRAStatusPage />} />
 
           <Route path="campaigns" element={<UserCampaignsPage />} />
           <Route path="charities/donate" element={<DonateCharitiesPage />} />
@@ -141,6 +144,7 @@ function AppRoutes() {
           <Route path="refunds" element={<CharityRefundRequestsPage />} />
           <Route path="tax-compliance" element={<CharityTaxCompliancePage />} />
           <Route path="kyc-alerts" element={<CharityKYCAlertsPage />} />
+          <Route path="fcra-verifications" element={<FCRAReviewPage />} />
         </Route>
       </Route>
 
@@ -174,6 +178,7 @@ function AppRoutes() {
           <Route path="webhooks" element={<WebhookReplayPage />} />
           <Route path="receipts" element={<ReceiptDeliveryPage />} />
           <Route path="kyc-alerts" element={<KYCAlertsPage />} />
+          <Route path="fcra-verifications" element={<FCRAReviewPage />} />
         </Route>
       </Route>
 

@@ -45,6 +45,7 @@ def create_pending_donation(*, user, validated_data):
     validated_data.pop("help_request_id", None)
     validated_data.pop("charity_id", None)
     validated_data.pop("campaign_id", None)
+    validated_data.pop("fcra_declaration", None)
     donation = Donation.objects.create(
         donor=user,
         help_request=help_request,
@@ -119,6 +120,7 @@ def create_pending_recurring_donation(*, user, validated_data):
     # compatible without persisting one-time FCRA source fields on this model.
     validated_data.pop("donor_country_code", None)
     validated_data.pop("donor_source_classification", None)
+    validated_data.pop("fcra_declaration", None)
     with transaction.atomic():
         recurring = RecurringDonation.objects.create(
             donor=user,

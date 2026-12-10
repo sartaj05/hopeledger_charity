@@ -48,6 +48,8 @@ from .views import (
     CharityTaxComplianceFileAPIView,
     AdminReceiptDeliveryListAPIView,
     AdminReceiptDeliveryRetryAPIView,
+    FCRADonorVerificationListAPIView,
+    FCRADonorVerificationReviewAPIView,
 )
 
 
@@ -55,6 +57,16 @@ app_name = "donations"
 
 urlpatterns = [
     path("payment-capabilities/", PaymentCapabilitiesAPIView.as_view(), name="payment_capabilities"),
+    path(
+        "fcra-verifications/",
+        FCRADonorVerificationListAPIView.as_view(),
+        name="fcra_verifications",
+    ),
+    path(
+        "fcra-verifications/<int:pk>/review/",
+        FCRADonorVerificationReviewAPIView.as_view(),
+        name="fcra_verification_review",
+    ),
 
     # Mock donation API
     path("create/", DonationCreateAPIView.as_view(), name="donation_create"),

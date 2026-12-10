@@ -117,6 +117,13 @@ def validate_live_payment(payment, *, recurring=False):
             "Help-request donations are disabled because HopeLedger does not receive funds for individuals."
         )
 
+    if getattr(payment, "donor_source_classification", None) == "FOREIGN":
+        verification = getattr(payment, "fcra_verification", None)
+        if not verification or verification.status != "APPROVED":
+            raise PaymentModeError(
+                "Foreign-source donation is blocked until FCRA donor verification is approved."
+            )
+
     if mode == getattr(settings, "PAYMENT_MODE_CHARITY_MERCHANT", "CHARITY_MERCHANT"):
         # Local development keeps the existing Razorpay test path available. A
         # production deployment must explicitly enable settlement and onboarding.

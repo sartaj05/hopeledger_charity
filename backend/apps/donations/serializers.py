@@ -20,6 +20,7 @@ from .models import (
     RecurringDonation,
     TaxComplianceRecord,
     DonationReminderPreference,
+    FCRADonorVerification,
 )
 
 
@@ -55,6 +56,12 @@ class DonationCreateSerializer(serializers.Serializer):
         required=False,
         default="IN",
         max_length=2,
+        write_only=True,
+    )
+    fcra_declaration = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=2000,
         write_only=True,
     )
 
@@ -182,6 +189,15 @@ class DonationCreateSerializer(serializers.Serializer):
                 raise serializers.ValidationError(
                     "This charity is not FCRA-enabled to receive foreign contributions."
                 )
+            if not attrs.get("fcra_declaration", "").strip():
+                raise serializers.ValidationError(
+                    {
+                        "fcra_declaration": (
+                            "A foreign-source donor declaration is required "
+                            "before FCRA review."
+                        )
+                    }
+                )
 
         return attrs
 
@@ -191,10 +207,15 @@ class DonationCreateSerializer(serializers.Serializer):
         help_request = validated_data.pop("help_request", None)
         charity = validated_data.pop("charity", None)
         campaign = validated_data.pop("campaign", None)
+        fcra_declaration = validated_data.pop("fcra_declaration", "").strip()
 
         validated_data.pop("help_request_id", None)
         validated_data.pop("charity_id", None)
         validated_data.pop("campaign_id", None)
+        is_foreign = (
+            validated_data.get("donor_source_classification")
+            == Donation.SourceClassification.FOREIGN
+        )
 
         with transaction.atomic():
             donation = Donation.objects.create(
@@ -202,10 +223,24 @@ class DonationCreateSerializer(serializers.Serializer):
                 help_request=help_request,
                 charity=charity,
                 campaign=campaign,
-                status=Donation.DonationStatus.SUCCESS,
-                donated_at=timezone.now(),
+                status=(
+                    Donation.DonationStatus.PENDING
+                    if is_foreign
+                    else Donation.DonationStatus.SUCCESS
+                ),
+                donated_at=None if is_foreign else timezone.now(),
                 **validated_data,
             )
+
+            if donation.donor_source_classification == Donation.SourceClassification.FOREIGN:
+                FCRADonorVerification.objects.create(
+                    donation=donation,
+                    source_country_code=donation.donor_country_code,
+                    donor_declaration=fcra_declaration,
+                )
+
+            if is_foreign:
+                return donation
 
             DonationTransaction.objects.create(
                 donation=donation,
@@ -387,6 +422,51 @@ class TaxComplianceRecordSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class FCRADonorVerificationSerializer(serializers.ModelSerializer):
+    donation_id = serializers.IntegerField(source="donation.id", read_only=True)
+    transaction_id = serializers.CharField(source="donation.transaction_id", read_only=True)
+    donor_email = serializers.EmailField(source="donation.donor.email", read_only=True)
+    charity_name = serializers.CharField(
+        source="donation.charity.organization_name",
+        read_only=True,
+    )
+    reviewer_email = serializers.EmailField(source="reviewer.email", read_only=True)
+
+    class Meta:
+        model = FCRADonorVerification
+        fields = (
+            "id",
+            "donation_id",
+            "transaction_id",
+            "donor_email",
+            "charity_name",
+            "source_country_code",
+            "donor_declaration",
+            "document_reference",
+            "status",
+            "reviewer_email",
+            "review_note",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+
+class FCRADonorVerificationReviewSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=("APPROVE", "REJECT"))
+    document_reference = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=255,
+    )
+    review_note = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=2000,
+    )
+
+
 class PublicLedgerEntrySerializer(serializers.ModelSerializer):
     class Meta:
         model = PublicLedgerEntry
@@ -431,11 +511,19 @@ class DonationSummarySerializer(serializers.Serializer):
 class RazorpayOrderCreateSerializer(DonationCreateSerializer):
     def create(self, validated_data):
         request = self.context["request"]
+        fcra_declaration = validated_data.pop("fcra_declaration", "").strip()
 
         donation = create_pending_donation(
             user=request.user,
             validated_data=validated_data,
         )
+
+        if donation.donor_source_classification == Donation.SourceClassification.FOREIGN:
+            FCRADonorVerification.objects.create(
+                donation=donation,
+                source_country_code=donation.donor_country_code,
+                donor_declaration=fcra_declaration,
+            )
 
         return donation
 
