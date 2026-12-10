@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import CharitySidebar from "./CharitySidebar";
 import NotificationBell from "../common/NotificationBell";
+import ChatbotWidget from "../../features/chatbot/ChatbotWidget";
 function CharityLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   return (
@@ -37,6 +38,7 @@ function CharityLayout() {
           <Outlet />
         </div>
       </main>
+      <ChatbotWidget />
     </div>
   );
 }

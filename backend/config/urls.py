@@ -61,6 +61,7 @@ urlpatterns = [
     path("api/notifications/", include("apps.notifications.urls")),
     path("api/fraud/", include("apps.fraud.urls")),
     path("api/support/", include("apps.business_support.urls")),
+    path("api/chatbot/", include("apps.chatbot.urls")),
 ]
 
 

@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "apps.fraud",
     "apps.notifications",
     "apps.business_support",
+    "apps.chatbot",
     "apps.dashboard",
 ]
 

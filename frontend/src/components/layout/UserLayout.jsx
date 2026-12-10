@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import UserSidebar from "./UserSidebar";
 import NotificationBell from "../common/NotificationBell";
+import ChatbotWidget from "../../features/chatbot/ChatbotWidget";
 function UserLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   return (
@@ -32,6 +33,7 @@ function UserLayout() {
           <Outlet />
         </div>
       </main>
+      <ChatbotWidget />
     </div>
   );
 }

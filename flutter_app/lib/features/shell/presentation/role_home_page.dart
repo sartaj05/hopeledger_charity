@@ -31,6 +31,11 @@ class RoleHomePage extends ConsumerWidget {
           if (isCompact)
             WorkspaceOverflowMenu(
               entries: [
+                const WorkspaceMenuEntry(
+                  value: '/chatbot',
+                  label: 'Ask HopeLedger',
+                  icon: Icons.chat_bubble_outline,
+                ),
                 if (role == 'CHARITY') ...[
                   WorkspaceMenuEntry(
                     value: '/charity/profile',
@@ -76,6 +81,11 @@ class RoleHomePage extends ConsumerWidget {
               onSelected: context.go,
             )
           else ...[
+            IconButton(
+              tooltip: 'Ask HopeLedger',
+              onPressed: () => context.go('/chatbot'),
+              icon: const Icon(Icons.chat_bubble_outline),
+            ),
             if (role == 'CHARITY')
               IconButton(
                 tooltip: l10n.t('charity_profile'),

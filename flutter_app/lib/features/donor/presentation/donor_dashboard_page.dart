@@ -32,6 +32,11 @@ class DonorDashboardPage extends ConsumerWidget {
                   icon: Icons.account_circle_outlined,
                 ),
                 const WorkspaceMenuEntry(
+                  value: '/chatbot',
+                  label: 'Ask HopeLedger',
+                  icon: Icons.chat_bubble_outline,
+                ),
+                const WorkspaceMenuEntry(
                   value: '/user/privacy',
                   label: 'Privacy & data rights',
                   icon: Icons.privacy_tip_outlined,
@@ -89,6 +94,11 @@ class DonorDashboardPage extends ConsumerWidget {
               tooltip: l10n.t('profile_settings'),
               onPressed: () => context.go('/user/profile'),
               icon: const Icon(Icons.account_circle_outlined),
+            ),
+            IconButton(
+              tooltip: 'Ask HopeLedger',
+              onPressed: () => context.go('/chatbot'),
+              icon: const Icon(Icons.chat_bubble_outline),
             ),
             IconButton(
               tooltip: 'Privacy & data rights',

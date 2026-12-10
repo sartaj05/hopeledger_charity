@@ -4,6 +4,7 @@ import { Outlet } from "react-router-dom";
 import SuperAdminSidebar from "./SuperAdminSidebar";
 import NotificationBell from "../common/NotificationBell";
 import { getCurrentUser } from "../../utils/authStorage";
+import ChatbotWidget from "../../features/chatbot/ChatbotWidget";
 function SuperAdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const isVerificationOfficer = getCurrentUser()?.role === "VERIFICATION_OFFICER";
@@ -46,6 +47,7 @@ function SuperAdminLayout() {
           <Outlet />
         </div>
       </main>
+      <ChatbotWidget />
     </div>
   );
 }

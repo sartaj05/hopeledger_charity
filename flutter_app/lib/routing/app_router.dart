@@ -18,6 +18,7 @@ import '../features/campaigns/presentation/campaign_detail_page.dart';
 import '../features/campaigns/presentation/campaigns_page.dart';
 import '../features/campaigns/presentation/campaign_impact_updates_page.dart';
 import '../features/campaigns/presentation/campaign_subscriptions_page.dart';
+import '../features/chatbot/presentation/chatbot_page.dart';
 import '../features/payments/presentation/campaign_donation_page.dart';
 import '../features/charities/presentation/charities_page.dart';
 import '../features/charities/presentation/charity_detail_page.dart';
@@ -70,11 +71,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == '/user' || location.startsWith('/user/');
       final isCampaignDonation =
           location.startsWith('/campaigns/') && location.endsWith('/donate');
+      final isChatbot = location == '/chatbot';
       final isProtected =
           isUserWorkspace ||
           isCharityWorkspace ||
           isSuperAdminWorkspace ||
-          isCampaignDonation;
+          isCampaignDonation ||
+          isChatbot;
       final isAuthPage = location == '/login' || location == '/session';
       final requiredRole = isCharityWorkspace
           ? 'CHARITY'
@@ -204,6 +207,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/user/privacy',
         builder: (context, state) => const PrivacyRightsPage(),
+      ),
+      GoRoute(
+        path: '/chatbot',
+        builder: (context, state) => const ChatbotPage(),
       ),
       GoRoute(
         path: '/user/notifications',
