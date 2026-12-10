@@ -13,6 +13,67 @@ def current_payment_mode():
     )
 
 
+def payment_capabilities():
+    """Return the client-facing payment contract for the active settlement mode."""
+    mode = current_payment_mode()
+    demo_mode = getattr(settings, "PAYMENT_MODE_DEMO_ONLY", "DEMO_ONLY")
+    merchant_mode = getattr(
+        settings,
+        "PAYMENT_MODE_CHARITY_MERCHANT",
+        "CHARITY_MERCHANT",
+    )
+    aggregator_mode = getattr(
+        settings,
+        "PAYMENT_MODE_HOPELEDGER_AGGREGATOR",
+        "HOPELEDGER_AGGREGATOR",
+    )
+
+    if mode == demo_mode:
+        return {
+            "mode": mode,
+            "live_enabled": False,
+            "mock_enabled": bool(getattr(settings, "DEBUG", False)),
+            "supported_one_time_types": [],
+            "recurring_enabled": False,
+            "message": "Real donations are disabled in demo-only mode.",
+        }
+
+    if mode == merchant_mode:
+        return {
+            "mode": mode,
+            "live_enabled": True,
+            "mock_enabled": False,
+            "supported_one_time_types": ["CHARITY", "CAMPAIGN"],
+            "recurring_enabled": False,
+            "message": (
+                "One-time donations are available only for approved charities "
+                "and their campaigns."
+            ),
+        }
+
+    if mode == aggregator_mode:
+        return {
+            "mode": mode,
+            "live_enabled": True,
+            "mock_enabled": False,
+            "supported_one_time_types": ["CHARITY", "CAMPAIGN"],
+            "recurring_enabled": False,
+            "message": (
+                "Only charity and campaign donations are available until a "
+                "separate recurring settlement route is approved."
+            ),
+        }
+
+    return {
+        "mode": mode,
+        "live_enabled": False,
+        "mock_enabled": False,
+        "supported_one_time_types": [],
+        "recurring_enabled": False,
+        "message": "The payment operating mode is not supported.",
+    }
+
+
 def recipient_charity(payment):
     """Return the charity that must receive a charity or campaign payment."""
     donation_type = getattr(payment, "donation_type", None)
@@ -30,6 +91,21 @@ def recipient_charity(payment):
 def validate_live_payment(payment, *, recurring=False):
     """Validate the active settlement contract before contacting Razorpay."""
     mode = current_payment_mode()
+
+    if mode == getattr(settings, "PAYMENT_MODE_DEMO_ONLY", "DEMO_ONLY"):
+        raise PaymentModeError(
+            "Real donations are disabled in demo-only mode."
+        )
+
+    if recurring:
+        raise PaymentModeError(
+            "Recurring payments are disabled until a charity settlement route is approved."
+        )
+
+    if getattr(payment, "donation_type", None) == "HELP_REQUEST":
+        raise PaymentModeError(
+            "Help-request donations are disabled because HopeLedger does not receive funds for individuals."
+        )
 
     if mode == getattr(settings, "PAYMENT_MODE_CHARITY_MERCHANT", "CHARITY_MERCHANT"):
         # Local development keeps the existing Razorpay test path available. A
@@ -60,11 +136,6 @@ def validate_live_payment(payment, *, recurring=False):
                     "This charity is not onboarded for merchant settlement yet."
                 )
 
-        if recurring:
-            raise PaymentModeError(
-                "Recurring payments require a settlement route for the receiving charity."
-            )
-
         return charity
 
     if mode == getattr(
@@ -83,11 +154,6 @@ def validate_live_payment(payment, *, recurring=False):
                 "HopeLedger aggregator settlement is not fully configured."
             )
         return None
-
-    if mode == getattr(settings, "PAYMENT_MODE_DEMO_ONLY", "DEMO_ONLY"):
-        raise PaymentModeError(
-            "Real donations are disabled in demo-only mode."
-        )
 
     raise PaymentModeError("The configured payment operating mode is not supported.")
 

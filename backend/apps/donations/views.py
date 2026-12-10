@@ -43,7 +43,7 @@ from .serializers import (
     RecurringDonationSerializer,
     RazorpayRecurringVerifySerializer,
 )
-from .payment_modes import PaymentModeError
+from .payment_modes import PaymentModeError, payment_capabilities
 
 from django.conf import settings
 
@@ -108,6 +108,15 @@ def razorpay_order_response(*, message, order, donation, response_status):
         },
         status=response_status,
     )
+
+
+class PaymentCapabilitiesAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        return Response(payment_capabilities(), status=status.HTTP_200_OK)
+
+
 class DonationCreateAPIView(generics.CreateAPIView):
     serializer_class = DonationCreateSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -1042,6 +1051,14 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
     permission_classes = [permissions.IsAuthenticated]
 
     def create(self, request, *args, **kwargs):
+        capabilities = payment_capabilities()
+        donation_type = request.data.get("donation_type", "")
+        if donation_type not in capabilities["supported_one_time_types"]:
+            return Response(
+                {"message": capabilities["message"]},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
         serializer = self.get_serializer(
             data=request.data,
             context={"request": request},

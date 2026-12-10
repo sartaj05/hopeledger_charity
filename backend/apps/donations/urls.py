@@ -28,12 +28,15 @@ from .views import (
     SuperAdminDonationSummaryAPIView,
     TaxDonationExportAPIView,
     DonationReminderPreferenceAPIView,
+    PaymentCapabilitiesAPIView,
 )
 
 
 app_name = "donations"
 
 urlpatterns = [
+    path("payment-capabilities/", PaymentCapabilitiesAPIView.as_view(), name="payment_capabilities"),
+
     # Mock donation API
     path("create/", DonationCreateAPIView.as_view(), name="donation_create"),
     path(

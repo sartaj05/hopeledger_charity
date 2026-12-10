@@ -105,6 +105,42 @@ class RazorpayPaymentTests(APITestCase):
             ).exists()
         )
 
+    @override_settings(
+        DEBUG=False,
+        PAYMENT_OPERATING_MODE="CHARITY_MERCHANT",
+        PAYMENT_MERCHANT_SETTLEMENT_ENABLED=True,
+        PAYMENT_MERCHANT_ONBOARDING_REQUIRED=True,
+    )
+    def test_payment_capabilities_disable_recurring_and_help_request_donations(self):
+        response = self.client.get(reverse("donations:payment_capabilities"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["supported_one_time_types"], ["CHARITY", "CAMPAIGN"])
+        self.assertFalse(response.data["recurring_enabled"])
+
+        response = self.client.post(
+            reverse("donations:recurring_donations"),
+            {
+                "donation_type": "CHARITY",
+                "charity_id": self.charity.id,
+                "amount": "100.00",
+                "frequency": "MONTHLY",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+        response = self.client.post(
+            reverse("donations:razorpay_order_create"),
+            {
+                "donation_type": "HELP_REQUEST",
+                "help_request_id": 999999,
+                "amount": "100.00",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
     @override_settings(RAZORPAY_KEY_SECRET="test-secret")
     def test_signature_verification_accepts_only_matching_signature(self):
         import hashlib
