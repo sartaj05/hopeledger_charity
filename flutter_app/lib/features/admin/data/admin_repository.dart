@@ -268,6 +268,65 @@ class AdminRepository {
     }
   }
 
+  Future<ReviewQueueData> loadReviewQueue({String? targetType}) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/audit/review-queue/',
+        queryParameters: targetType == null
+            ? null
+            : {'target_type': targetType},
+      );
+      return ReviewQueueData.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<ReviewAssignmentRecord> assignReview({
+    required String targetType,
+    required int targetId,
+    required int assignedToId,
+    int priority = 0,
+    String notes = '',
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/audit/review-queue/',
+        data: {
+          'target_type': targetType,
+          'target_id': targetId,
+          'assigned_to_id': assignedToId,
+          'priority': priority,
+          'notes': notes.trim(),
+        },
+      );
+      return ReviewAssignmentRecord.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<ReviewAssignmentRecord> updateReview(
+    int assignmentId, {
+    String? status,
+    int? assignedToId,
+    String? notes,
+  }) async {
+    try {
+      final data = <String, dynamic>{};
+      if (status != null) data['status'] = status;
+      if (assignedToId != null) data['assigned_to_id'] = assignedToId;
+      if (notes != null) data['notes'] = notes.trim();
+      final response = await _apiClient.dio.patch(
+        '/audit/review-queue/$assignmentId/',
+        data: data,
+      );
+      return ReviewAssignmentRecord.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
   Future<void> _post(String path, {Object? data}) async {
     try {
       await _apiClient.dio.post(path, data: data);

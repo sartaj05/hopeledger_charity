@@ -614,6 +614,71 @@ class AnalyticsData {
   int auditValue(String key) => _int(audit[key]);
 }
 
+class ReviewAssignmentRecord {
+  const ReviewAssignmentRecord({
+    required this.id,
+    required this.targetType,
+    required this.targetTypeLabel,
+    required this.targetId,
+    required this.targetDisplay,
+    required this.assignedToEmail,
+    required this.dueAt,
+    required this.status,
+    required this.statusLabel,
+    required this.priority,
+    required this.notes,
+    required this.isOverdue,
+  });
+
+  factory ReviewAssignmentRecord.fromJson(Map<String, dynamic> json) {
+    return ReviewAssignmentRecord(
+      id: _int(json['id']),
+      targetType: _text(json['target_type']),
+      targetTypeLabel: _text(json['target_type_label']),
+      targetId: _int(json['target_id']),
+      targetDisplay: _text(json['target_display']),
+      assignedToEmail: _nullableText(json['assigned_to_email']),
+      dueAt: _date(json['due_at']),
+      status: _text(json['status'], fallback: 'QUEUED'),
+      statusLabel: _text(json['status_label']),
+      priority: _int(json['priority']),
+      notes: _text(json['notes']),
+      isOverdue: _bool(json['is_overdue']),
+    );
+  }
+
+  final int id;
+  final String targetType;
+  final String targetTypeLabel;
+  final int targetId;
+  final String targetDisplay;
+  final String? assignedToEmail;
+  final DateTime? dueAt;
+  final String status;
+  final String statusLabel;
+  final int priority;
+  final String notes;
+  final bool isOverdue;
+}
+
+class ReviewQueueData {
+  const ReviewQueueData({required this.summary, required this.results});
+
+  factory ReviewQueueData.fromJson(Map<String, dynamic> json) {
+    return ReviewQueueData(
+      summary: _asMap(json['summary']),
+      results: _asList(
+        json['results'],
+      ).map(ReviewAssignmentRecord.fromJson).toList(),
+    );
+  }
+
+  final Map<String, dynamic> summary;
+  final List<ReviewAssignmentRecord> results;
+
+  int summaryValue(String key) => _int(summary[key]);
+}
+
 int _int(Object? value, {int fallback = 0}) =>
     int.tryParse('$value') ?? fallback;
 

@@ -10,6 +10,7 @@ import '../features/admin/presentation/admin_approvals_page.dart';
 import '../features/admin/presentation/admin_audit_page.dart';
 import '../features/admin/presentation/admin_dashboard_page.dart';
 import '../features/admin/presentation/admin_fraud_page.dart';
+import '../features/admin/presentation/admin_review_queue_page.dart';
 import '../features/campaigns/data/campaign_models.dart';
 import '../features/campaigns/presentation/charity_campaign_form_page.dart';
 import '../features/campaigns/presentation/charity_campaigns_page.dart';
@@ -257,6 +258,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/superadmin/approvals',
         builder: (context, state) => const AdminApprovalsPage(),
+      ),
+      GoRoute(
+        path: '/superadmin/review-queue',
+        builder: (context, state) => const AdminReviewQueuePage(),
       ),
       GoRoute(
         path: '/superadmin/fraud',
