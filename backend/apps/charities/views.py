@@ -51,6 +51,8 @@ from .serializers import (
     CharityVerificationDocumentSerializer,
     CharityRejectionSerializer,
 )
+from .kyc import KYC_DOCUMENTS, build_charity_kyc_status, build_kyc_alert_report
+from datetime import date
 
 
 def get_user_charity_profile(user):
@@ -750,6 +752,47 @@ class CharityDashboardAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class CharityKYCAlertAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role == request.user.UserRole.CHARITY:
+            charity = get_user_charity_profile(request.user)
+            if not charity:
+                return Response({"detail": "Charity profile is required."}, status=status.HTTP_404_NOT_FOUND)
+            return Response(build_kyc_alert_report([charity]), status=status.HTTP_200_OK)
+        if request.user.role in {request.user.UserRole.SUPERADMIN, request.user.UserRole.VERIFICATION_OFFICER}:
+            charities = CharityOrganization.objects.filter(is_blocked=False).order_by("organization_name")
+            return Response(build_kyc_alert_report(charities), status=status.HTTP_200_OK)
+        return Response({"detail": "You do not have permission to view KYC expiry alerts."}, status=status.HTTP_403_FORBIDDEN)
+
+
+class SuperAdminCharityKYCExpiryAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def patch(self, request, pk):
+        charity = generics.get_object_or_404(CharityOrganization, pk=pk)
+        allowed_fields = {field for field, _label, _required in KYC_DOCUMENTS}
+        updates = {}
+        for field in allowed_fields:
+            if field not in request.data:
+                continue
+            value = request.data.get(field)
+            if value in {None, ""}:
+                updates[field] = None
+                continue
+            try:
+                updates[field] = date.fromisoformat(str(value))
+            except ValueError:
+                return Response({"detail": f"{field} must be an ISO date (YYYY-MM-DD)."}, status=status.HTTP_400_BAD_REQUEST)
+        if not updates:
+            return Response({"detail": "Provide at least one KYC expiry date."}, status=status.HTTP_400_BAD_REQUEST)
+        for field, value in updates.items():
+            setattr(charity, field, value)
+        charity.save(update_fields=[*updates.keys(), "updated_at"])
+        return Response(build_charity_kyc_status(charity), status=status.HTTP_200_OK)
 
 
 class CharityCampaignCreateListAPIView(generics.ListCreateAPIView):

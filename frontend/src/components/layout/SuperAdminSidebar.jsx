@@ -17,6 +17,7 @@ import {
   RotateCcw,
   Webhook,
   MailCheck,
+  CalendarClock,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -84,6 +85,11 @@ const menuItems = [
     label: "Receipt Delivery",
     path: "/superadmin/receipts",
     icon: MailCheck,
+  },
+  {
+    label: "KYC Alerts",
+    path: "/superadmin/kyc-alerts",
+    icon: CalendarClock,
   },
   {
     label: "Fraud Alerts",

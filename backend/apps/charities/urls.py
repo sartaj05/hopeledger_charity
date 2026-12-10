@@ -32,6 +32,8 @@ from .views import (
     RejectCharityAPIView,
     SuperAdminCampaignListAPIView,
     SuperAdminCharityDetailAPIView,
+    CharityKYCAlertAPIView,
+    SuperAdminCharityKYCExpiryAPIView,
 )
 
 
@@ -68,6 +70,7 @@ urlpatterns = [
     path("register/", CharityOrganizationCreateAPIView.as_view(), name="charity_register"),
     path("me/", MyCharityProfileAPIView.as_view(), name="my_charity_profile"),
     path("dashboard/", CharityDashboardAPIView.as_view(), name="charity_dashboard"),
+    path("kyc-alerts/", CharityKYCAlertAPIView.as_view(), name="charity_kyc_alerts"),
     path("campaigns/", CharityCampaignCreateListAPIView.as_view(), name="charity_campaigns"),
     path(
         "campaigns/<int:campaign_id>/impact-updates/",
@@ -96,6 +99,7 @@ urlpatterns = [
     path("admin/<int:pk>/", SuperAdminCharityDetailAPIView.as_view(), name="admin_charity_detail"),
     path("admin/<int:pk>/payment-onboarding/", CharityPaymentOnboardingAPIView.as_view(), name="admin_charity_payment_onboarding"),
     path("admin/<int:pk>/fcra/", CharityFCRAControlAPIView.as_view(), name="admin_charity_fcra"),
+    path("admin/<int:pk>/kyc-expiry/", SuperAdminCharityKYCExpiryAPIView.as_view(), name="admin_charity_kyc_expiry"),
     path("admin/<int:pk>/approve/", ApproveCharityAPIView.as_view(), name="approve_charity"),
     path("admin/<int:pk>/reject/", RejectCharityAPIView.as_view(), name="reject_charity"),
 

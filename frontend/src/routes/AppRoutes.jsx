@@ -19,6 +19,7 @@ const CharityDonationHistoryPage = lazy(() => import("../features/charity/donati
 const CharityPayoutLedgerPage = lazy(() => import("../features/charity/payouts/CharityPayoutLedgerPage"));
 const CharityRefundRequestsPage = lazy(() => import("../features/charity/refunds/CharityRefundRequestsPage"));
 const CharityTaxCompliancePage = lazy(() => import("../features/charity/tax/CharityTaxCompliancePage"));
+const CharityKYCAlertsPage = lazy(() => import("../features/charity/kyc/CharityKYCAlertsPage"));
 const CharityProfilePage = lazy(() => import("../features/charity/profile/CharityProfilePage"));
 const CharityDocumentsPage = lazy(() => import("../features/charity/documents/CharityDocumentsPage"));
 
@@ -47,6 +48,7 @@ const SettlementReconciliationPage = lazy(() => import("../features/superadmin/s
 const RefundRequestsPage = lazy(() => import("../features/superadmin/refunds/RefundRequestsPage"));
 const WebhookReplayPage = lazy(() => import("../features/superadmin/webhooks/WebhookReplayPage"));
 const ReceiptDeliveryPage = lazy(() => import("../features/superadmin/receipts/ReceiptDeliveryPage"));
+const KYCAlertsPage = lazy(() => import("../features/superadmin/kyc/KYCAlertsPage"));
 
 import LandingPage from "../features/public/LandingPage";
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
@@ -138,6 +140,7 @@ function AppRoutes() {
           <Route path="payouts" element={<CharityPayoutLedgerPage />} />
           <Route path="refunds" element={<CharityRefundRequestsPage />} />
           <Route path="tax-compliance" element={<CharityTaxCompliancePage />} />
+          <Route path="kyc-alerts" element={<CharityKYCAlertsPage />} />
         </Route>
       </Route>
 
@@ -170,6 +173,7 @@ function AppRoutes() {
           <Route path="refunds" element={<RefundRequestsPage />} />
           <Route path="webhooks" element={<WebhookReplayPage />} />
           <Route path="receipts" element={<ReceiptDeliveryPage />} />
+          <Route path="kyc-alerts" element={<KYCAlertsPage />} />
         </Route>
       </Route>
 
