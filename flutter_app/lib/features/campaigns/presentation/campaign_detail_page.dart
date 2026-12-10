@@ -441,68 +441,109 @@ class _ImpactUpdatesSection extends StatelessWidget {
               style: TextStyle(color: Colors.blueGrey.shade700),
             ),
             const SizedBox(height: 16),
-            ...updates.map(
-              (update) => Padding(
-                padding: const EdgeInsets.only(bottom: 16),
+            for (var index = 0; index < updates.length; index++)
+              _ImpactTimelineEntry(
+                update: updates[index],
+                isLast: index == updates.length - 1,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ImpactTimelineEntry extends StatelessWidget {
+  const _ImpactTimelineEntry({required this.update, required this.isLast});
+
+  final CampaignImpactUpdate update;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          width: 28,
+          child: Column(
+            children: [
+              Icon(Icons.check_circle, color: primary, size: 22),
+              if (!isLast)
+                Expanded(child: Container(width: 2, color: primary.withAlpha(45))),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      update.title,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            update.title,
+                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        if (update.publishedAt != null)
+                          Text(_date(update.publishedAt), style: Theme.of(context).textTheme.bodySmall),
+                      ],
                     ),
                     const SizedBox(height: 6),
                     Text(update.description),
                     if (update.milestoneLabel.isNotEmpty) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Text(
                         '${update.milestoneLabel} · ${update.milestonePercent}%',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.primary,
-                          fontWeight: FontWeight.w700,
+                        style: TextStyle(color: primary, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: LinearProgressIndicator(
+                          minHeight: 7,
+                          value: update.milestonePercent / 100,
                         ),
                       ),
                     ],
                     if (update.amountSpent != null) ...[
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 8),
                       Text(
                         '₹${update.amountSpent!.toStringAsFixed(2)} reported spent',
                         style: TextStyle(color: Colors.blueGrey.shade700),
                       ),
                     ],
                     if (update.attachments.isNotEmpty) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        children: update.attachments
-                            .map(
-                              (attachment) => Chip(
-                                avatar: Icon(
-                                  attachment.isPhoto
-                                      ? Icons.photo_outlined
-                                      : Icons.receipt_long_outlined,
-                                  size: 17,
-                                ),
-                                label: Text(
-                                  attachment.caption.isEmpty
-                                      ? attachment.attachmentType
-                                      : attachment.caption,
-                                ),
-                              ),
-                            )
-                            .toList(),
+                        children: update.attachments.map((attachment) => Chip(
+                          avatar: Icon(attachment.isPhoto ? Icons.photo_outlined : Icons.receipt_long_outlined, size: 17),
+                          label: Text(attachment.caption.isEmpty ? attachment.attachmentType : attachment.caption),
+                        )).toList(),
                       ),
                     ],
                   ],
                 ),
               ),
             ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

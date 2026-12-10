@@ -1,4 +1,4 @@
-import { ArrowLeft, Copy, ExternalLink, Target } from "lucide-react";
+import { ArrowLeft, CalendarDays, CheckCircle2, Copy, ExternalLink, FileCheck2, Image, Target, WalletCards } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
@@ -158,21 +158,26 @@ function PublicCampaignDetailPage() {
 
       {campaign.impact_updates?.length > 0 && (
         <section className="rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
-          <h2 className="text-xl font-bold text-slate-950">Impact updates</h2>
-          <div className="mt-5 space-y-5">
-            {campaign.impact_updates.map((update) => (
-              <article key={update.id} className="border-b border-slate-100 pb-5 last:border-0 last:pb-0">
-                <h3 className="font-bold text-slate-950">{update.title}</h3>
-                <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">{update.description}</p>
-                {update.milestone_label && <p className="mt-2 text-sm font-bold text-blue-700">{update.milestone_label} · {update.milestone_percent}%</p>}
-                {update.amount_spent && <p className="mt-1 text-sm text-slate-500">Reported spent ₹{Number(update.amount_spent).toLocaleString("en-IN")}</p>}
-              </article>
-            ))}
-          </div>
+          <div className="flex items-start justify-between gap-4"><div><h2 className="text-xl font-bold text-slate-950">Campaign impact timeline</h2><p className="mt-1 text-sm text-slate-500">Verified milestones, evidence, and reported spending shared by the receiving charity.</p></div><CheckCircle2 className="shrink-0 text-emerald-600" size={24} /></div>
+          <div className="mt-7 space-y-6">{campaign.impact_updates.map((update, index) => <ImpactTimelineEntry key={update.id} update={update} isLast={index === campaign.impact_updates.length - 1} />)}</div>
         </section>
       )}
     </main>
   );
+}
+
+function ImpactTimelineEntry({ update, isLast }) {
+  const dateValue = update.published_at || update.created_at;
+  return (
+    <article className="relative flex gap-4">
+      <div className="flex w-8 shrink-0 flex-col items-center"><div className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-700 text-white"><CheckCircle2 size={16} /></div>{!isLast && <div className="mt-2 w-0.5 flex-1 bg-blue-100" />}</div>
+      <div className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-slate-50 p-5"><div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-start"><div><h3 className="font-bold text-slate-950">{update.title}</h3>{dateValue && <p className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><CalendarDays size={13} /> {new Date(dateValue).toLocaleDateString("en-IN", { dateStyle: "medium" })}</p>}</div>{update.milestone_label && <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-800">{update.milestone_label} · {update.milestone_percent}%</span>}</div><p className="mt-3 whitespace-pre-line text-sm leading-7 text-slate-600">{update.description}</p>{update.milestone_label && <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-blue-700" style={{ width: `${Math.min(Number(update.milestone_percent || 0), 100)}%` }} /></div>}{update.amount_spent && <p className="mt-3 inline-flex items-center gap-1 text-sm font-semibold text-slate-600"><WalletCards size={15} /> Reported spent ₹{Number(update.amount_spent).toLocaleString("en-IN")}</p>}{update.attachments?.length > 0 && <div className="mt-4 flex flex-wrap gap-2">{update.attachments.map((attachment) => <a key={attachment.id} href={attachment.download_url || undefined} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-white px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-50">{attachment.attachment_type === "PHOTO" ? <Image size={14} /> : <FileCheck2 size={14} />}{attachment.caption || formatAttachmentType(attachment.attachment_type)}</a>)}</div>}</div>
+    </article>
+  );
+}
+
+function formatAttachmentType(value) {
+  return String(value || "Evidence").replaceAll("_", " ");
 }
 
 export default PublicCampaignDetailPage;
