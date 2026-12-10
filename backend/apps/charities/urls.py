@@ -14,6 +14,7 @@ from .views import (
     CharityVerificationDocumentReviewAPIView,
     CampaignSharePreviewAPIView,
     CharityOrganizationListAPIView,
+    CharityPaymentOnboardingAPIView,
     CampaignImpactAttachmentCreateAPIView,
     CampaignImpactAttachmentDownloadAPIView,
     CampaignImpactUpdateDetailAPIView,
@@ -92,6 +93,7 @@ urlpatterns = [
     # SuperAdmin charity organization APIs
     path("admin/pending/", PendingCharityListAPIView.as_view(), name="pending_charities"),
     path("admin/<int:pk>/", SuperAdminCharityDetailAPIView.as_view(), name="admin_charity_detail"),
+    path("admin/<int:pk>/payment-onboarding/", CharityPaymentOnboardingAPIView.as_view(), name="admin_charity_payment_onboarding"),
     path("admin/<int:pk>/approve/", ApproveCharityAPIView.as_view(), name="approve_charity"),
     path("admin/<int:pk>/reject/", RejectCharityAPIView.as_view(), name="reject_charity"),
 

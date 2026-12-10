@@ -276,6 +276,8 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "verification_status",
             "is_verified",
             "is_blocked",
+            "payment_merchant_account_id",
+            "payment_onboarding_status",
             "approved_by",
             "approved_by_email",
             "approved_at",
@@ -292,6 +294,8 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "verification_status",
             "is_verified",
             "is_blocked",
+            "payment_merchant_account_id",
+            "payment_onboarding_status",
             "approved_by",
             "approved_by_email",
             "approved_at",
@@ -312,6 +316,30 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             kwargs={"pk": obj.pk},
         )
         return request.build_absolute_uri(path) if request else path
+
+
+class CharityPaymentOnboardingSerializer(serializers.Serializer):
+    payment_onboarding_status = serializers.ChoiceField(
+        choices=CharityOrganization.PaymentOnboardingStatus.choices,
+    )
+    payment_merchant_account_id = serializers.CharField(
+        max_length=255,
+        required=False,
+        allow_blank=True,
+    )
+
+    def validate(self, attrs):
+        status_value = attrs["payment_onboarding_status"]
+        account_id = attrs.get("payment_merchant_account_id", "").strip()
+        if (
+            status_value == CharityOrganization.PaymentOnboardingStatus.ACTIVE
+            and not account_id
+        ):
+            raise serializers.ValidationError(
+                "An active payment onboarding status requires a merchant account ID."
+            )
+        attrs["payment_merchant_account_id"] = account_id
+        return attrs
 
 
 class CharityApprovalSerializer(serializers.Serializer):

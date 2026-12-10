@@ -43,6 +43,7 @@ from .serializers import (
     RecurringDonationSerializer,
     RazorpayRecurringVerifySerializer,
 )
+from .payment_modes import PaymentModeError
 
 from django.conf import settings
 
@@ -1062,6 +1063,24 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
         donation = serializer.save()
         try:
             order = create_razorpay_order_for_donation(donation)
+        except PaymentModeError as exc:
+            donation.status = Donation.DonationStatus.FAILED
+            donation.save(update_fields=["status", "updated_at"])
+            create_audit_log(
+                request=request,
+                target=donation,
+                action_type=AuditLog.ActionType.PAYMENT_VALIDATION_FAILED,
+                severity=AuditLog.Severity.HIGH,
+                message=f"Payment mode blocked donation {donation.transaction_id}.",
+                metadata={
+                    "donation_id": donation.id,
+                    "error_type": exc.__class__.__name__,
+                },
+            )
+            return Response(
+                {"message": str(exc)},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         except Exception as exc:
             donation.status = Donation.DonationStatus.FAILED
             donation.save(update_fields=["status", "updated_at"])
@@ -1159,6 +1178,17 @@ class RecurringDonationListCreateAPIView(APIView):
 
         try:
             subscription = create_razorpay_subscription_for_recurring(recurring)
+        except PaymentModeError as exc:
+            recurring.status = RecurringDonation.Status.CANCELLED
+            recurring.save(update_fields=["status", "updated_at"])
+            recurring.installment_donations.update(
+                status=Donation.DonationStatus.FAILED,
+                updated_at=timezone.now(),
+            )
+            return Response(
+                {"message": str(exc)},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         except Exception as exc:
             create_audit_log(
                 request=request,

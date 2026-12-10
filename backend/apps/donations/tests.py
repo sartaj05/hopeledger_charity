@@ -45,9 +45,35 @@ class RazorpayPaymentTests(APITestCase):
             is_active=True,
             is_verified=True,
         )
+        charity_user = User.objects.create_user(
+            email="payment-test-charity@example.com",
+            username="payment-test-charity",
+            password="StrongPass123!",
+            role=User.UserRole.CHARITY,
+            is_active=True,
+            is_verified=True,
+        )
+        self.charity = CharityOrganization.objects.create(
+            user=charity_user,
+            organization_name="Payment Test Charity",
+            registration_number="PAYMENT-TEST-001",
+            contact_person_name="Payment Test Owner",
+            contact_email=charity_user.email,
+            contact_phone="9876543210",
+            address="1 Payment Test Road",
+            city="Noida",
+            state="Uttar Pradesh",
+            pincode="201301",
+            mission="Testing charity merchant payments.",
+            verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            is_verified=True,
+            payment_merchant_account_id="acc_payment_test",
+            payment_onboarding_status=CharityOrganization.PaymentOnboardingStatus.ACTIVE,
+        )
         self.donation = Donation.objects.create(
             donor=self.user,
             donation_type=Donation.DonationType.CHARITY,
+            charity=self.charity,
             amount=Decimal("250.00"),
             status=Donation.DonationStatus.PENDING,
         )
@@ -288,7 +314,45 @@ class RazorpayPaymentTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(RazorpayWebhookEvent.objects.count(), 0)
 
-    @override_settings(RAZORPAY_KEY_ID="test-key", RAZORPAY_KEY_SECRET="test-secret")
+    @override_settings(
+        RAZORPAY_KEY_ID="test-key",
+        RAZORPAY_KEY_SECRET="test-secret",
+        PAYMENT_MERCHANT_SETTLEMENT_ENABLED=True,
+        PAYMENT_MERCHANT_ONBOARDING_REQUIRED=True,
+    )
+    @patch("apps.donations.services.get_razorpay_client")
+    def test_charity_merchant_order_includes_recipient_transfer(self, get_client):
+        get_client.return_value.order.create.return_value = {
+            "id": "order_merchant_123",
+            "amount": 25000,
+            "currency": "INR",
+            "receipt": self.donation.transaction_id,
+            "status": "created",
+        }
+
+        response = self.client.post(
+            reverse("donations:razorpay_order_create"),
+            {
+                "donation_type": Donation.DonationType.CHARITY,
+                "charity_id": self.charity.id,
+                "amount": "250.00",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        order_data = get_client.return_value.order.create.call_args.kwargs["data"]
+        self.assertEqual(
+            order_data["transfers"],
+            [{"account": "acc_payment_test", "amount": 25000, "currency": "INR"}],
+        )
+
+    @override_settings(
+        RAZORPAY_KEY_ID="test-key",
+        RAZORPAY_KEY_SECRET="test-secret",
+        PAYMENT_MERCHANT_SETTLEMENT_ENABLED=True,
+        PAYMENT_MERCHANT_ONBOARDING_REQUIRED=True,
+    )
     @patch("apps.donations.services.get_razorpay_client")
     def test_donor_can_retry_a_failed_payment_with_a_fresh_order(self, get_client):
         self.donation.status = Donation.DonationStatus.FAILED
@@ -565,45 +629,18 @@ class RazorpayPaymentTests(APITestCase):
         self.assertEqual(response["Content-Type"], "application/pdf")
         self.assertTrue(response.content.startswith(b"%PDF"))
 
-    @override_settings(RAZORPAY_KEY_ID="test-key", RAZORPAY_KEY_SECRET="test-secret")
-    @patch("apps.donations.services.get_razorpay_client")
-    def test_donor_can_authorize_and_verify_a_recurring_donation(self, get_client):
-        charity_user = User.objects.create_user(
-            email="recurring-charity@example.com",
-            username="recurring-charity",
-            password="StrongPass123!",
-            role=User.UserRole.CHARITY,
-            is_active=True,
-            is_verified=True,
-        )
-        charity = CharityOrganization.objects.create(
-            user=charity_user,
-            organization_name="Recurring Charity",
-            registration_number="RECURRING-001",
-            contact_person_name="Recurring Owner",
-            contact_email=charity_user.email,
-            contact_phone="9876543210",
-            address="1 Recurring Road",
-            city="Noida",
-            state="Uttar Pradesh",
-            pincode="201301",
-            mission="Testing recurring donations.",
-            verification_status=CharityOrganization.VerificationStatus.APPROVED,
-            is_verified=True,
-        )
-        get_client.return_value.plan.create.return_value = {
-            "id": "plan_recurring_123",
-        }
-        get_client.return_value.subscription.create.return_value = {
-            "id": "sub_recurring_123",
-            "status": "created",
-        }
-
+    @override_settings(
+        RAZORPAY_KEY_ID="test-key",
+        RAZORPAY_KEY_SECRET="test-secret",
+        PAYMENT_MERCHANT_SETTLEMENT_ENABLED=True,
+        PAYMENT_MERCHANT_ONBOARDING_REQUIRED=True,
+    )
+    def test_recurring_donations_are_blocked_without_a_settlement_route(self):
         response = self.client.post(
             reverse("donations:recurring_donations"),
             {
                 "donation_type": Donation.DonationType.CHARITY,
-                "charity_id": charity.id,
+                "charity_id": self.charity.id,
                 "amount": "125.00",
                 "frequency": RecurringDonation.Frequency.MONTHLY,
                 "is_anonymous": False,
@@ -612,51 +649,10 @@ class RazorpayPaymentTests(APITestCase):
             format="json",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn("settlement route", response.data["message"])
         recurring = RecurringDonation.objects.get(donor=self.user)
-        self.assertEqual(recurring.gateway_subscription_id, "sub_recurring_123")
-        self.assertEqual(recurring.installment_donations.count(), 1)
-
-        signature = hmac.new(
-            b"test-secret",
-            b"pay_authorization_123|sub_recurring_123",
-            hashlib.sha256,
-        ).hexdigest()
-        verify_response = self.client.post(
-            reverse("donations:recurring_donation_verify"),
-            {
-                "recurring_donation_id": recurring.id,
-                "razorpay_subscription_id": "sub_recurring_123",
-                "razorpay_payment_id": "pay_authorization_123",
-                "razorpay_signature": signature,
-            },
-            format="json",
-        )
-
-        self.assertEqual(verify_response.status_code, status.HTTP_200_OK)
-        recurring.refresh_from_db()
-        self.assertEqual(recurring.status, RecurringDonation.Status.ACTIVE)
-        self.assertEqual(recurring.successful_charge_count, 1)
-        self.assertEqual(
-            recurring.installment_donations.get().status,
-            Donation.DonationStatus.SUCCESS,
-        )
-        self.assertTrue(
-            PublicLedgerEntry.objects.filter(
-                donation=recurring.installment_donations.get()
-            ).exists()
-        )
-        repeat_verify = self.client.post(
-            reverse("donations:recurring_donation_verify"),
-            {
-                "recurring_donation_id": recurring.id,
-                "razorpay_subscription_id": "sub_recurring_123",
-                "razorpay_payment_id": "pay_authorization_123",
-                "razorpay_signature": signature,
-            },
-            format="json",
-        )
-        self.assertEqual(repeat_verify.status_code, status.HTTP_200_OK)
+        self.assertEqual(recurring.status, RecurringDonation.Status.CANCELLED)
 
     @patch("apps.donations.services.get_razorpay_client")
     def test_donor_can_pause_resume_and_cancel_recurring_donation(self, get_client):

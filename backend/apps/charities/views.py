@@ -44,6 +44,7 @@ from .serializers import (
     CharityOrganizationDetailSerializer,
     CharityOrganizationListSerializer,
     CharityOrganizationPublicSerializer,
+    CharityPaymentOnboardingSerializer,
     SavedCharitySerializer,
     CharityVerificationDocumentReviewSerializer,
     CharityVerificationDocumentSerializer,
@@ -437,6 +438,48 @@ class SuperAdminCharityDetailAPIView(generics.RetrieveAPIView):
             metadata={"charity_id": charity.id, "admin_view": True},
         )
         return response
+
+
+class CharityPaymentOnboardingAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def post(self, request, pk):
+        charity = generics.get_object_or_404(CharityOrganization, pk=pk)
+        serializer = CharityPaymentOnboardingSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        charity.payment_onboarding_status = serializer.validated_data[
+            "payment_onboarding_status"
+        ]
+        charity.payment_merchant_account_id = serializer.validated_data[
+            "payment_merchant_account_id"
+        ]
+        charity.save(
+            update_fields=[
+                "payment_onboarding_status",
+                "payment_merchant_account_id",
+                "updated_at",
+            ]
+        )
+        create_audit_log(
+            request=request,
+            target=charity,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_UPDATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Payment onboarding was updated for '{charity.organization_name}'.",
+            metadata={
+                "charity_id": charity.id,
+                "payment_onboarding_status": charity.payment_onboarding_status,
+                "merchant_account_configured": bool(charity.payment_merchant_account_id),
+            },
+        )
+        return Response(
+            CharityOrganizationDetailSerializer(
+                charity,
+                context={"request": request},
+            ).data,
+            status=status.HTTP_200_OK,
+        )
 
 
 class ApproveCharityAPIView(APIView):

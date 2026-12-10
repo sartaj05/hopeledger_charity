@@ -11,6 +11,12 @@ class CharityOrganization(TimeStampedModel):
         APPROVED = "APPROVED", "Approved"
         REJECTED = "REJECTED", "Rejected"
 
+    class PaymentOnboardingStatus(models.TextChoices):
+        NOT_STARTED = "NOT_STARTED", "Not started"
+        PENDING = "PENDING", "Pending"
+        ACTIVE = "ACTIVE", "Active"
+        SUSPENDED = "SUSPENDED", "Suspended"
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -27,6 +33,19 @@ class CharityOrganization(TimeStampedModel):
     ngo_darpan_id = models.CharField(max_length=50, blank=True, null=True)
     tax_approval_number = models.CharField(max_length=100, blank=True, null=True)
     is_80g_eligible = models.BooleanField(default=False)
+
+    payment_merchant_account_id = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        help_text="Razorpay Route/linked account identifier for charity settlement.",
+    )
+    payment_onboarding_status = models.CharField(
+        max_length=20,
+        choices=PaymentOnboardingStatus.choices,
+        default=PaymentOnboardingStatus.NOT_STARTED,
+        db_index=True,
+    )
 
     contact_person_name = models.CharField(max_length=150)
     contact_email = models.EmailField()

@@ -1,0 +1,101 @@
+from django.conf import settings
+
+
+class PaymentModeError(ValueError):
+    """Raised when the configured payment mode cannot safely process a payment."""
+
+
+def current_payment_mode():
+    return getattr(
+        settings,
+        "PAYMENT_OPERATING_MODE",
+        getattr(settings, "PAYMENT_MODE_DEMO_ONLY", "DEMO_ONLY"),
+    )
+
+
+def recipient_charity(payment):
+    """Return the charity that must receive a charity or campaign payment."""
+    donation_type = getattr(payment, "donation_type", None)
+
+    if donation_type == "CHARITY":
+        return getattr(payment, "charity", None)
+
+    if donation_type == "CAMPAIGN":
+        campaign = getattr(payment, "campaign", None)
+        return getattr(campaign, "charity", None) if campaign else None
+
+    return None
+
+
+def validate_live_payment(payment, *, recurring=False):
+    """Validate the active settlement contract before contacting Razorpay."""
+    mode = current_payment_mode()
+
+    if mode == getattr(settings, "PAYMENT_MODE_CHARITY_MERCHANT", "CHARITY_MERCHANT"):
+        # Local development keeps the existing Razorpay test path available. A
+        # production deployment must explicitly enable settlement and onboarding.
+        if not getattr(settings, "PAYMENT_MERCHANT_SETTLEMENT_ENABLED", False):
+            if getattr(settings, "DEBUG", False):
+                return None
+            raise PaymentModeError(
+                "Charity-merchant settlement is not enabled for live payments."
+            )
+
+        charity = recipient_charity(payment)
+        if not charity or not charity.can_receive_donations:
+            raise PaymentModeError(
+                "This payment target is not an approved charity receiving merchant."
+            )
+
+        if getattr(settings, "PAYMENT_MERCHANT_ONBOARDING_REQUIRED", True):
+            onboarding_status = getattr(charity, "payment_onboarding_status", "")
+            merchant_account_id = getattr(charity, "payment_merchant_account_id", "")
+            active_status = getattr(
+                charity.PaymentOnboardingStatus,
+                "ACTIVE",
+                "ACTIVE",
+            )
+            if onboarding_status != active_status or not merchant_account_id:
+                raise PaymentModeError(
+                    "This charity is not onboarded for merchant settlement yet."
+                )
+
+        if recurring:
+            raise PaymentModeError(
+                "Recurring payments require a settlement route for the receiving charity."
+            )
+
+        return charity
+
+    if mode == getattr(
+        settings,
+        "PAYMENT_MODE_HOPELEDGER_AGGREGATOR",
+        "HOPELEDGER_AGGREGATOR",
+    ):
+        raise PaymentModeError(
+            "HopeLedger aggregator settlement is not enabled in this deployment."
+        )
+
+    if mode == getattr(settings, "PAYMENT_MODE_DEMO_ONLY", "DEMO_ONLY"):
+        raise PaymentModeError(
+            "Real donations are disabled in demo-only mode."
+        )
+
+    raise PaymentModeError("The configured payment operating mode is not supported.")
+
+
+def merchant_order_extras(donation):
+    charity = validate_live_payment(donation)
+    merchant_account_id = getattr(charity, "payment_merchant_account_id", "")
+    if not merchant_account_id:
+        return {}
+
+    return {
+        "transfers": [
+            {
+                "account": merchant_account_id,
+                "amount": int(donation.amount * 100),
+                "currency": settings.RAZORPAY_CURRENCY,
+            }
+        ]
+    }

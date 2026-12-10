@@ -58,6 +58,28 @@ download is audited.
 The webhook is the final reconciliation authority; the browser callback alone is
 not trusted as proof of settlement.
 
+### Payment operating modes
+
+The deployment selects exactly one payment operating mode with
+`PAYMENT_OPERATING_MODE`:
+
+- `CHARITY_MERCHANT`: each approved charity is onboarded as the receiving
+  merchant. Production requires `PAYMENT_MERCHANT_SETTLEMENT_ENABLED=true`, an
+  active merchant account on the charity record, and a Razorpay Route/linked
+  account agreement. One-time orders include the recipient transfer metadata.
+- `HOPELEDGER_AGGREGATOR`: reserved for a separately approved PA/escrow
+  implementation. It is fail-closed until its compliance and settlement
+  controls are added.
+- `DEMO_ONLY`: real payment order and recurring authorization creation is
+  disabled. This is the default when `DEBUG=False` unless another mode is
+  explicitly configured and passes its production checks.
+
+Super-admin payment onboarding is recorded at
+`/api/charities/admin/<id>/payment-onboarding/`. Recurring payments remain
+disabled in charity-merchant mode until their settlement route is implemented;
+this prevents an authorization on the platform account from being mistaken for
+recipient settlement.
+
 ### Auditability
 
 Business events such as registration, authentication, approvals, payment changes,

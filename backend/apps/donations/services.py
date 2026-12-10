@@ -11,6 +11,7 @@ from django.utils import timezone
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.help_requests.models import HelpRequest
 
+from .payment_modes import merchant_order_extras, validate_live_payment
 from .models import (
     Donation,
     DonationTransaction,
@@ -72,6 +73,7 @@ def create_razorpay_order_for_donation(donation):
             "donor_id": str(donation.donor_id),
         },
     }
+    order_data.update(merchant_order_extras(donation))
 
     order = client.order.create(data=order_data)
 
@@ -154,6 +156,7 @@ def recurring_gateway_period(frequency):
 
 
 def create_razorpay_subscription_for_recurring(recurring):
+    validate_live_payment(recurring, recurring=True)
     client = get_razorpay_client()
     period, interval = recurring_gateway_period(recurring.frequency)
     plan = client.plan.create(
