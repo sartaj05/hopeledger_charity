@@ -27,6 +27,7 @@ from apps.notifications.services import create_notification, notify_superadmins
 from .models import (
     Donation,
     DonationTransaction,
+    RefundRequest,
     PublicLedgerEntry,
     RazorpayWebhookEvent,
     DonationReminderPreference,
@@ -652,29 +653,189 @@ class RefundDonationAPIView(APIView):
             pk=pk,
         )
 
-        try:
-            donation = refund_donation(donation=donation, requested_by=request.user)
-        except Exception as exc:
-            create_audit_log(
-                request=request,
-                target=donation,
-                action_type=AuditLog.ActionType.PAYMENT_FAILED,
-                severity=AuditLog.Severity.HIGH,
-                message=f"Refund failed for donation {donation.transaction_id}.",
-                metadata={"donation_id": donation.id, "error_type": exc.__class__.__name__},
-            )
-            return Response(
-                {"message": str(exc)},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+        return Response(
+            {
+                "message": "Direct refunds are disabled. Approve a refund request through the refund workflow.",
+                "donation_id": donation.id,
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
 
+
+def refund_request_data(refund_request):
+    donation = refund_request.donation
+    return {
+        "id": refund_request.id,
+        "donation_id": donation.id,
+        "transaction_id": donation.transaction_id,
+        "amount": str(donation.amount),
+        "donation_status": donation.status,
+        "requester_email": refund_request.requester.email if refund_request.requester else None,
+        "reason": refund_request.reason,
+        "status": refund_request.status,
+        "charity_review_note": refund_request.charity_review_note,
+        "admin_review_note": refund_request.admin_review_note,
+        "gateway_refund_id": refund_request.gateway_refund_id or None,
+        "failure_message": refund_request.failure_message,
+        "created_at": refund_request.created_at,
+        "updated_at": refund_request.updated_at,
+    }
+
+
+class RefundRequestCreateAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+
+    def post(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related("charity", "campaign__charity"),
+            pk=pk,
+            donor=request.user,
+        )
+        if donation.status != Donation.DonationStatus.SUCCESS:
+            return Response({"detail": "Only successful donations can be refunded."}, status=status.HTTP_400_BAD_REQUEST)
+        reason = str(request.data.get("reason", "")).strip()
+        if len(reason) < 10:
+            return Response({"detail": "Please provide a refund reason of at least 10 characters."}, status=status.HTTP_400_BAD_REQUEST)
+        if RefundRequest.objects.filter(
+            donation=donation,
+            status__in=[
+                RefundRequest.Status.REQUESTED,
+                RefundRequest.Status.CHARITY_APPROVED,
+                RefundRequest.Status.ADMIN_APPROVED,
+                RefundRequest.Status.PROCESSING,
+            ],
+        ).exists():
+            return Response({"detail": "A refund request is already in progress."}, status=status.HTTP_409_CONFLICT)
+        refund_request = RefundRequest.objects.create(
+            donation=donation,
+            requester=request.user,
+            reason=reason,
+        )
         create_audit_log(
             request=request,
-            target=donation,
+            target=refund_request,
+            action_type=AuditLog.ActionType.DONATION_VIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Refund requested for donation {donation.transaction_id}.",
+            metadata={"donation_id": donation.id, "refund_request_id": refund_request.id},
+        )
+        return Response({"refund_request": refund_request_data(refund_request)}, status=status.HTTP_201_CREATED)
+
+
+class MyRefundRequestListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+
+    def get(self, request):
+        requests = RefundRequest.objects.filter(requester=request.user).select_related("donation", "requester")
+        return Response({"results": [refund_request_data(item) for item in requests]}, status=status.HTTP_200_OK)
+
+
+class CharityRefundRequestListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get_queryset(self, request):
+        charity = getattr(request.user, "charity_profile", None)
+        if not charity:
+            return RefundRequest.objects.none()
+        return RefundRequest.objects.filter(
+            Q(donation__charity=charity) | Q(donation__campaign__charity=charity),
+            status=RefundRequest.Status.REQUESTED,
+        ).select_related("donation", "requester")
+
+    def get(self, request):
+        return Response({"results": [refund_request_data(item) for item in self.get_queryset(request)]}, status=status.HTTP_200_OK)
+
+
+class CharityRefundRequestReviewAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def post(self, request, pk):
+        charity = getattr(request.user, "charity_profile", None)
+        refund_request = generics.get_object_or_404(
+            RefundRequest.objects.select_related("donation", "donation__charity", "donation__campaign__charity"),
+            pk=pk,
+            status=RefundRequest.Status.REQUESTED,
+        )
+        donation_charity = refund_request.donation.charity or getattr(refund_request.donation.campaign, "charity", None)
+        if not charity or donation_charity != charity:
+            return Response({"detail": "This refund request is not assigned to your charity."}, status=status.HTTP_403_FORBIDDEN)
+        action = str(request.data.get("action", "")).lower()
+        if action not in {"approve", "reject"}:
+            return Response({"detail": "Action must be approve or reject."}, status=status.HTTP_400_BAD_REQUEST)
+        refund_request.status = RefundRequest.Status.CHARITY_APPROVED if action == "approve" else RefundRequest.Status.CHARITY_REJECTED
+        refund_request.charity_reviewer = request.user
+        refund_request.charity_review_note = str(request.data.get("note", "")).strip()
+        refund_request.charity_reviewed_at = timezone.now()
+        refund_request.save(update_fields=["status", "charity_reviewer", "charity_review_note", "charity_reviewed_at", "updated_at"])
+        create_audit_log(
+            request=request,
+            target=refund_request,
+            action_type=AuditLog.ActionType.DONATION_VIEWED,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Charity {action}d refund request {refund_request.id}.",
+            metadata={"refund_request_id": refund_request.id, "action": action},
+        )
+        return Response({"refund_request": refund_request_data(refund_request)}, status=status.HTTP_200_OK)
+
+
+class AdminRefundRequestListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        requests = RefundRequest.objects.filter(
+            status__in=[RefundRequest.Status.REQUESTED, RefundRequest.Status.CHARITY_APPROVED, RefundRequest.Status.FAILED]
+        ).select_related("donation", "requester")
+        return Response({"results": [refund_request_data(item) for item in requests]}, status=status.HTTP_200_OK)
+
+
+class AdminRefundRequestDecisionAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        refund_request = generics.get_object_or_404(
+            RefundRequest.objects.select_related("donation", "donation__transaction"),
+            pk=pk,
+        )
+        action = str(request.data.get("action", "")).lower()
+        if action == "reject":
+            if refund_request.status not in {RefundRequest.Status.REQUESTED, RefundRequest.Status.CHARITY_APPROVED, RefundRequest.Status.FAILED}:
+                return Response({"detail": "This refund request cannot be rejected in its current state."}, status=status.HTTP_409_CONFLICT)
+            refund_request.status = RefundRequest.Status.ADMIN_REJECTED
+            refund_request.admin_approver = request.user
+            refund_request.admin_review_note = str(request.data.get("note", "")).strip()
+            refund_request.admin_reviewed_at = timezone.now()
+            refund_request.save(update_fields=["status", "admin_approver", "admin_review_note", "admin_reviewed_at", "updated_at"])
+            return Response({"refund_request": refund_request_data(refund_request)}, status=status.HTTP_200_OK)
+        donation_charity = refund_request.donation.charity or getattr(refund_request.donation.campaign, "charity", None)
+        if (
+            action != "approve"
+            or refund_request.status not in {RefundRequest.Status.CHARITY_APPROVED, RefundRequest.Status.REQUESTED, RefundRequest.Status.FAILED}
+            or (refund_request.status == RefundRequest.Status.REQUESTED and donation_charity)
+        ):
+            return Response({"detail": "Only a pending refund request can be approved."}, status=status.HTTP_409_CONFLICT)
+        refund_request.status = RefundRequest.Status.PROCESSING
+        refund_request.admin_approver = request.user
+        refund_request.admin_review_note = str(request.data.get("note", "")).strip()
+        refund_request.admin_reviewed_at = timezone.now()
+        refund_request.save(update_fields=["status", "admin_approver", "admin_review_note", "admin_reviewed_at", "updated_at"])
+        try:
+            donation = refund_donation(donation=refund_request.donation, requested_by=request.user)
+        except Exception as exc:
+            refund_request.status = RefundRequest.Status.FAILED
+            refund_request.failure_message = str(exc)
+            refund_request.save(update_fields=["status", "failure_message", "updated_at"])
+            return Response({"detail": str(exc), "refund_request": refund_request_data(refund_request)}, status=status.HTTP_400_BAD_REQUEST)
+        refund_request.status = RefundRequest.Status.COMPLETED
+        refund_request.gateway_refund_id = getattr(donation, "transaction", None).refund_reference if getattr(donation, "transaction", None) else ""
+        refund_request.processed_at = timezone.now()
+        refund_request.save(update_fields=["status", "gateway_refund_id", "processed_at", "updated_at"])
+        create_audit_log(
+            request=request,
+            target=refund_request,
             action_type=AuditLog.ActionType.DONATION_REFUNDED,
             severity=AuditLog.Severity.HIGH,
-            message=f"Donation {donation.transaction_id} was refunded.",
-            metadata={"donation_id": donation.id, "amount": str(donation.amount)},
+            message=f"Refund request {refund_request.id} completed for donation {donation.transaction_id}.",
+            metadata={"refund_request_id": refund_request.id, "donation_id": donation.id, "amount": str(donation.amount)},
         )
         create_notification(
             recipient=donation.donor,
@@ -683,16 +844,9 @@ class RefundDonationAPIView(APIView):
             message=f"Your donation {donation.transaction_id} was refunded.",
             target=donation,
             target_url="/user/donations",
-            metadata={"donation_id": donation.id, "transaction_id": donation.transaction_id},
+            metadata={"donation_id": donation.id, "refund_request_id": refund_request.id},
         )
-
-        return Response(
-            {
-                "message": "Donation refunded successfully.",
-                "donation": DonationRecordSerializer(donation).data,
-            },
-            status=status.HTTP_200_OK,
-        )
+        return Response({"refund_request": refund_request_data(refund_request), "donation": DonationRecordSerializer(donation).data}, status=status.HTTP_200_OK)
 
 
 class CharityDonationListAPIView(generics.ListAPIView):

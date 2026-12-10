@@ -11,6 +11,7 @@ import {
   UserCircle,
   X,
   WalletCards,
+  RotateCcw,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -58,6 +59,11 @@ const menuItems = [
     label: "Payout Ledger",
     path: "/charity/payouts",
     icon: WalletCards,
+  },
+  {
+    label: "Refund Requests",
+    path: "/charity/refunds",
+    icon: RotateCcw,
   },
 ];
 

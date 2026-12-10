@@ -5,12 +5,14 @@ import {
   IndianRupee,
   RefreshCw,
   Search,
+  RotateCcw,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 import PaginationControls from "../../../components/common/PaginationControls";
 import { useClientPagination } from "../../../components/common/usePagination";
+import { PromptModal } from "../../../components/common/ActionModal";
 
 function MyDonationHistoryPage() {
   const [donations, setDonations] = useState([]);
@@ -24,6 +26,8 @@ function MyDonationHistoryPage() {
   const [error, setError] = useState("");
   const [receiptLoadingId, setReceiptLoadingId] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [refundTarget, setRefundTarget] = useState(null);
+  const [refundLoading, setRefundLoading] = useState(false);
 
   async function fetchDonations() {
     try {
@@ -97,6 +101,20 @@ function MyDonationHistoryPage() {
       setError("Unable to export donation history.");
     } finally {
       setExporting(false);
+    }
+  }
+
+  async function requestRefund(reason) {
+    if (!refundTarget) return;
+    try {
+      setRefundLoading(true);
+      await axiosInstance.post(`/donations/my/${refundTarget.id}/refund-request/`, { reason });
+      setRefundTarget(null);
+      await fetchDonations();
+    } catch (err) {
+      setError(err.response?.data?.detail || "Unable to submit refund request.");
+    } finally {
+      setRefundLoading(false);
     }
   }
 
@@ -277,6 +295,7 @@ function MyDonationHistoryPage() {
                 <TableHead>Date</TableHead>
                 <TableHead>Ledger</TableHead>
                 <TableHead>Receipt</TableHead>
+                <TableHead>Refund</TableHead>
               </tr>
             </thead>
 
@@ -284,7 +303,7 @@ function MyDonationHistoryPage() {
               {filteredDonations.length === 0 ? (
                 <tr>
                   <td
-                    colSpan="8"
+                    colSpan="9"
                     className="px-6 py-12 text-center text-sm font-medium text-slate-500"
                   >
                     No donation records found. The ledger awaits your financial
@@ -366,6 +385,16 @@ function MyDonationHistoryPage() {
                         <span className="text-xs font-bold text-slate-400">Not available</span>
                       )}
                     </TableCell>
+
+                    <TableCell>
+                      {donation.status === "SUCCESS" ? (
+                        <button type="button" onClick={() => setRefundTarget(donation)} className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 hover:bg-red-100">
+                          <RotateCcw size={15} /> Request
+                        </button>
+                      ) : (
+                        <span className="text-xs font-bold text-slate-400">Not available</span>
+                      )}
+                    </TableCell>
                   </tr>
                 ))
               )}
@@ -374,6 +403,15 @@ function MyDonationHistoryPage() {
         </div>
         <PaginationControls {...donationPage} totalItems={filteredDonations.length} onPageChange={donationPage.setPage} />
       </section>
+      <PromptModal
+        open={Boolean(refundTarget)}
+        title="Request a donation refund"
+        description={refundTarget ? `Your request for ${formatMoney(refundTarget.amount)} on ${refundTarget.transaction_id} will go through charity and admin review.` : ""}
+        placeholder="Please explain why you are requesting this refund."
+        submitLabel={refundLoading ? "Submitting..." : "Submit request"}
+        onCancel={() => { if (!refundLoading) setRefundTarget(null); }}
+        onSubmit={requestRefund}
+      />
     </div>
   );
 }

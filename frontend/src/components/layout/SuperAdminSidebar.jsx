@@ -14,6 +14,7 @@ import {
   LifeBuoy,
   Rocket,
   ArrowLeftRight,
+  RotateCcw,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -66,6 +67,11 @@ const menuItems = [
     label: "Settlement Reconciliation",
     path: "/superadmin/settlements",
     icon: ArrowLeftRight,
+  },
+  {
+    label: "Refund Approvals",
+    path: "/superadmin/refunds",
+    icon: RotateCcw,
   },
   {
     label: "Fraud Alerts",

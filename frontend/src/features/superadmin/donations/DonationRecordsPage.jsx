@@ -11,11 +11,11 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 import PaginationControls from "../../../components/common/PaginationControls";
 import { useClientPagination } from "../../../components/common/usePagination";
-import { ConfirmModal } from "../../../components/common/ActionModal";
 
 function DonationRecordsPage() {
   const [donations, setDonations] = useState([]);
@@ -27,9 +27,8 @@ function DonationRecordsPage() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [refundTarget, setRefundTarget] = useState(null);
-  const [refundLoading, setRefundLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const navigate = useNavigate();
 
   async function fetchDonationRecords() {
     try {
@@ -76,26 +75,6 @@ function DonationRecordsPage() {
       );
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function handleRefund() {
-    if (!refundTarget) return;
-
-    try {
-      setRefundLoading(true);
-      setError("");
-      await axiosInstance.post(`/donations/admin/${refundTarget.id}/refund/`);
-      setRefundTarget(null);
-      await fetchDonationRecords();
-    } catch (err) {
-      setError(
-        err.response?.data?.detail ||
-          err.response?.data?.message ||
-          "Unable to refund donation."
-      );
-    } finally {
-      setRefundLoading(false);
     }
   }
 
@@ -390,11 +369,11 @@ function DonationRecordsPage() {
                       {donation.status === "SUCCESS" ? (
                         <button
                           type="button"
-                          onClick={() => setRefundTarget(donation)}
+                          onClick={() => navigate("/superadmin/refunds")}
                           className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-4 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
                         >
                           <RotateCcw size={15} />
-                          Refund
+                          Review workflow
                         </button>
                       ) : (
                         <span className="text-xs font-bold text-slate-400">No action</span>
@@ -411,20 +390,6 @@ function DonationRecordsPage() {
         </div>
       </section>
 
-      <ConfirmModal
-        open={Boolean(refundTarget)}
-        title="Refund this donation?"
-        description={
-          refundTarget
-            ? `This will refund ${formatMoney(refundTarget.amount)} for ${refundTarget.transaction_id}, reverse the recipient total, and hide the ledger entry.`
-            : ""
-        }
-        confirmLabel={refundLoading ? "Refunding..." : "Confirm Refund"}
-        onCancel={() => {
-          if (!refundLoading) setRefundTarget(null);
-        }}
-        onConfirm={handleRefund}
-      />
     </div>
   );
 }

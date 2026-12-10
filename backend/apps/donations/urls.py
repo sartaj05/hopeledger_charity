@@ -23,6 +23,12 @@ from .views import (
     RecurringDonationPauseAPIView,
     RecurringDonationResumeAPIView,
     RefundDonationAPIView,
+    RefundRequestCreateAPIView,
+    MyRefundRequestListAPIView,
+    CharityRefundRequestListAPIView,
+    CharityRefundRequestReviewAPIView,
+    AdminRefundRequestListAPIView,
+    AdminRefundRequestDecisionAPIView,
     MyDonationExportAPIView,
     SuperAdminDonationListAPIView,
     SuperAdminDonationExportAPIView,
@@ -105,6 +111,8 @@ urlpatterns = [
 
     # User donation APIs
     path("my/", MyDonationHistoryAPIView.as_view(), name="my_donations"),
+    path("my/refund-requests/", MyRefundRequestListAPIView.as_view(), name="my_refund_requests"),
+    path("my/<int:pk>/refund-request/", RefundRequestCreateAPIView.as_view(), name="refund_request_create"),
     path("my/export.csv", MyDonationExportAPIView.as_view(), name="my_donation_export"),
     path("my/<int:pk>/", MyDonationDetailAPIView.as_view(), name="my_donation_detail"),
     path("my/<int:pk>/receipt/", DonationReceiptAPIView.as_view(), name="my_donation_receipt"),
@@ -112,6 +120,16 @@ urlpatterns = [
     path("my/<int:pk>/form-10be/", MyDonationForm10BEAPIView.as_view(), name="my_donation_form_10be"),
 
     # Charity donation APIs
+    path(
+        "charity/refund-requests/",
+        CharityRefundRequestListAPIView.as_view(),
+        name="charity_refund_requests",
+    ),
+    path(
+        "charity/refund-requests/<int:pk>/review/",
+        CharityRefundRequestReviewAPIView.as_view(),
+        name="charity_refund_request_review",
+    ),
     path(
         "charity/payout-ledger/",
         CharityPayoutLedgerAPIView.as_view(),
@@ -141,6 +159,8 @@ urlpatterns = [
     path("admin/", SuperAdminDonationListAPIView.as_view(), name="admin_donations"),
     path("admin/export.csv", SuperAdminDonationExportAPIView.as_view(), name="admin_donation_export"),
     path("admin/<int:pk>/refund/", RefundDonationAPIView.as_view(), name="admin_donation_refund"),
+    path("admin/refund-requests/", AdminRefundRequestListAPIView.as_view(), name="admin_refund_requests"),
+    path("admin/refund-requests/<int:pk>/decision/", AdminRefundRequestDecisionAPIView.as_view(), name="admin_refund_request_decision"),
     path(
         "admin/summary/",
         SuperAdminDonationSummaryAPIView.as_view(),

@@ -17,6 +17,7 @@ const CharityCampaignsPage = lazy(() => import("../features/charity/campaigns/Ch
 const CharityDashboardPage = lazy(() => import("../features/charity/dashboard/CharityDashboardPage"));
 const CharityDonationHistoryPage = lazy(() => import("../features/charity/donations/CharityDonationHistoryPage"));
 const CharityPayoutLedgerPage = lazy(() => import("../features/charity/payouts/CharityPayoutLedgerPage"));
+const CharityRefundRequestsPage = lazy(() => import("../features/charity/refunds/CharityRefundRequestsPage"));
 const CharityProfilePage = lazy(() => import("../features/charity/profile/CharityProfilePage"));
 const CharityDocumentsPage = lazy(() => import("../features/charity/documents/CharityDocumentsPage"));
 
@@ -42,6 +43,7 @@ const PendingHelpRequestsPage = lazy(() => import("../features/superadmin/helpRe
 const AnalyticsPage = lazy(() => import("../features/superadmin/analytics/AnalyticsPage"));
 const ProductionReadinessPage = lazy(() => import("../features/superadmin/launch/ProductionReadinessPage"));
 const SettlementReconciliationPage = lazy(() => import("../features/superadmin/settlements/SettlementReconciliationPage"));
+const RefundRequestsPage = lazy(() => import("../features/superadmin/refunds/RefundRequestsPage"));
 
 import LandingPage from "../features/public/LandingPage";
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
@@ -131,6 +133,7 @@ function AppRoutes() {
           />
           <Route path="donations" element={<CharityDonationHistoryPage />} />
           <Route path="payouts" element={<CharityPayoutLedgerPage />} />
+          <Route path="refunds" element={<CharityRefundRequestsPage />} />
         </Route>
       </Route>
 
@@ -160,6 +163,7 @@ function AppRoutes() {
           <Route path="analytics" element={<AnalyticsPage />} />
           <Route path="launch-readiness" element={<ProductionReadinessPage />} />
           <Route path="settlements" element={<SettlementReconciliationPage />} />
+          <Route path="refunds" element={<RefundRequestsPage />} />
         </Route>
       </Route>
 

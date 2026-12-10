@@ -450,6 +450,69 @@ class DonationTransaction(TimeStampedModel):
         return f"{self.gateway_provider} - {self.donation.transaction_id}"
 
 
+class RefundRequest(TimeStampedModel):
+    class Status(models.TextChoices):
+        REQUESTED = "REQUESTED", "Requested"
+        CHARITY_APPROVED = "CHARITY_APPROVED", "Charity approved"
+        CHARITY_REJECTED = "CHARITY_REJECTED", "Charity rejected"
+        ADMIN_APPROVED = "ADMIN_APPROVED", "Admin approved"
+        ADMIN_REJECTED = "ADMIN_REJECTED", "Admin rejected"
+        PROCESSING = "PROCESSING", "Processing"
+        COMPLETED = "COMPLETED", "Completed"
+        FAILED = "FAILED", "Failed"
+
+    donation = models.ForeignKey(
+        Donation,
+        on_delete=models.CASCADE,
+        related_name="refund_requests",
+    )
+    requester = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="refund_requests_created",
+        null=True,
+        blank=True,
+    )
+    reason = models.TextField(max_length=2000)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.REQUESTED,
+        db_index=True,
+    )
+    charity_reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="refund_requests_charity_reviewed",
+        null=True,
+        blank=True,
+    )
+    charity_review_note = models.TextField(blank=True, default="")
+    charity_reviewed_at = models.DateTimeField(null=True, blank=True)
+    admin_approver = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="refund_requests_admin_approved",
+        null=True,
+        blank=True,
+    )
+    admin_review_note = models.TextField(blank=True, default="")
+    admin_reviewed_at = models.DateTimeField(null=True, blank=True)
+    gateway_refund_id = models.CharField(max_length=255, blank=True, default="")
+    processed_at = models.DateTimeField(null=True, blank=True)
+    failure_message = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["donation", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Refund {self.donation.transaction_id} - {self.status}"
+
+
 class RazorpayWebhookEvent(TimeStampedModel):
     class ProcessingStatus(models.TextChoices):
         RECEIVED = "RECEIVED", "Received"
