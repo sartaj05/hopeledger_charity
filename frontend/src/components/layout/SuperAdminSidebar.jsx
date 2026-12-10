@@ -16,6 +16,7 @@ import {
   ArrowLeftRight,
   RotateCcw,
   Webhook,
+  MailCheck,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -78,6 +79,11 @@ const menuItems = [
     label: "Webhook Replays",
     path: "/superadmin/webhooks",
     icon: Webhook,
+  },
+  {
+    label: "Receipt Delivery",
+    path: "/superadmin/receipts",
+    icon: MailCheck,
   },
   {
     label: "Fraud Alerts",

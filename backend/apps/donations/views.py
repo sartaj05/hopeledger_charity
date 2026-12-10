@@ -495,6 +495,103 @@ class DonationReceiptPdfAPIView(APIView):
         return response
 
 
+def receipt_delivery_data(donation):
+    return {
+        "id": donation.id,
+        "transaction_id": donation.transaction_id,
+        "donor_email": donation.donor.email if donation.donor else None,
+        "amount": str(donation.amount),
+        "tax_receipt_number": donation.tax_receipt_number,
+        "delivery_status": donation.tax_receipt_delivery_status,
+        "delivery_attempts": donation.tax_receipt_delivery_attempts,
+        "next_attempt_at": donation.tax_receipt_delivery_next_attempt_at,
+        "delivered_at": donation.tax_receipt_delivered_at,
+        "delivery_error": donation.tax_receipt_delivery_error,
+        "can_retry": bool(donation.tax_receipt_number and donation.status == Donation.DonationStatus.SUCCESS),
+    }
+
+
+class MyReceiptDeliveryStatusAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related("donor"),
+            pk=pk,
+            donor=request.user,
+        )
+        return Response(receipt_delivery_data(donation), status=status.HTTP_200_OK)
+
+
+class MyReceiptDeliveryRetryAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related("donor"),
+            pk=pk,
+            donor=request.user,
+        )
+        if not donation.tax_receipt_number or donation.status != Donation.DonationStatus.SUCCESS:
+            return Response({"detail": "An issued receipt is required before delivery can be retried."}, status=status.HTTP_400_BAD_REQUEST)
+        donation.tax_receipt_delivery_status = Donation.TaxReceiptDeliveryStatus.PENDING
+        donation.tax_receipt_delivery_next_attempt_at = timezone.now()
+        donation.tax_receipt_delivery_error = ""
+        donation.save(update_fields=["tax_receipt_delivery_status", "tax_receipt_delivery_next_attempt_at", "tax_receipt_delivery_error", "updated_at"])
+        return Response(receipt_delivery_data(donation), status=status.HTTP_200_OK)
+
+
+class AdminReceiptDeliveryListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        receipts = Donation.objects.filter(
+            status=Donation.DonationStatus.SUCCESS,
+            tax_receipt_number__isnull=False,
+        ).select_related("donor", "charity").order_by("-updated_at")
+        receipt_status = request.query_params.get("status", "").strip()
+        if receipt_status:
+            receipts = receipts.filter(tax_receipt_delivery_status=receipt_status)
+        results = [receipt_delivery_data(donation) for donation in receipts[:500]]
+        return Response(
+            {
+                "summary": {
+                    "records": len(results),
+                    "pending": sum(item["delivery_status"] == Donation.TaxReceiptDeliveryStatus.PENDING for item in results),
+                    "sent": sum(item["delivery_status"] == Donation.TaxReceiptDeliveryStatus.SENT for item in results),
+                    "failed": sum(item["delivery_status"] == Donation.TaxReceiptDeliveryStatus.FAILED for item in results),
+                },
+                "results": results,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class AdminReceiptDeliveryRetryAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related("donor"),
+            pk=pk,
+            status=Donation.DonationStatus.SUCCESS,
+            tax_receipt_number__isnull=False,
+        )
+        donation.tax_receipt_delivery_status = Donation.TaxReceiptDeliveryStatus.PENDING
+        donation.tax_receipt_delivery_next_attempt_at = timezone.now()
+        donation.tax_receipt_delivery_error = ""
+        donation.save(update_fields=["tax_receipt_delivery_status", "tax_receipt_delivery_next_attempt_at", "tax_receipt_delivery_error", "updated_at"])
+        create_audit_log(
+            request=request,
+            target=donation,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Receipt delivery retry queued for donation {donation.transaction_id}.",
+            metadata={"donation_id": donation.id, "receipt_number": donation.tax_receipt_number},
+        )
+        return Response(receipt_delivery_data(donation), status=status.HTTP_200_OK)
+
+
 class TaxDonationExportAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 

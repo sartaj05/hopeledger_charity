@@ -28,6 +28,7 @@ function MyDonationHistoryPage() {
   const [exporting, setExporting] = useState(false);
   const [refundTarget, setRefundTarget] = useState(null);
   const [refundLoading, setRefundLoading] = useState(false);
+  const [receiptRetryingId, setReceiptRetryingId] = useState(null);
 
   async function fetchDonations() {
     try {
@@ -115,6 +116,18 @@ function MyDonationHistoryPage() {
       setError(err.response?.data?.detail || "Unable to submit refund request.");
     } finally {
       setRefundLoading(false);
+    }
+  }
+
+  async function retryReceipt(donation) {
+    try {
+      setReceiptRetryingId(donation.id);
+      await axiosInstance.post(`/donations/my/${donation.id}/receipt-delivery/retry/`);
+      await fetchDonations();
+    } catch (err) {
+      setError(err.response?.data?.detail || "Unable to queue receipt resend.");
+    } finally {
+      setReceiptRetryingId(null);
     }
   }
 
@@ -372,6 +385,7 @@ function MyDonationHistoryPage() {
 
                     <TableCell>
                       {(["SUCCESS", "REFUNDED"].includes(donation.status)) ? (
+                        <>
                         <button
                           type="button"
                           onClick={() => downloadReceipt(donation)}
@@ -381,6 +395,13 @@ function MyDonationHistoryPage() {
                           <Download size={15} />
                           {receiptLoadingId === donation.id ? "Preparing..." : "Receipt"}
                         </button>
+                        {donation.tax_receipt_number && ["FAILED", "SENT"].includes(donation.tax_receipt_delivery_status) && (
+                          <button type="button" onClick={() => retryReceipt(donation)} disabled={receiptRetryingId === donation.id} className="mt-2 inline-flex items-center gap-2 rounded-full border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50">
+                            <RotateCcw size={13} /> {receiptRetryingId === donation.id ? "Queueing..." : "Resend email"}
+                          </button>
+                        )}
+                        {donation.tax_receipt_number && <span className="mt-1 block text-[11px] font-bold text-slate-500">Email: {donation.tax_receipt_delivery_status || "PENDING"}</span>}
+                        </>
                       ) : (
                         <span className="text-xs font-bold text-slate-400">Not available</span>
                       )}

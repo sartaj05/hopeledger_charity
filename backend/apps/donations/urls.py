@@ -9,6 +9,8 @@ from .views import (
     MyDonationHistoryAPIView,
     DonationReceiptAPIView,
     DonationReceiptPdfAPIView,
+    MyReceiptDeliveryStatusAPIView,
+    MyReceiptDeliveryRetryAPIView,
     PublicLedgerDetailAPIView,
     PublicLedgerExportAPIView,
     PublicLedgerListAPIView,
@@ -44,6 +46,8 @@ from .views import (
     CharityTaxComplianceListAPIView,
     CharityTaxComplianceExportAPIView,
     CharityTaxComplianceFileAPIView,
+    AdminReceiptDeliveryListAPIView,
+    AdminReceiptDeliveryRetryAPIView,
 )
 
 
@@ -122,6 +126,8 @@ urlpatterns = [
     path("my/<int:pk>/", MyDonationDetailAPIView.as_view(), name="my_donation_detail"),
     path("my/<int:pk>/receipt/", DonationReceiptAPIView.as_view(), name="my_donation_receipt"),
     path("my/<int:pk>/receipt.pdf/", DonationReceiptPdfAPIView.as_view(), name="my_donation_receipt_pdf"),
+    path("my/<int:pk>/receipt-delivery/", MyReceiptDeliveryStatusAPIView.as_view(), name="my_receipt_delivery_status"),
+    path("my/<int:pk>/receipt-delivery/retry/", MyReceiptDeliveryRetryAPIView.as_view(), name="my_receipt_delivery_retry"),
     path("my/<int:pk>/form-10be/", MyDonationForm10BEAPIView.as_view(), name="my_donation_form_10be"),
 
     # Charity donation APIs
@@ -183,6 +189,8 @@ urlpatterns = [
     path("admin/refund-requests/<int:pk>/decision/", AdminRefundRequestDecisionAPIView.as_view(), name="admin_refund_request_decision"),
     path("admin/webhook-replays/", AdminWebhookReplayListAPIView.as_view(), name="admin_webhook_replays"),
     path("admin/webhook-replays/<int:pk>/replay/", AdminWebhookReplayAPIView.as_view(), name="admin_webhook_replay"),
+    path("admin/receipt-delivery/", AdminReceiptDeliveryListAPIView.as_view(), name="admin_receipt_delivery"),
+    path("admin/receipt-delivery/<int:pk>/retry/", AdminReceiptDeliveryRetryAPIView.as_view(), name="admin_receipt_delivery_retry"),
     path(
         "admin/summary/",
         SuperAdminDonationSummaryAPIView.as_view(),
