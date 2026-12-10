@@ -1,8 +1,11 @@
 import json
 import csv
+import hashlib
+import hmac
 from datetime import date
 from io import BytesIO
 
+from django.db import transaction
 from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.utils import timezone
@@ -15,6 +18,7 @@ from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle, Par
 
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
+from rest_framework.test import APIRequestFactory, force_authenticate
 from rest_framework.views import APIView
 
 from apps.common.permissions import IsCharityUser, IsNormalUser, IsSuperAdmin
@@ -2457,3 +2461,87 @@ class RazorpayWebhookAPIView(APIView):
             )
 
         return Response({"message": "Webhook processed."}, status=200)
+
+
+def webhook_event_data(webhook_event):
+    transaction = webhook_event.donation_transaction
+    return {
+        "id": webhook_event.id,
+        "event_id": webhook_event.event_id,
+        "event_name": webhook_event.event_name,
+        "processing_status": webhook_event.processing_status,
+        "error_message": webhook_event.error_message,
+        "replay_count": webhook_event.replay_count,
+        "last_replayed_at": webhook_event.last_replayed_at,
+        "created_at": webhook_event.created_at,
+        "processed_at": webhook_event.processed_at,
+        "transaction_id": transaction.donation.transaction_id if transaction else None,
+        "donation_id": transaction.donation_id if transaction else None,
+        "can_replay": webhook_event.processing_status == RazorpayWebhookEvent.ProcessingStatus.FAILED,
+    }
+
+
+class AdminWebhookReplayListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        events = RazorpayWebhookEvent.objects.filter(
+            processing_status__in=[
+                RazorpayWebhookEvent.ProcessingStatus.FAILED,
+                RazorpayWebhookEvent.ProcessingStatus.REJECTED,
+                RazorpayWebhookEvent.ProcessingStatus.RECEIVED,
+            ]
+        ).select_related("donation_transaction__donation")[:200]
+        return Response({"results": [webhook_event_data(event) for event in events]}, status=status.HTTP_200_OK)
+
+
+class AdminWebhookReplayAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        with transaction.atomic():
+            webhook_event = generics.get_object_or_404(
+                RazorpayWebhookEvent.objects.select_for_update(),
+                pk=pk,
+            )
+            if webhook_event.processing_status != RazorpayWebhookEvent.ProcessingStatus.FAILED:
+                return Response(
+                    {"detail": "Only failed webhook events can be replayed. Processed, rejected, and in-flight events are protected by idempotency rules."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            if not settings.RAZORPAY_WEBHOOK_SECRET:
+                return Response(
+                    {"detail": "Razorpay webhook secret is not configured; replay is blocked."},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+            payload = json.dumps(webhook_event.raw_payload, separators=(",", ":")).encode("utf-8")
+            signature = hmac.new(
+                settings.RAZORPAY_WEBHOOK_SECRET.encode("utf-8"),
+                payload,
+                hashlib.sha256,
+            ).hexdigest()
+            webhook_event.replay_count += 1
+            webhook_event.last_replayed_at = timezone.now()
+            webhook_event.save(update_fields=["replay_count", "last_replayed_at", "updated_at"])
+
+            replay_request = APIRequestFactory().post(
+                "/api/donations/razorpay/webhook/",
+                payload,
+                content_type="application/json",
+                HTTP_X_RAZORPAY_SIGNATURE=signature,
+                HTTP_X_RAZORPAY_EVENT_ID=webhook_event.event_id,
+            )
+            force_authenticate(replay_request, user=request.user)
+            replay_response = RazorpayWebhookAPIView.as_view()(replay_request)
+
+            return Response(
+                {
+                    "message": "Webhook replay submitted.",
+                    "replay_status_code": replay_response.status_code,
+                    "webhook_event": webhook_event_data(
+                        RazorpayWebhookEvent.objects.select_related("donation_transaction__donation").get(pk=webhook_event.pk)
+                    ),
+                },
+                status=replay_response.status_code,
+            )

@@ -15,6 +15,7 @@ import {
   Rocket,
   ArrowLeftRight,
   RotateCcw,
+  Webhook,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -72,6 +73,11 @@ const menuItems = [
     label: "Refund Approvals",
     path: "/superadmin/refunds",
     icon: RotateCcw,
+  },
+  {
+    label: "Webhook Replays",
+    path: "/superadmin/webhooks",
+    icon: Webhook,
   },
   {
     label: "Fraud Alerts",

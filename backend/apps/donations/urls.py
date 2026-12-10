@@ -17,6 +17,8 @@ from .views import (
     RazorpayPaymentRetryAPIView,
     RazorpayPaymentVerifyAPIView,
     RazorpayWebhookAPIView,
+    AdminWebhookReplayListAPIView,
+    AdminWebhookReplayAPIView,
     RazorpayRecurringVerifyAPIView,
     RecurringDonationCancelAPIView,
     RecurringDonationListCreateAPIView,
@@ -161,6 +163,8 @@ urlpatterns = [
     path("admin/<int:pk>/refund/", RefundDonationAPIView.as_view(), name="admin_donation_refund"),
     path("admin/refund-requests/", AdminRefundRequestListAPIView.as_view(), name="admin_refund_requests"),
     path("admin/refund-requests/<int:pk>/decision/", AdminRefundRequestDecisionAPIView.as_view(), name="admin_refund_request_decision"),
+    path("admin/webhook-replays/", AdminWebhookReplayListAPIView.as_view(), name="admin_webhook_replays"),
+    path("admin/webhook-replays/<int:pk>/replay/", AdminWebhookReplayAPIView.as_view(), name="admin_webhook_replay"),
     path(
         "admin/summary/",
         SuperAdminDonationSummaryAPIView.as_view(),

@@ -44,6 +44,7 @@ const AnalyticsPage = lazy(() => import("../features/superadmin/analytics/Analyt
 const ProductionReadinessPage = lazy(() => import("../features/superadmin/launch/ProductionReadinessPage"));
 const SettlementReconciliationPage = lazy(() => import("../features/superadmin/settlements/SettlementReconciliationPage"));
 const RefundRequestsPage = lazy(() => import("../features/superadmin/refunds/RefundRequestsPage"));
+const WebhookReplayPage = lazy(() => import("../features/superadmin/webhooks/WebhookReplayPage"));
 
 import LandingPage from "../features/public/LandingPage";
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
@@ -164,6 +165,7 @@ function AppRoutes() {
           <Route path="launch-readiness" element={<ProductionReadinessPage />} />
           <Route path="settlements" element={<SettlementReconciliationPage />} />
           <Route path="refunds" element={<RefundRequestsPage />} />
+          <Route path="webhooks" element={<WebhookReplayPage />} />
         </Route>
       </Route>
 

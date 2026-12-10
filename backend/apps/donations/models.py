@@ -538,6 +538,8 @@ class RazorpayWebhookEvent(TimeStampedModel):
     raw_payload = models.JSONField(default=dict, blank=True)
     processed_at = models.DateTimeField(blank=True, null=True)
     error_message = models.TextField(blank=True, null=True)
+    replay_count = models.PositiveSmallIntegerField(default=0)
+    last_replayed_at = models.DateTimeField(blank=True, null=True)
 
     class Meta:
         verbose_name = "Razorpay Webhook Event"
