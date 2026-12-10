@@ -472,6 +472,12 @@ before a real public launch:
 - Connect structured logs to monitoring, error reporting, and operational alerts.
 - Complete privacy retention, donation/tax policy, and beneficiary-consent review.
 - Run full backend tests and frontend end-to-end tests against staging data.
+
+The repository now provides `python manage.py check_production_readiness` as a
+fail-closed launch gate. Passing it proves configuration and connectivity only;
+it does not replace the recorded Razorpay live payment/webhook/refund test,
+SMTP delivery test, or backup restoration evidence described in
+`DEPLOYMENT.md`.
 - Complete accessibility, responsive, security, and release checks for all clients.
 
 ## 12. Handoff instruction for the next update

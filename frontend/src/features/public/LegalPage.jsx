@@ -1,5 +1,12 @@
 import { Link, useParams } from "react-router-dom";
 
+const PRIVACY_CONTACT_EMAIL =
+  import.meta.env.VITE_PRIVACY_CONTACT_EMAIL || "privacy@hopeledger.local";
+const GRIEVANCE_CONTACT_EMAIL =
+  import.meta.env.VITE_GRIEVANCE_CONTACT_EMAIL || "grievance@hopeledger.local";
+const LEGAL_LAST_UPDATED =
+  import.meta.env.VITE_LEGAL_LAST_UPDATED || "10 December 2026";
+
 const DOCUMENTS = {
   privacy: {
     title: "Privacy notice",
@@ -10,7 +17,7 @@ const DOCUMENTS = {
       ["Why we use it", "Account security, charity verification, payment processing, receipts, fraud prevention, public-ledger publication only where you explicitly opt in, and legal recordkeeping."],
       ["Your choices", "You can change privacy preferences, withdraw marketing consent, request access, export, correction, deletion, or raise a privacy complaint from your account data-rights page."],
       ["Retention", "Transaction, fraud, audit, and compliance records may be retained for the configured legal and operational retention period. Account deletion requests are reviewed so required records are not destroyed unlawfully."],
-      ["Contact", "Privacy questions: privacy@hopeledger.local. Grievance contact: grievance@hopeledger.local."],
+      ["Contact", `Privacy questions: ${PRIVACY_CONTACT_EMAIL}. Grievance contact: ${GRIEVANCE_CONTACT_EMAIL}.`],
     ],
   },
   terms: {
@@ -32,7 +39,7 @@ const DOCUMENTS = {
       ["Request a refund", "Sign in, open the donation record, and contact support with the transaction ID and reason. Never send full card or UPI credentials."],
       ["Processing", "HopeLedger may request information from the receiving charity or payment provider before authorizing an operational refund."],
       ["Status", "The donation record will show pending, successful, failed, or refunded status. Payment-provider timelines may apply."],
-      ["Contact", "Refund and grievance support: grievance@hopeledger.local."],
+      ["Contact", `Refund and grievance support: ${GRIEVANCE_CONTACT_EMAIL}.`],
     ],
   },
   grievance: {
@@ -42,7 +49,7 @@ const DOCUMENTS = {
     sections: [
       ["What to include", "Transaction or campaign reference, a clear description, relevant dates, and the outcome you are requesting. Do not include passwords or payment secrets."],
       ["Review", "The support team may request additional information, route the matter to the receiving charity or payment provider, and record the resolution for audit purposes."],
-      ["Contact", "Grievance officer: grievance@hopeledger.local. Privacy complaints: privacy@hopeledger.local."],
+      ["Contact", `Grievance officer: ${GRIEVANCE_CONTACT_EMAIL}. Privacy complaints: ${PRIVACY_CONTACT_EMAIL}.`],
     ],
   },
 };
@@ -61,7 +68,7 @@ function LegalPage() {
           HopeLedger · India
         </p>
         <h1 className="mt-2 text-3xl font-bold text-slate-950">{document.title}</h1>
-        <p className="mt-4 text-sm text-slate-500">Last updated: 10 December 2026</p>
+        <p className="mt-4 text-sm text-slate-500">Last updated: {LEGAL_LAST_UPDATED}</p>
         <p className="mt-8 text-base leading-8 text-slate-700">{document.intro}</p>
         <div className="mt-8 space-y-6">
           {document.sections.map(([heading, body]) => (

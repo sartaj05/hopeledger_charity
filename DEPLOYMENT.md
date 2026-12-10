@@ -143,11 +143,50 @@ named by `BACKUP_VERIFICATION_OBJECT`. The command fails if the database,
 storage backend, or backup marker is unavailable, making it suitable for an
 alerting check without exposing secrets.
 
+### Production launch gate and live payment proof
+
+Run the stricter launch gate from the production API environment:
+
+```powershell
+python manage.py check_production_readiness
+```
+
+For internal/staging demo mode only, use the explicit acknowledgement flag:
+
+```powershell
+python manage.py check_production_readiness --allow-demo
+```
+
+The gate fails unless migrations are applied, private S3-compatible storage and
+its health object are reachable, a restore-verification marker exists, HTTPS
+origins and SMTP are configured, privacy/grievance/incident contacts are real,
+and the selected payment mode has its required settlement controls. It does
+not pretend that configuration is evidence of a successful provider or backup
+operation.
+
+Before India live launch, record evidence for each of these staging/live tests:
+
+- one small one-time Razorpay payment reaches an approved, onboarded charity
+  merchant and the webhook is reconciled exactly once;
+- a duplicate webhook, a failed payment, and a refund are handled correctly;
+- the SMTP receipt is delivered and the eligible-donee Form 10BD/10BE process
+  is completed by the charity;
+- a scheduled PostgreSQL backup is restored into an isolated database and the
+  `BACKUP_VERIFICATION_OBJECT` marker is uploaded only after the restore check;
+- recurring and help-request payment paths remain unavailable in the selected
+  technology-platform model.
+
+Keep the transaction IDs, webhook event IDs, refund IDs, receipt delivery
+status, restore timestamp, and operator sign-off with the launch record.
+
 ## Production checklist
 
 - `DEBUG=False`
 - a generated random `SECRET_KEY` with at least 50 characters
 - exact API/frontend origins in `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and `CSRF_TRUSTED_ORIGINS`
+- real privacy, grievance, and incident contacts in backend settings plus the
+  `VITE_PRIVACY_CONTACT_EMAIL`, `VITE_GRIEVANCE_CONTACT_EMAIL`, and
+  `VITE_LEGAL_LAST_UPDATED` frontend build variables
 - Razorpay live credentials only in platform secrets
 - Razorpay webhook URL configured as `/api/donations/razorpay/webhook/`
 - database migrations applied
@@ -159,6 +198,7 @@ alerting check without exposing secrets.
   before enabling the push dispatcher
 - the SMTP transport is configured and a successful 80G-eligible donation
   reaches `tax_receipt_delivery_status=SENT`
+- `python manage.py check_production_readiness` passes without `--allow-demo`
 - request and application logs are collected from stdout by the hosting platform
 - the current `PRIVACY_POLICY_VERSION` is accepted by users before production
   donation traffic

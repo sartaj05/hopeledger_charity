@@ -25,6 +25,35 @@ class OperationalReadinessTests(TestCase):
 
         self.assertIn("Operational readiness checks passed.", output.getvalue())
 
+    @override_settings(
+        DEBUG=False,
+        USE_S3=True,
+        AWS_STORAGE_BUCKET_NAME="hopeledger-test",
+        AWS_S3_REGION_NAME="ap-south-1",
+        FRONTEND_BASE_URL="https://app.example.com",
+        CORS_ALLOWED_ORIGINS=["https://app.example.com"],
+        CSRF_TRUSTED_ORIGINS=["https://app.example.com"],
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="smtp.example.com",
+        EMAIL_HOST_USER="receipts@example.com",
+        EMAIL_HOST_PASSWORD="secret",
+        PRIVACY_CONTACT_EMAIL="privacy@example.com",
+        GRIEVANCE_OFFICER_EMAIL="grievance@example.com",
+        INCIDENT_CONTACT_EMAIL="ops@example.com",
+        LOG_LEVEL="INFO",
+        PAYMENT_OPERATING_MODE="DEMO_ONLY",
+    )
+    @patch(
+        "apps.common.management.commands.check_production_readiness.default_storage.exists",
+        return_value=True,
+    )
+    def test_production_readiness_allows_demo_staging_mode(self, _mock_exists):
+        output = StringIO()
+
+        call_command("check_production_readiness", "--allow-demo", stdout=output)
+
+        self.assertIn("Production readiness checks passed.", output.getvalue())
+
 
 class ScheduledNotificationDispatchTests(TestCase):
     @patch("apps.common.management.commands.dispatch_scheduled_notifications.call_command")

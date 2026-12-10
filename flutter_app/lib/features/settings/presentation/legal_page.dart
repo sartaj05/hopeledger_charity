@@ -1,5 +1,18 @@
 import 'package:flutter/material.dart';
 
+const _privacyContactEmail = String.fromEnvironment(
+  'PRIVACY_CONTACT_EMAIL',
+  defaultValue: 'privacy@hopeledger.local',
+);
+const _grievanceContactEmail = String.fromEnvironment(
+  'GRIEVANCE_CONTACT_EMAIL',
+  defaultValue: 'grievance@hopeledger.local',
+);
+const _legalLastUpdated = String.fromEnvironment(
+  'LEGAL_LAST_UPDATED',
+  defaultValue: '10 December 2026',
+);
+
 class LegalPage extends StatelessWidget {
   const LegalPage({required this.slug, super.key});
 
@@ -15,7 +28,7 @@ class LegalPage extends StatelessWidget {
         children: [
           Text('HopeLedger · India', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
           const SizedBox(height: 8),
-          Text('Last updated: 10 December 2026', style: Theme.of(context).textTheme.bodySmall),
+          Text('Last updated: $_legalLastUpdated', style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 24),
           Text(document.intro, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55)),
           const SizedBox(height: 24),
@@ -52,7 +65,7 @@ const _documents = <String, _LegalDocument>{
     _LegalSection('Data we use', 'Account, contact, identity, donation, payment, support, device, and audit information.'),
     _LegalSection('Why we use it', 'Account security, charity verification, payment processing, receipts, fraud prevention, consent-based public-ledger publication, and legal recordkeeping.'),
     _LegalSection('Your choices', 'Use the data-rights page to request access, export, correction, deletion, consent withdrawal, or a privacy complaint.'),
-    _LegalSection('Retention and contact', 'Required records may be retained for legal and operational purposes. Privacy: privacy@hopeledger.local. Grievance: grievance@hopeledger.local.'),
+    _LegalSection('Retention and contact', 'Required records may be retained for legal and operational purposes. Privacy: $_privacyContactEmail. Grievance: $_grievanceContactEmail.'),
   ]),
   'terms': _LegalDocument('Terms of use', 'HopeLedger is a technology platform for verified charity information, donation workflows, and transparency records.', [
     _LegalSection('Account use', 'Provide accurate information, protect your credentials, and do not use the service unlawfully or fraudulently.'),
@@ -62,11 +75,11 @@ const _documents = <String, _LegalDocument>{
   'refunds': _LegalDocument('Refund policy', 'Refunds are handled through the payment provider and receiving charity’s approved process.', [
     _LegalSection('Request a refund', 'Use the donation transaction ID and contact support. Never share card, UPI, or password secrets.'),
     _LegalSection('Processing', 'The platform may coordinate with the receiving charity or payment provider before a refund is confirmed.'),
-    _LegalSection('Contact', 'Refund and grievance support: grievance@hopeledger.local.'),
+    _LegalSection('Contact', 'Refund and grievance support: $_grievanceContactEmail.'),
   ]),
   'grievance': _LegalDocument('Grievance redressal', 'Report payment, charity, privacy, safety, accessibility, or beneficiary-consent concerns through support or the grievance contact.', [
     _LegalSection('What to include', 'Provide the transaction or campaign reference, dates, a clear description, and the outcome requested.'),
     _LegalSection('Review', 'The support team may request information and route the matter to the receiving charity or payment provider.'),
-    _LegalSection('Contact', 'Grievance officer: grievance@hopeledger.local. Privacy: privacy@hopeledger.local.'),
+    _LegalSection('Contact', 'Grievance officer: $_grievanceContactEmail. Privacy: $_privacyContactEmail.'),
   ]),
 };
