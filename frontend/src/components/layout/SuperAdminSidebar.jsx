@@ -20,6 +20,7 @@ import {
   CalendarClock,
   Globe2,
   DatabaseZap,
+  FileText,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -102,6 +103,11 @@ const menuItems = [
     label: "DPDP Retention",
     path: "/superadmin/dpdp-retention",
     icon: DatabaseZap,
+  },
+  {
+    label: "Legal Documents",
+    path: "/superadmin/legal-documents",
+    icon: FileText,
   },
   {
     label: "Fraud Alerts",

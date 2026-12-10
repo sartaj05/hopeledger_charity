@@ -3,6 +3,8 @@ from django.db import models
 from django.utils import timezone
 from django.conf import settings
 
+from apps.common.models import TimeStampedModel
+
 
 def generate_charity_registration_number():
     year = timezone.now().year
@@ -201,6 +203,48 @@ class DataRightsRequest(models.Model):
 
     def __str__(self):
         return f"{self.request_type} request from {self.requester_email}"
+
+
+class LegalDocument(TimeStampedModel):
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        PUBLISHED = "PUBLISHED", "Published"
+        ARCHIVED = "ARCHIVED", "Archived"
+
+    slug = models.SlugField(max_length=80)
+    version = models.CharField(max_length=40)
+    title = models.CharField(max_length=255)
+    summary = models.TextField()
+    sections = models.JSONField(default=list)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.DRAFT,
+        db_index=True,
+    )
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="published_legal_documents",
+    )
+
+    class Meta:
+        ordering = ["slug", "-published_at", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["slug", "version"],
+                name="unique_legal_document_version",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["slug", "status", "published_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.slug} v{self.version} ({self.status})"
 
 
 class PhoneVerificationCode(models.Model):

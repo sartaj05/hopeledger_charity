@@ -8,7 +8,12 @@ from rest_framework import serializers
 
 from apps.common.file_validation import validate_image_file
 
-from .models import DataRightsRequest, User, generate_charity_registration_number
+from .models import (
+    DataRightsRequest,
+    LegalDocument,
+    User,
+    generate_charity_registration_number,
+)
 
 
 from django.db import transaction
@@ -457,6 +462,47 @@ class DataRightsRequestSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+
+class LegalDocumentSerializer(serializers.ModelSerializer):
+    published_by_email = serializers.EmailField(
+        source="published_by.email",
+        read_only=True,
+    )
+
+    class Meta:
+        model = LegalDocument
+        fields = (
+            "id",
+            "slug",
+            "version",
+            "title",
+            "summary",
+            "sections",
+            "status",
+            "published_at",
+            "published_by_email",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "status",
+            "published_at",
+            "published_by_email",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_sections(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Sections must be a list.")
+        for section in value:
+            if not isinstance(section, dict) or not section.get("heading") or not section.get("body"):
+                raise serializers.ValidationError(
+                    "Each section must include a heading and body."
+                )
+        return value
 
     def validate_details(self, value):
         return value.strip()

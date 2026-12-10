@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_client.dart';
 
 const _privacyContactEmail = String.fromEnvironment(
   'PRIVACY_CONTACT_EMAIL',
@@ -13,22 +16,26 @@ const _legalLastUpdated = String.fromEnvironment(
   defaultValue: '10 December 2026',
 );
 
-class LegalPage extends StatelessWidget {
+class LegalPage extends ConsumerWidget {
   const LegalPage({required this.slug, super.key});
 
   final String slug;
 
   @override
-  Widget build(BuildContext context) {
-    final document = _documents[slug] ?? _documents['privacy']!;
-    return Scaffold(
-      appBar: AppBar(title: Text(document.title)),
-      body: ListView(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final fallback = _documents[slug] ?? _documents['privacy']!;
+    return FutureBuilder<_LegalDocument?>(
+      future: _loadPublished(ref, slug),
+      builder: (context, snapshot) {
+        final document = snapshot.data ?? fallback;
+        return Scaffold(
+          appBar: AppBar(title: Text(document.title)),
+          body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
         children: [
           Text('HopeLedger · India', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
           const SizedBox(height: 8),
-          Text('Last updated: $_legalLastUpdated', style: Theme.of(context).textTheme.bodySmall),
+          Text('Last updated: ${document.version.isEmpty ? _legalLastUpdated : document.version}', style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 24),
           Text(document.intro, style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55)),
           const SizedBox(height: 24),
@@ -42,16 +49,39 @@ class LegalPage extends StatelessWidget {
           )),
           Card(color: Colors.amber.shade50, child: Padding(padding: const EdgeInsets.all(16), child: Text('This operational notice must be reviewed and finalized by HopeLedger’s Indian legal, tax, and compliance advisers before live launch.', style: TextStyle(color: Colors.amber.shade900, height: 1.5)))),
         ],
-      ),
+          ),
+        );
+      },
     );
   }
 }
 
 class _LegalDocument {
-  const _LegalDocument(this.title, this.intro, this.sections);
+  const _LegalDocument(this.title, this.intro, this.sections, {this.version = ''});
+
+  factory _LegalDocument.fromJson(Map<String, dynamic> json) {
+    final sections = json['sections'] is List
+        ? (json['sections'] as List)
+            .whereType<Map>()
+            .map((section) => _LegalSection(
+                  '${section['heading'] ?? ''}',
+                  '${section['body'] ?? ''}',
+                ))
+            .where((section) => section.heading.isNotEmpty && section.body.isNotEmpty)
+            .toList()
+        : <_LegalSection>[];
+    return _LegalDocument(
+      '${json['title'] ?? 'Legal document'}',
+      '${json['summary'] ?? ''}',
+      sections,
+      version: '${json['version'] ?? ''}',
+    );
+  }
+
   final String title;
   final String intro;
   final List<_LegalSection> sections;
+  final String version;
 }
 
 class _LegalSection {
@@ -83,3 +113,17 @@ const _documents = <String, _LegalDocument>{
     _LegalSection('Contact', 'Grievance officer: $_grievanceContactEmail. Privacy: $_privacyContactEmail.'),
   ]),
 };
+
+Future<_LegalDocument?> _loadPublished(WidgetRef ref, String slug) async {
+  try {
+    final response = await ref.read(apiClientProvider).dio.get('/accounts/legal/$slug/');
+    if (response.data is Map) {
+      return _LegalDocument.fromJson(
+        (response.data as Map).map((key, value) => MapEntry('$key', value)),
+      );
+    }
+  } catch (_) {
+    return null;
+  }
+  return null;
+}

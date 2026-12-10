@@ -16,6 +16,10 @@ from .views import (
     DataRightsRequestListCreateAPIView,
     AccountDataExportAPIView,
     DPDPRetentionAutomationAPIView,
+    PublicLegalDocumentAPIView,
+    AdminLegalDocumentListCreateAPIView,
+    AdminLegalDocumentUpdateAPIView,
+    AdminLegalDocumentPublishAPIView,
     RegisterAPIView,
     RejectCharityAccountAPIView,
 )
@@ -42,11 +46,15 @@ urlpatterns = [
     path("privacy/", PrivacySettingsAPIView.as_view(), name="privacy"),
     path("data-rights/", DataRightsRequestListCreateAPIView.as_view(), name="data_rights"),
     path("data-export/", AccountDataExportAPIView.as_view(), name="data_export"),
+    path("legal/<slug:slug>/", PublicLegalDocumentAPIView.as_view(), name="public_legal_document"),
     path(
         "admin/dpdp-retention/",
         DPDPRetentionAutomationAPIView.as_view(),
         name="admin_dpdp_retention",
     ),
+    path("admin/legal/", AdminLegalDocumentListCreateAPIView.as_view(), name="admin_legal_documents"),
+    path("admin/legal/<int:pk>/", AdminLegalDocumentUpdateAPIView.as_view(), name="admin_legal_document_update"),
+    path("admin/legal/<int:pk>/publish/", AdminLegalDocumentPublishAPIView.as_view(), name="admin_legal_document_publish"),
 
     path(
         "charity-track/<str:registration_number>/",

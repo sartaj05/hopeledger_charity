@@ -52,6 +52,7 @@ const KYCAlertsPage = lazy(() => import("../features/superadmin/kyc/KYCAlertsPag
 const FCRAReviewPage = lazy(() => import("../features/fcra/FCRAReviewPage"));
 const FCRAStatusPage = lazy(() => import("../features/fcra/FCRAStatusPage"));
 const DPDPRetentionPage = lazy(() => import("../features/superadmin/privacy/DPDPRetentionPage"));
+const LegalDocumentsPage = lazy(() => import("../features/superadmin/privacy/LegalDocumentsPage"));
 
 import LandingPage from "../features/public/LandingPage";
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
@@ -147,6 +148,7 @@ function AppRoutes() {
           <Route path="kyc-alerts" element={<CharityKYCAlertsPage />} />
           <Route path="fcra-verifications" element={<FCRAReviewPage />} />
           <Route path="dpdp-retention" element={<DPDPRetentionPage />} />
+          <Route path="legal-documents" element={<LegalDocumentsPage />} />
         </Route>
       </Route>
 

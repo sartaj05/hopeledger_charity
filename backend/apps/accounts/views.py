@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import Q
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
@@ -27,7 +28,7 @@ from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAd
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
-from .models import DataRightsRequest, PhoneVerificationCode, User
+from .models import DataRightsRequest, LegalDocument, PhoneVerificationCode, User
 from .retention import build_retention_report, run_retention_cleanup
 from .serializers import (
     LoginSerializer,
@@ -42,6 +43,7 @@ from .serializers import (
     CharityRegistrationTrackSerializer,
     PrivacySettingsSerializer,
     DataRightsRequestSerializer,
+    LegalDocumentSerializer,
     UserProfileSerializer,
 )
 
@@ -514,6 +516,65 @@ class PrivacySettingsAPIView(generics.RetrieveUpdateAPIView):
                 "policy_accepted": bool(user.privacy_policy_accepted_at),
             },
         )
+
+
+class PublicLegalDocumentAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, slug):
+        document = LegalDocument.objects.filter(
+            slug=slug,
+            status=LegalDocument.Status.PUBLISHED,
+        ).select_related("published_by").first()
+        if not document:
+            return Response(
+                {"detail": "No published legal document was found for this page."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        return Response(
+            LegalDocumentSerializer(document).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class AdminLegalDocumentListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = LegalDocumentSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get_queryset(self):
+        return LegalDocument.objects.select_related("published_by").all()
+
+
+class AdminLegalDocumentUpdateAPIView(generics.UpdateAPIView):
+    serializer_class = LegalDocumentSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    queryset = LegalDocument.objects.select_related("published_by").all()
+
+
+class AdminLegalDocumentPublishAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def post(self, request, pk):
+        document = get_object_or_404(LegalDocument, pk=pk)
+        with transaction.atomic():
+            LegalDocument.objects.filter(
+                slug=document.slug,
+                status=LegalDocument.Status.PUBLISHED,
+            ).exclude(pk=document.pk).update(status=LegalDocument.Status.ARCHIVED)
+            document.status = LegalDocument.Status.PUBLISHED
+            document.published_at = timezone.now()
+            document.published_by = request.user
+            document.save(update_fields=["status", "published_at", "published_by", "updated_at"])
+
+        create_audit_log(
+            request=request,
+            target=document,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Legal document {document.slug} v{document.version} was published.",
+            metadata={"legal_document_id": document.id, "slug": document.slug, "version": document.version},
+        )
+        return Response(LegalDocumentSerializer(document).data, status=status.HTTP_200_OK)
 
 
 class DPDPRetentionAutomationAPIView(APIView):

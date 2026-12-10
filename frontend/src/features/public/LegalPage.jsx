@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+
+import axiosInstance from "../../api/axiosInstance";
 
 const PRIVACY_CONTACT_EMAIL =
   import.meta.env.VITE_PRIVACY_CONTACT_EMAIL || "privacy@hopeledger.local";
@@ -56,7 +59,27 @@ const DOCUMENTS = {
 
 function LegalPage() {
   const { slug = "privacy" } = useParams();
-  const document = DOCUMENTS[slug] || DOCUMENTS.privacy;
+  const [publishedDocument, setPublishedDocument] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    axiosInstance
+      .get(`/accounts/legal/${slug}/`)
+      .then((response) => {
+        if (active) setPublishedDocument(response.data);
+      })
+      .catch(() => {
+        if (active) setPublishedDocument(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  const document = publishedDocument || DOCUMENTS[slug] || DOCUMENTS.privacy;
+  const sections = (document.sections || []).map((section) =>
+    Array.isArray(section) ? section : [section.heading, section.body],
+  );
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
@@ -68,10 +91,10 @@ function LegalPage() {
           HopeLedger · India
         </p>
         <h1 className="mt-2 text-3xl font-bold text-slate-950">{document.title}</h1>
-        <p className="mt-4 text-sm text-slate-500">Last updated: {LEGAL_LAST_UPDATED}</p>
-        <p className="mt-8 text-base leading-8 text-slate-700">{document.intro}</p>
+        <p className="mt-4 text-sm text-slate-500">Last updated: {document.version || LEGAL_LAST_UPDATED}</p>
+        <p className="mt-8 text-base leading-8 text-slate-700">{document.intro || document.summary}</p>
         <div className="mt-8 space-y-6">
-          {document.sections.map(([heading, body]) => (
+          {sections.map(([heading, body]) => (
             <section key={heading}>
               <h2 className="text-lg font-bold text-slate-950">{heading}</h2>
               <p className="mt-2 text-sm leading-7 text-slate-600">{body}</p>
