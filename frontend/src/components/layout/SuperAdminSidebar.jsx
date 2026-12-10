@@ -21,6 +21,7 @@ import {
   Globe2,
   DatabaseZap,
   FileText,
+  Bot,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -108,6 +109,11 @@ const menuItems = [
     label: "Legal Documents",
     path: "/superadmin/legal-documents",
     icon: FileText,
+  },
+  {
+    label: "Chatbot Knowledge",
+    path: "/superadmin/chatbot-knowledge",
+    icon: Bot,
   },
   {
     label: "Fraud Alerts",

@@ -17,6 +17,7 @@ function ChatbotWidget() {
   const [messages, setMessages] = useState(initialMessages);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [language, setLanguage] = useState("EN");
 
   async function sendMessage(value = input, createTicket = false) {
     const message = value.trim();
@@ -34,6 +35,7 @@ function ChatbotWidget() {
       const response = await axiosInstance.post("/chatbot/ask/", {
         message,
         create_ticket: createTicket,
+        language,
       });
       const data = response.data;
       setMessages((current) => [
@@ -82,9 +84,7 @@ function ChatbotWidget() {
                 <p className="text-xs text-slate-300">Policy-aware support</p>
               </div>
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" className="rounded-full p-2 hover:bg-white/10">
-              <X size={18} />
-            </button>
+            <div className="flex items-center gap-2"><select aria-label="Assistant language" value={language} onChange={(event) => setLanguage(event.target.value)} className="rounded-full border border-white/20 bg-white/10 px-2 py-1 text-xs font-bold text-white"><option value="EN" className="text-slate-900">EN</option><option value="HI" className="text-slate-900">हिन्दी</option></select><button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" className="rounded-full p-2 hover:bg-white/10"><X size={18} /></button></div>
           </div>
 
           <div className="max-h-[min(60vh,460px)] space-y-3 overflow-y-auto bg-slate-50 p-4">

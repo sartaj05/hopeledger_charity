@@ -15,11 +15,16 @@ class ChatbotRepository {
   Future<ChatbotReply> ask({
     required String message,
     bool createTicket = false,
+    String language = 'EN',
   }) async {
     try {
       final response = await _apiClient.dio.post(
         '/chatbot/ask/',
-        data: {'message': message.trim(), 'create_ticket': createTicket},
+        data: {
+          'message': message.trim(),
+          'create_ticket': createTicket,
+          'language': language,
+        },
       );
       return ChatbotReply.fromJson(_asMap(response.data));
     } on DioException catch (error) {

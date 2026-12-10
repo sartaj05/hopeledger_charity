@@ -1,18 +1,43 @@
 from apps.donations.payment_modes import payment_capabilities
+from .models import ChatbotKnowledgeEntry
 
 
-def _reply(intent, reply, suggested_actions=None):
-    return {
+def _reply(intent, reply, suggested_actions=None, escalation_category=None):
+    result = {
         "intent": intent,
         "reply": reply,
         "suggested_actions": suggested_actions or [],
         "escalation_available": True,
     }
+    if escalation_category:
+        result["escalation_category"] = escalation_category
+    return result
 
 
-def answer_message(message):
+def _knowledge_base_reply(text, language):
+    entries = ChatbotKnowledgeEntry.objects.filter(
+        status=ChatbotKnowledgeEntry.Status.PUBLISHED,
+    ).order_by("-priority", "intent")
+    for entry in entries:
+        keywords = [str(keyword).strip().lower() for keyword in entry.trigger_keywords]
+        if not any(keyword and keyword in text for keyword in keywords):
+            continue
+        reply = entry.response_hindi if language == "HI" and entry.response_hindi else entry.response_english
+        return _reply(
+            entry.intent.upper(),
+            reply,
+            entry.suggested_actions,
+            entry.ticket_category if entry.requires_escalation else None,
+        )
+    return None
+
+
+def answer_message(message, *, language="EN"):
     """Return a conservative, server-owned answer without storing chat history."""
     text = " ".join(message.lower().strip().split())
+    configured_reply = _knowledge_base_reply(text, language)
+    if configured_reply:
+        return configured_reply
     capabilities = payment_capabilities()
 
     if text in {"hello", "hi", "namaste", "hey"} or text.startswith(

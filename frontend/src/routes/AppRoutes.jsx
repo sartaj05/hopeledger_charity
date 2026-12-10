@@ -53,6 +53,7 @@ const FCRAReviewPage = lazy(() => import("../features/fcra/FCRAReviewPage"));
 const FCRAStatusPage = lazy(() => import("../features/fcra/FCRAStatusPage"));
 const DPDPRetentionPage = lazy(() => import("../features/superadmin/privacy/DPDPRetentionPage"));
 const LegalDocumentsPage = lazy(() => import("../features/superadmin/privacy/LegalDocumentsPage"));
+const ChatbotKnowledgePage = lazy(() => import("../features/superadmin/chatbot/ChatbotKnowledgePage"));
 
 import LandingPage from "../features/public/LandingPage";
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
@@ -183,6 +184,7 @@ function AppRoutes() {
           <Route path="receipts" element={<ReceiptDeliveryPage />} />
           <Route path="kyc-alerts" element={<KYCAlertsPage />} />
           <Route path="fcra-verifications" element={<FCRAReviewPage />} />
+          <Route path="chatbot-knowledge" element={<ChatbotKnowledgePage />} />
         </Route>
       </Route>
 

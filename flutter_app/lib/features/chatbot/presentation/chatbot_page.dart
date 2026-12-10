@@ -22,6 +22,7 @@ class _ChatbotPageState extends ConsumerState<ChatbotPage> {
   ];
   bool _sending = false;
   String? _error;
+  String _language = 'EN';
 
   @override
   void dispose() {
@@ -43,6 +44,7 @@ class _ChatbotPageState extends ConsumerState<ChatbotPage> {
       final reply = await ref.read(chatbotRepositoryProvider).ask(
             message: text,
             createTicket: createTicket,
+            language: _language,
           );
       if (!mounted) return;
       setState(() {
@@ -81,6 +83,23 @@ class _ChatbotPageState extends ConsumerState<ChatbotPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('HopeLedger Assistant'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: DropdownButton<String>(
+              value: _language,
+              underline: const SizedBox.shrink(),
+              iconEnabledColor: Theme.of(context).colorScheme.onSurface,
+              items: const [
+                DropdownMenuItem(value: 'EN', child: Text('EN')),
+                DropdownMenuItem(value: 'HI', child: Text('हिन्दी')),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _language = value);
+              },
+            ),
+          ),
+        ],
         // The assistant is intentionally policy-aware rather than an
         // unrestricted legal or tax advice bot.
         bottom: const PreferredSize(
