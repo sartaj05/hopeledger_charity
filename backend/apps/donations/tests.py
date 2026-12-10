@@ -2,6 +2,7 @@ from decimal import Decimal
 from datetime import timedelta
 from io import StringIO
 
+from django.conf import settings
 from django.urls import reverse
 from django.test import override_settings
 from django.core.management import call_command
@@ -346,6 +347,63 @@ class RazorpayPaymentTests(APITestCase):
             order_data["transfers"],
             [{"account": "acc_payment_test", "amount": 25000, "currency": "INR"}],
         )
+
+    @override_settings(
+        PAYMENT_OPERATING_MODE="HOPELEDGER_AGGREGATOR",
+        PAYMENT_AGGREGATOR_COMPLIANCE_APPROVED=True,
+        PAYMENT_AGGREGATOR_SETTLEMENT_ENABLED=True,
+        PAYMENT_AGGREGATOR_ESCROW_ACCOUNT_REFERENCE="escrow-test-123",
+        PAYMENT_AGGREGATOR_AUTHORIZATION_REFERENCE="pa-approval-test-123",
+        RAZORPAY_KEY_ID="test-key",
+        RAZORPAY_KEY_SECRET="test-secret",
+    )
+    @patch("apps.donations.services.get_razorpay_client")
+    def test_aggregator_order_records_escrow_references(self, get_client):
+        get_client.return_value.order.create.return_value = {
+            "id": "order_aggregator_123",
+            "amount": 25000,
+            "currency": "INR",
+            "receipt": self.donation.transaction_id,
+            "status": "created",
+        }
+
+        response = self.client.post(
+            reverse("donations:razorpay_order_create"),
+            {
+                "donation_type": Donation.DonationType.CHARITY,
+                "charity_id": self.charity.id,
+                "amount": "250.00",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        order_data = get_client.return_value.order.create.call_args.kwargs["data"]
+        self.assertEqual(order_data["notes"]["settlement_model"], "HOPELEDGER_AGGREGATOR")
+        self.assertEqual(
+            order_data["notes"]["escrow_account_reference"],
+            "escrow-test-123",
+        )
+
+    def test_aggregator_order_is_blocked_without_compliance_controls(self):
+        with self.settings(
+            PAYMENT_OPERATING_MODE="HOPELEDGER_AGGREGATOR",
+            PAYMENT_AGGREGATOR_COMPLIANCE_APPROVED=False,
+            PAYMENT_AGGREGATOR_SETTLEMENT_ENABLED=False,
+        ):
+            self.assertEqual(settings.PAYMENT_OPERATING_MODE, "HOPELEDGER_AGGREGATOR")
+            response = self.client.post(
+                reverse("donations:razorpay_order_create"),
+                {
+                    "donation_type": Donation.DonationType.CHARITY,
+                    "charity_id": self.charity.id,
+                    "amount": "250.00",
+                },
+                format="json",
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn("not fully configured", response.data["message"])
 
     @override_settings(
         RAZORPAY_KEY_ID="test-key",

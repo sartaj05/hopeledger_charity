@@ -11,7 +11,7 @@ from django.utils import timezone
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.help_requests.models import HelpRequest
 
-from .payment_modes import merchant_order_extras, validate_live_payment
+from .payment_modes import payment_order_extras, validate_live_payment
 from .models import (
     Donation,
     DonationTransaction,
@@ -59,8 +59,6 @@ def create_pending_donation(*, user, validated_data):
 
 
 def create_razorpay_order_for_donation(donation):
-    client = get_razorpay_client()
-
     order_data = {
         "amount": amount_to_paise(donation.amount),
         "currency": settings.RAZORPAY_CURRENCY,
@@ -73,7 +71,8 @@ def create_razorpay_order_for_donation(donation):
             "donor_id": str(donation.donor_id),
         },
     }
-    order_data.update(merchant_order_extras(donation))
+    order_data.update(payment_order_extras(donation))
+    client = get_razorpay_client()
 
     order = client.order.create(data=order_data)
 

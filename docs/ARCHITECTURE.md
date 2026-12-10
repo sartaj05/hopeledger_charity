@@ -67,9 +67,13 @@ The deployment selects exactly one payment operating mode with
   merchant. Production requires `PAYMENT_MERCHANT_SETTLEMENT_ENABLED=true`, an
   active merchant account on the charity record, and a Razorpay Route/linked
   account agreement. One-time orders include the recipient transfer metadata.
-- `HOPELEDGER_AGGREGATOR`: reserved for a separately approved PA/escrow
-  implementation. It is fail-closed until its compliance and settlement
-  controls are added.
+- `HOPELEDGER_AGGREGATOR`: HopeLedger may create orders only after a licensed
+  PA/escrow arrangement is approved and configured with
+  `PAYMENT_AGGREGATOR_COMPLIANCE_APPROVED=true`,
+  `PAYMENT_AGGREGATOR_SETTLEMENT_ENABLED=true`, and non-empty escrow and
+  authorization references. The configuration is an integration gate, not a
+  substitute for RBI authorization, contracts, or operational settlement
+  controls.
 - `DEMO_ONLY`: real payment order and recurring authorization creation is
   disabled. This is the default when `DEBUG=False` unless another mode is
   explicitly configured and passes its production checks.

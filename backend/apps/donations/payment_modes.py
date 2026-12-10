@@ -72,9 +72,17 @@ def validate_live_payment(payment, *, recurring=False):
         "PAYMENT_MODE_HOPELEDGER_AGGREGATOR",
         "HOPELEDGER_AGGREGATOR",
     ):
-        raise PaymentModeError(
-            "HopeLedger aggregator settlement is not enabled in this deployment."
+        required_settings = (
+            "PAYMENT_AGGREGATOR_COMPLIANCE_APPROVED",
+            "PAYMENT_AGGREGATOR_SETTLEMENT_ENABLED",
+            "PAYMENT_AGGREGATOR_ESCROW_ACCOUNT_REFERENCE",
+            "PAYMENT_AGGREGATOR_AUTHORIZATION_REFERENCE",
         )
+        if not all(getattr(settings, name, False) for name in required_settings):
+            raise PaymentModeError(
+                "HopeLedger aggregator settlement is not fully configured."
+            )
+        return None
 
     if mode == getattr(settings, "PAYMENT_MODE_DEMO_ONLY", "DEMO_ONLY"):
         raise PaymentModeError(
@@ -99,3 +107,24 @@ def merchant_order_extras(donation):
             }
         ]
     }
+
+
+def aggregator_order_extras(donation):
+    validate_live_payment(donation)
+    return {
+        "notes": {
+            "settlement_model": "HOPELEDGER_AGGREGATOR",
+            "escrow_account_reference": settings.PAYMENT_AGGREGATOR_ESCROW_ACCOUNT_REFERENCE,
+            "authorization_reference": settings.PAYMENT_AGGREGATOR_AUTHORIZATION_REFERENCE,
+        }
+    }
+
+
+def payment_order_extras(donation):
+    if current_payment_mode() == getattr(
+        settings,
+        "PAYMENT_MODE_HOPELEDGER_AGGREGATOR",
+        "HOPELEDGER_AGGREGATOR",
+    ):
+        return aggregator_order_extras(donation)
+    return merchant_order_extras(donation)
