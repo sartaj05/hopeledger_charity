@@ -1,0 +1,124 @@
+from decimal import Decimal, InvalidOperation
+
+from django.conf import settings
+from django.db.models import Q
+
+from .models import Donation
+from .reconciliation import _gateway_payment, _merchant_for_donation, _refund_record, _transfer_records
+
+
+def _decimal(value, default=Decimal("0.00")):
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        return default
+
+
+def _money(value):
+    return str(_decimal(value).quantize(Decimal("0.01")))
+
+
+def _paise_to_money(value):
+    return _money(_decimal(value) / Decimal("100"))
+
+
+def build_charity_payout_ledger(*, charity, limit=200):
+    try:
+        limit = max(1, min(int(limit), 500))
+    except (TypeError, ValueError):
+        limit = 200
+
+    donations = (
+        Donation.objects.filter(
+            Q(charity=charity) | Q(campaign__charity=charity),
+            status__in=[
+                Donation.DonationStatus.SUCCESS,
+                Donation.DonationStatus.REFUNDED,
+            ],
+        )
+        .select_related("charity", "campaign__charity", "transaction")
+        .order_by("-donated_at", "-created_at")[:limit]
+    )
+
+    try:
+        fee_percent = _decimal(getattr(settings, "PAYMENT_PLATFORM_FEE_PERCENT", "0"))
+    except Exception:
+        fee_percent = Decimal("0")
+
+    rows = []
+    for donation in donations:
+        transaction = getattr(donation, "transaction", None)
+        raw_response = transaction.raw_response if transaction else {}
+        payment = _gateway_payment(raw_response)
+        refund = _refund_record(raw_response)
+        transfers = _transfer_records(raw_response, payment)
+        merchant_name, merchant_id, merchant_ready = _merchant_for_donation(donation)
+        gross = _decimal(donation.amount)
+        gateway_fee = _decimal(payment.get("fee")) / Decimal("100")
+        platform_fee = (gross * fee_percent / Decimal("100")).quantize(Decimal("0.01"))
+        refund_amount = _paise_to_money(refund.get("amount", 0)) if refund else "0.00"
+        transfer_amount = sum(
+            _decimal(transfer.get("amount", 0)) / Decimal("100")
+            for transfer in transfers
+            if isinstance(transfer, dict)
+        ).quantize(Decimal("0.01"))
+
+        if donation.status == Donation.DonationStatus.REFUNDED:
+            settlement_status = "REFUNDED"
+        elif not transaction or not transaction.gateway_payment_id:
+            settlement_status = "PAYMENT_PENDING"
+        elif not merchant_ready:
+            settlement_status = "BLOCKED_MERCHANT"
+        elif transfers:
+            settlement_status = "SETTLED"
+        else:
+            settlement_status = "PENDING_SETTLEMENT"
+
+        rows.append(
+            {
+                "donation_id": donation.id,
+                "transaction_id": donation.transaction_id,
+                "donation_date": donation.donated_at or donation.created_at,
+                "donation_type": donation.donation_type,
+                "campaign_title": donation.campaign.title if donation.campaign else None,
+                "gross_amount": _money(gross),
+                "gateway_fee": _money(gateway_fee),
+                "platform_fee": _money(platform_fee),
+                "total_fees": _money(gateway_fee + platform_fee),
+                "refund_amount": refund_amount,
+                "transfer_amount": _money(transfer_amount),
+                "merchant_name": merchant_name,
+                "merchant_account_id": merchant_id or None,
+                "payment_id": transaction.gateway_payment_id if transaction else None,
+                "refund_id": refund.get("id") or (transaction.refund_reference if transaction else None),
+                "transfer_count": len(transfers),
+                "settlement_status": settlement_status,
+            }
+        )
+
+    gross_total = sum(_decimal(row["gross_amount"]) for row in rows)
+    fee_total = sum(_decimal(row["total_fees"]) for row in rows)
+    refund_total = sum(_decimal(row["refund_amount"]) for row in rows)
+    settled_total = sum(
+        _decimal(row["transfer_amount"])
+        for row in rows
+        if row["settlement_status"] == "SETTLED"
+    )
+    return {
+        "charity": {
+            "id": charity.id,
+            "name": charity.organization_name,
+            "merchant_account_id": charity.payment_merchant_account_id or None,
+            "merchant_status": charity.payment_onboarding_status,
+        },
+        "fee_percent": str(fee_percent),
+        "summary": {
+            "records": len(rows),
+            "gross_amount": _money(gross_total),
+            "fees": _money(fee_total),
+            "refunds": _money(refund_total),
+            "settled_amount": _money(settled_total),
+            "pending_amount": _money(max(gross_total - refund_total - settled_total, Decimal("0"))),
+        },
+        "results": rows,
+    }

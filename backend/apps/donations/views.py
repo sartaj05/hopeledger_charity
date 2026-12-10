@@ -17,7 +17,7 @@ from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.common.permissions import IsNormalUser, IsSuperAdmin
+from apps.common.permissions import IsCharityUser, IsNormalUser, IsSuperAdmin
 from apps.common.pagination import PlatformPageNumberPagination
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
@@ -94,6 +94,7 @@ from .services import (
 )
 from .tax_compliance import ensure_tax_compliance_record
 from .reconciliation import build_settlement_reconciliation
+from .payouts import build_charity_payout_ledger
 
 
 def razorpay_order_response(*, message, order, donation, response_status):
@@ -732,6 +733,32 @@ class CharityDonationListAPIView(generics.ListAPIView):
             metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data), "charity_view": True},
         )
         return response
+
+
+class CharityPayoutLedgerAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get(self, request):
+        charity = getattr(request.user, "charity_profile", None)
+        if not charity:
+            return Response(
+                {"detail": "Charity profile is required to view payout settlement."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        report = build_charity_payout_ledger(
+            charity=charity,
+            limit=request.query_params.get("limit", 200),
+        )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            target=charity,
+            target_display="Charity payout ledger",
+            message="A charity viewed its payout settlement ledger.",
+            metadata={"record_count": report["summary"]["records"]},
+        )
+        return Response(report, status=status.HTTP_200_OK)
 
 
 class CharityDonationExportAPIView(APIView):

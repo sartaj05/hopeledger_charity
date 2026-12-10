@@ -10,6 +10,7 @@ import {
   PlusCircle,
   UserCircle,
   X,
+  WalletCards,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -52,6 +53,11 @@ const menuItems = [
     label: "Donation History",
     path: "/charity/donations",
     icon: HandCoins,
+  },
+  {
+    label: "Payout Ledger",
+    path: "/charity/payouts",
+    icon: WalletCards,
   },
 ];
 

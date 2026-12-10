@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     CharityDonationListAPIView,
+    CharityPayoutLedgerAPIView,
     CharityDonationExportAPIView,
     DonationCreateAPIView,
     MyDonationDetailAPIView,
@@ -111,6 +112,11 @@ urlpatterns = [
     path("my/<int:pk>/form-10be/", MyDonationForm10BEAPIView.as_view(), name="my_donation_form_10be"),
 
     # Charity donation APIs
+    path(
+        "charity/payout-ledger/",
+        CharityPayoutLedgerAPIView.as_view(),
+        name="charity_payout_ledger",
+    ),
     path(
         "charity/",
         CharityDonationListAPIView.as_view(),
