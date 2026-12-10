@@ -4,8 +4,11 @@ import { Outlet } from "react-router-dom";
 import CharitySidebar from "./CharitySidebar";
 import NotificationBell from "../common/NotificationBell";
 import ChatbotWidget from "../../features/chatbot/ChatbotWidget";
+import LanguageSwitcher from "../common/LanguageSwitcher";
+import { useI18n } from "../../i18n/I18nProvider";
 function CharityLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { t } = useI18n();
   return (
     <div className="min-h-screen bg-[#f8fbff]">
       <CharitySidebar mobileOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
@@ -23,13 +26,13 @@ function CharityLayout() {
 
           <div>
             <h2 className="text-lg font-bold text-slate-950">
-              Charity Dashboard( Charity Organization)
+              {t("organization_dashboard")}
             </h2>
             <p className="text-xs text-slate-500">
-              Manage registration, campaigns, and received donations.
+              {t("manage_registration")}
             </p>
           </div>
-          <NotificationBell />
+          <div className="flex items-center gap-2"><LanguageSwitcher /><NotificationBell /></div>
         </div>
       </header>
 

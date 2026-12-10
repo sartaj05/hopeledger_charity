@@ -28,110 +28,132 @@ import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/auth
 import axiosInstance from "../../api/axiosInstance";
 import { ConfirmModal } from "../common/ActionModal";
 import { useState } from "react";
+import { useI18n } from "../../i18n/I18nProvider";
 
 const menuItems = [
   {
     label: "Dashboard",
+    key: "dashboard",
     path: "/superadmin/dashboard",
     icon: Home,
   },
   {
     label: "Notifications",
+    key: "notifications",
     path: "/superadmin/notifications",
     icon: Bell,
   },
   {
     label: "Launch Readiness",
+    key: "launch_readiness",
     path: "/superadmin/launch-readiness",
     icon: Rocket,
   },
   {
     label: "Users",
+    key: "users",
     path: "/superadmin/users",
     icon: Users,
   },
   {
     label: "Charities",
+    key: "charities",
     path: "/superadmin/charities",
     icon: Building2,
   },
   {
     label: "Campaigns",
+    key: "campaigns",
     path: "/superadmin/campaigns",
     icon: ClipboardCheck,
   },
   {
     label: "Help Requests",
+    key: "help_requests",
     path: "/superadmin/help-requests",
     icon: ClipboardList,
   },
   {
     label: "Donations",
+    key: "donations",
     path: "/superadmin/donations",
     icon: HandCoins,
   },
   {
     label: "Settlement Reconciliation",
+    key: "settlement_reconciliation",
     path: "/superadmin/settlements",
     icon: ArrowLeftRight,
   },
   {
     label: "Refund Approvals",
+    key: "refund_approvals",
     path: "/superadmin/refunds",
     icon: RotateCcw,
   },
   {
     label: "Webhook Replays",
+    key: "webhook_replays",
     path: "/superadmin/webhooks",
     icon: Webhook,
   },
   {
     label: "Receipt Delivery",
+    key: "receipt_delivery",
     path: "/superadmin/receipts",
     icon: MailCheck,
   },
   {
     label: "KYC Alerts",
+    key: "kyc_alerts",
     path: "/superadmin/kyc-alerts",
     icon: CalendarClock,
   },
   {
     label: "FCRA Reviews",
+    key: "fcra_reviews",
     path: "/superadmin/fcra-verifications",
     icon: Globe2,
   },
   {
     label: "DPDP Retention",
+    key: "dpdp_retention",
     path: "/superadmin/dpdp-retention",
     icon: DatabaseZap,
   },
   {
     label: "Legal Documents",
+    key: "legal_documents",
     path: "/superadmin/legal-documents",
     icon: FileText,
   },
   {
     label: "Chatbot Knowledge",
+    key: "chatbot_knowledge",
     path: "/superadmin/chatbot-knowledge",
     icon: Bot,
   },
   {
     label: "Fraud Alerts",
+    key: "fraud_alerts",
     path: "/superadmin/fraud",
     icon: ShieldAlert,
   },
   {
     label: "Analytics",
+    key: "analytics",
     path: "/superadmin/analytics",
     icon: BarChart3,
   },
   {
     label: "Audit Logs",
+    key: "audit_logs",
     path: "/superadmin/audit-logs",
     icon: FileClock,
   },
   {
     label: "Support",
+    key: "support",
     path: "/superadmin/support",
     icon: LifeBuoy,
   },
@@ -141,6 +163,7 @@ function SuperAdminSidebar({ mobileOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const user = getCurrentUser();
   const isVerificationOfficer = user?.role === "VERIFICATION_OFFICER";
+  const { t } = useI18n();
   const [logoutOpen, setLogoutOpen] = useState(false);
 
   const visibleMenuItems = isVerificationOfficer
@@ -185,7 +208,7 @@ function SuperAdminSidebar({ mobileOpen = false, onClose = () => {} }) {
 
         <div className="px-4 py-4">
           <div className="rounded-2xl bg-blue-50 px-4 py-3">
-            <p className="text-xs font-medium text-blue-700">Logged in as</p>
+            <p className="text-xs font-medium text-blue-700">{t("logged_in_as")}</p>
             <p className="mt-1 truncate text-sm font-semibold text-slate-900">
               {user?.email || "SuperAdmin"}
             </p>
@@ -210,7 +233,7 @@ function SuperAdminSidebar({ mobileOpen = false, onClose = () => {} }) {
                 }
               >
                 <Icon size={18} />
-                {item.label}
+                {t(item.key)}
               </NavLink>
             );
           })}
@@ -223,16 +246,16 @@ function SuperAdminSidebar({ mobileOpen = false, onClose = () => {} }) {
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-red-600 hover:bg-red-50"
           >
             <LogOut size={18} />
-            Logout
+            {t("logout")}
           </button>
         </div>
       </div>
     </aside>
     <ConfirmModal
       open={logoutOpen}
-      title="Log out of Charity Trust?"
-      description={`Are you sure you want to log out of your ${isVerificationOfficer ? "Verification Officer" : "SuperAdmin"} account?`}
-      confirmLabel="Log out"
+      title={t("logout_title")}
+      description={t("logout_admin")}
+      confirmLabel={t("logout")}
       onCancel={() => setLogoutOpen(false)}
       onConfirm={handleLogout}
       tone="red"

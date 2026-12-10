@@ -5,9 +5,12 @@ import SuperAdminSidebar from "./SuperAdminSidebar";
 import NotificationBell from "../common/NotificationBell";
 import { getCurrentUser } from "../../utils/authStorage";
 import ChatbotWidget from "../../features/chatbot/ChatbotWidget";
+import LanguageSwitcher from "../common/LanguageSwitcher";
+import { useI18n } from "../../i18n/I18nProvider";
 function SuperAdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const isVerificationOfficer = getCurrentUser()?.role === "VERIFICATION_OFFICER";
+  const { t } = useI18n();
 
   return (
     <div className="min-h-screen bg-slate-100">
@@ -29,15 +32,15 @@ function SuperAdminLayout() {
 
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              {isVerificationOfficer ? "Verification Review Dashboard" : "SuperAdmin Dashboard"}
+              {isVerificationOfficer ? t("verification_dashboard") : t("admin_dashboard")}
             </h2>
             <p className="text-xs text-slate-500">
               {isVerificationOfficer
-                ? "Review charities, campaigns, and help requests."
-                : "Manage approvals, donations, users, and transparency."}
+                ? t("verification_description")
+                : t("admin_description")}
             </p>
           </div>
-          <NotificationBell />
+          <div className="flex items-center gap-2"><LanguageSwitcher /><NotificationBell /></div>
 
         </div>
       </header>

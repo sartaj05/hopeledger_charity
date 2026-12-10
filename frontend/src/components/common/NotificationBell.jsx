@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 
 import axiosInstance from "../../api/axiosInstance";
 import { getCurrentUser } from "../../utils/authStorage";
+import { useI18n } from "../../i18n/I18nProvider";
 
 function getNotificationPath() {
   const user = getCurrentUser();
@@ -22,6 +23,7 @@ function getNotificationPath() {
 function NotificationBell() {
   const dropdownRef = useRef(null);
   const notificationPath = getNotificationPath();
+  const { t } = useI18n();
 
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -117,10 +119,10 @@ function NotificationBell() {
           <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-5 py-4">
             <div>
               <h3 className="text-sm font-bold text-slate-950">
-                Notifications
+                {t("notifications")}
               </h3>
               <p className="mt-0.5 text-xs text-slate-500">
-                {unreadCount} unread notification(s)
+                {t("unread_notifications", { count: unreadCount })}
               </p>
             </div>
 
@@ -135,7 +137,7 @@ function NotificationBell() {
               ) : (
                 <CheckCheck size={14} />
               )}
-              Read all
+              {t("read_all")}
             </button>
           </div>
 
@@ -149,7 +151,7 @@ function NotificationBell() {
               <div className="p-8 text-center">
                 <Bell className="mx-auto text-slate-300" size={42} />
                 <p className="mt-3 text-sm font-bold text-slate-700">
-                  No notifications
+                  {t("no_notifications")}
                 </p>
                 <p className="mt-1 text-xs text-slate-500">
                   Suspiciously peaceful.
@@ -199,7 +201,7 @@ function NotificationBell() {
               onClick={() => setOpen(false)}
               className="flex w-full items-center justify-center rounded-full bg-slate-950 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
             >
-              View All Notifications
+              {t("view_all_notifications")}
             </Link>
           </div>
         </div>

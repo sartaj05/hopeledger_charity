@@ -21,65 +21,78 @@ import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/auth
 import axiosInstance from "../../api/axiosInstance";
 import { ConfirmModal } from "../common/ActionModal";
 import { useState } from "react";
+import { useI18n } from "../../i18n/I18nProvider";
 
 const menuItems = [
   {
     label: "Dashboard",
+    key: "dashboard",
     path: "/charity/dashboard",
     icon: Home,
   },
   {
     label: "Notifications",
+    key: "notifications",
     path: "/charity/notifications",
     icon: Bell,
   },
   {
     label: "Registration Status",
+    key: "registration_status",
     path: "/charity/profile",
     icon: BadgeCheck,
   },
   {
     label: "KYC Documents",
+    key: "kyc_documents",
     path: "/charity/documents",
     icon: FileCheck,
   },
   {
     label: "Create Campaign",
+    key: "create_campaign",
     path: "/charity/campaigns/create",
     icon: PlusCircle,
   },
   {
     label: "My Campaigns",
+    key: "my_campaigns",
     path: "/charity/campaigns",
     icon: ClipboardList,
   },
   {
     label: "Donation History",
+    key: "donation_history",
     path: "/charity/donations",
     icon: HandCoins,
   },
   {
     label: "Payout Ledger",
+    key: "payout_ledger",
     path: "/charity/payouts",
     icon: WalletCards,
   },
   {
     label: "Refund Requests",
+    key: "refund_requests",
     path: "/charity/refunds",
     icon: RotateCcw,
   },
   {
     label: "Tax Compliance",
+    key: "tax_compliance",
     path: "/charity/tax-compliance",
     icon: FileSpreadsheet,
   },
   {
     label: "KYC Alerts",
+    key: "kyc_alerts",
     path: "/charity/kyc-alerts",
     icon: ShieldAlert,
   },
   {
     label: "FCRA Reviews",
+    key: "fcra_reviews",
     path: "/charity/fcra-verifications",
     icon: Globe2,
   },
@@ -88,6 +101,7 @@ const menuItems = [
 function CharitySidebar({ mobileOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const user = getCurrentUser();
+  const { t } = useI18n();
   const [logoutOpen, setLogoutOpen] = useState(false);
 
   async function handleLogout() {
@@ -113,10 +127,10 @@ function CharitySidebar({ mobileOpen = false, onClose = () => {} }) {
 
             <div>
               <h1 className="text-lg font-bold text-slate-950">
-                Charity Panel
+                {t("charity_panel")}
               </h1>
               <p className="text-xs text-slate-500">
-                Organization Dashboard
+                {t("organization_dashboard")}
               </p>
             </div>
           </div>
@@ -131,7 +145,7 @@ function CharitySidebar({ mobileOpen = false, onClose = () => {} }) {
               </div>
 
               <div className="min-w-0">
-                <p className="text-xs font-bold text-blue-700">Logged in as</p>
+                <p className="text-xs font-bold text-blue-700">{t("logged_in_as")}</p>
                 <p className="mt-1 truncate text-sm font-bold text-slate-900">
                   {user?.email || "Charity User"}
                 </p>
@@ -158,7 +172,7 @@ function CharitySidebar({ mobileOpen = false, onClose = () => {} }) {
                 }
               >
                 <Icon size={18} />
-                {item.label}
+                {t(item.key)}
               </NavLink>
             );
           })}
@@ -171,16 +185,16 @@ function CharitySidebar({ mobileOpen = false, onClose = () => {} }) {
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50"
           >
             <LogOut size={18} />
-            Logout
+            {t("logout")}
           </button>
         </div>
       </div>
     </aside>
     <ConfirmModal
       open={logoutOpen}
-      title="Log out of Charity Trust?"
-      description="Are you sure you want to log out of your charity account?"
-      confirmLabel="Log out"
+      title={t("logout_title")}
+      description={t("logout_charity")}
+      confirmLabel={t("logout")}
       onCancel={() => setLogoutOpen(false)}
       onConfirm={handleLogout}
       tone="red"

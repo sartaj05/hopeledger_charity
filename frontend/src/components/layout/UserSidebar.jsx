@@ -19,76 +19,89 @@ import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/auth
 import axiosInstance from "../../api/axiosInstance";
 import { ConfirmModal } from "../common/ActionModal";
 import { useState } from "react";
+import { useI18n } from "../../i18n/I18nProvider";
 
 const menuItems = [
   {
     label: "Dashboard",
+    key: "dashboard",
     path: "/user/dashboard",
     icon: Home,
     end: true,
   },
   {
     label: "My Profile",
+    key: "profile",
     path: "/user/profile",
     icon: UserCircle,
     end: true,
   },
   {
     label: "Notifications",
+    key: "notifications",
     path: "/user/notifications",
     icon: Bell,
     end: true,
   },
   {
     label: "Privacy & Data Rights",
+    key: "privacy",
     path: "/user/privacy",
     icon: ShieldCheck,
     end: true,
   },
   {
     label: "Donate Campaigns",
+    key: "donate_campaigns",
     path: "/user/campaigns",
     icon: Target,
     end: true,
   },
   {
     label: "Donate Charities",
+    key: "donate_charities",
     path: "/user/charities/donate",
     icon: Building2,
     end: true,
   },
   {
     label: "Donate Help Requests",
+    key: "donate_help_requests",
     path: "/user/help-requests/donate",
     icon: HeartHandshake,
     end: true,
   },
   {
     label: "Create Help Request",
+    key: "create_help_request",
     path: "/user/help-requests/create",
     icon: PlusCircle,
     end: true,
   },
   {
     label: "My Help Requests",
+    key: "my_help_requests",
     path: "/user/help-requests",
     icon: ClipboardList,
     end: true,
   },
   {
     label: "Donation History",
+    key: "donation_history",
     path: "/user/donations",
     icon: HandCoins,
     end: true,
   },
   {
     label: "FCRA Status",
+    key: "fcra_status",
     path: "/user/fcra-verifications",
     icon: Globe2,
     end: true,
   },
   {
     label: "Support",
+    key: "support",
     path: "/user/support",
     icon: LifeBuoy,
     end: true,
@@ -98,6 +111,7 @@ const menuItems = [
 function UserSidebar({ mobileOpen = false, onClose = () => {} }) {
   const navigate = useNavigate();
   const user = getCurrentUser();
+  const { t } = useI18n();
   const [logoutOpen, setLogoutOpen] = useState(false);
 
   async function handleLogout() {
@@ -122,8 +136,8 @@ function UserSidebar({ mobileOpen = false, onClose = () => {} }) {
             </div>
 
             <div>
-              <h1 className="text-lg font-bold text-slate-950">User Panel</h1>
-              <p className="text-xs text-slate-500">Help & Donations</p>
+              <h1 className="text-lg font-bold text-slate-950">{t("user_panel")}</h1>
+              <p className="text-xs text-slate-500">{t("help_donations")}</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Close navigation"><X size={20} /></button>
@@ -131,7 +145,7 @@ function UserSidebar({ mobileOpen = false, onClose = () => {} }) {
 
         <div className="px-4 py-4">
           <div className="rounded-2xl bg-blue-50 px-4 py-3">
-            <p className="text-xs font-bold text-blue-700">Logged in as</p>
+            <p className="text-xs font-bold text-blue-700">{t("logged_in_as")}</p>
             <p className="mt-1 truncate text-sm font-bold text-slate-900">
               {user?.email || "Normal User"}
             </p>
@@ -156,7 +170,7 @@ function UserSidebar({ mobileOpen = false, onClose = () => {} }) {
                 }
               >
                 <Icon size={18} />
-                {item.label}
+                {t(item.key)}
               </NavLink>
             );
           })}
@@ -169,16 +183,16 @@ function UserSidebar({ mobileOpen = false, onClose = () => {} }) {
             className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-bold text-red-600 hover:bg-red-50"
           >
             <LogOut size={18} />
-            Logout
+            {t("logout")}
           </button>
         </div>
       </div>
     </aside>
     <ConfirmModal
       open={logoutOpen}
-      title="Log out of Charity Trust?"
-      description="Are you sure you want to log out of your user account?"
-      confirmLabel="Log out"
+      title={t("logout_title")}
+      description={t("logout_user")}
+      confirmLabel={t("logout")}
       onCancel={() => setLogoutOpen(false)}
       onConfirm={handleLogout}
       tone="red"

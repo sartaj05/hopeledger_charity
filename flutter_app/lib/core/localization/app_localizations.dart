@@ -161,6 +161,13 @@ class AppLocalizations {
           'Future {frequency} contributions to {target} will stop.',
       'recurring_updated': 'Recurring donation {status}.',
       'language_button_hint': 'Choose language',
+      'chatbot_title': 'HopeLedger Assistant',
+      'chatbot_policy': 'Policy-aware support',
+      'chatbot_welcome':
+          'Namaste! I can help with donations, receipts, privacy rights, FCRA questions, refunds, and support tickets.',
+      'chatbot_placeholder': 'Ask about payments or receipts...',
+      'chatbot_send': 'Send message',
+      'chatbot_ticket_created': 'Support ticket #{id} created.',
     },
     'hi': {
       'app_name': 'HopeLedger',
@@ -295,6 +302,13 @@ class AppLocalizations {
           '{target} के लिए भविष्य के {frequency} योगदान रुक जाएंगे।',
       'recurring_updated': 'नियमित दान {status}।',
       'language_button_hint': 'भाषा चुनें',
+      'chatbot_title': 'HopeLedger सहायक',
+      'chatbot_policy': 'नीति-आधारित सहायता',
+      'chatbot_welcome':
+          'नमस्ते! मैं दान, रसीद, गोपनीयता अधिकार, FCRA प्रश्न, रिफंड और सहायता टिकट में मदद कर सकता हूँ।',
+      'chatbot_placeholder': 'भुगतान या रसीद के बारे में पूछें...',
+      'chatbot_send': 'संदेश भेजें',
+      'chatbot_ticket_created': 'सहायता टिकट #{id} बनाया गया।',
     },
   };
 }

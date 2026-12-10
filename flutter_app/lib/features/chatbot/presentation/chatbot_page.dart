@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../data/chatbot_repository.dart';
 
 class ChatbotPage extends ConsumerStatefulWidget {
@@ -14,10 +15,9 @@ class _ChatbotPageState extends ConsumerState<ChatbotPage> {
   final _controller = TextEditingController();
   final _scrollController = ScrollController();
   final List<_ChatMessage> _messages = [
-    const _ChatMessage(
+    _ChatMessage(
       fromUser: false,
-      text:
-          'Namaste! I can help with donations, receipts, privacy rights, FCRA questions, refunds, and support tickets.',
+      text: '',
     ),
   ];
   bool _sending = false;
@@ -80,9 +80,16 @@ class _ChatbotPageState extends ConsumerState<ChatbotPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    if (_messages.first.text.isEmpty) {
+      _messages[0] = _ChatMessage(
+        fromUser: false,
+        text: l10n.t('chatbot_welcome'),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
-        title: const Text('HopeLedger Assistant'),
+        title: Text(l10n.t('chatbot_title')),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -102,13 +109,13 @@ class _ChatbotPageState extends ConsumerState<ChatbotPage> {
         ],
         // The assistant is intentionally policy-aware rather than an
         // unrestricted legal or tax advice bot.
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(22),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(22),
           child: Align(
             alignment: Alignment.centerLeft,
             child: Padding(
               padding: EdgeInsets.only(left: 16, bottom: 8),
-              child: Text('Policy-aware support'),
+              child: Text(l10n.t('chatbot_policy')),
             ),
           ),
         ),
@@ -155,14 +162,14 @@ class _ChatbotPageState extends ConsumerState<ChatbotPage> {
                       controller: _controller,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => _send(),
-                      decoration: const InputDecoration(
-                        hintText: 'Ask about payments or receipts...',
+                      decoration: InputDecoration(
+                        hintText: l10n.t('chatbot_placeholder'),
                       ),
                     ),
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
-                    tooltip: 'Send message',
+                    tooltip: l10n.t('chatbot_send'),
                     onPressed: _sending ? null : _send,
                     icon: const Icon(Icons.send_outlined),
                   ),
@@ -204,6 +211,7 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return Align(
       alignment: message.fromUser
           ? Alignment.centerRight
@@ -243,7 +251,7 @@ class _MessageBubble extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Support ticket #${message.ticketId} created.',
+                  l10n.format('chatbot_ticket_created', {'id': message.ticketId!}),
                   style: TextStyle(
                     color: Colors.teal.shade700,
                     fontWeight: FontWeight.w700,

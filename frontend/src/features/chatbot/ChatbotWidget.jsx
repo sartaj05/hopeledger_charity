@@ -2,22 +2,15 @@ import { Bot, Loader2, MessageCircle, Send, X } from "lucide-react";
 import { useState } from "react";
 
 import axiosInstance from "../../api/axiosInstance";
-
-const initialMessages = [
-  {
-    id: "welcome",
-    role: "bot",
-    text: "Namaste! I can help with donations, receipts, privacy rights, FCRA questions, refunds, and support tickets.",
-  },
-];
+import { useI18n } from "../../i18n/I18nProvider";
 
 function ChatbotWidget() {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState(initialMessages);
+  const { language, setLanguage, t } = useI18n();
+  const [messages, setMessages] = useState(() => [{ id: "welcome", role: "bot", text: t("chatbot_welcome") }]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [language, setLanguage] = useState("EN");
 
   async function sendMessage(value = input, createTicket = false) {
     const message = value.trim();
@@ -35,7 +28,7 @@ function ChatbotWidget() {
       const response = await axiosInstance.post("/chatbot/ask/", {
         message,
         create_ticket: createTicket,
-        language,
+        language: language.toUpperCase(),
       });
       const data = response.data;
       setMessages((current) => [
@@ -80,11 +73,11 @@ function ChatbotWidget() {
             <div className="flex items-center gap-3">
               <div className="rounded-2xl bg-blue-600 p-2"><Bot size={19} /></div>
               <div>
-                <p className="font-bold">HopeLedger Assistant</p>
-                <p className="text-xs text-slate-300">Policy-aware support</p>
+                <p className="font-bold">{t("chatbot")}</p>
+                <p className="text-xs text-slate-300">{t("chatbot_policy")}</p>
               </div>
             </div>
-            <div className="flex items-center gap-2"><select aria-label="Assistant language" value={language} onChange={(event) => setLanguage(event.target.value)} className="rounded-full border border-white/20 bg-white/10 px-2 py-1 text-xs font-bold text-white"><option value="EN" className="text-slate-900">EN</option><option value="HI" className="text-slate-900">हिन्दी</option></select><button type="button" onClick={() => setOpen(false)} aria-label="Close assistant" className="rounded-full p-2 hover:bg-white/10"><X size={18} /></button></div>
+            <div className="flex items-center gap-2"><select aria-label={t("language")} value={language} onChange={(event) => setLanguage(event.target.value)} className="rounded-full border border-white/20 bg-white/10 px-2 py-1 text-xs font-bold text-white"><option value="en" className="text-slate-900">EN</option><option value="hi" className="text-slate-900">हिन्दी</option></select><button type="button" onClick={() => setOpen(false)} aria-label={t("close")} className="rounded-full p-2 hover:bg-white/10"><X size={18} /></button></div>
           </div>
 
           <div className="max-h-[min(60vh,460px)] space-y-3 overflow-y-auto bg-slate-50 p-4">
@@ -111,15 +104,15 @@ function ChatbotWidget() {
 
           <form onSubmit={handleSubmit} className="flex gap-2 border-t border-slate-200 bg-white p-3">
             <label htmlFor="chatbot-message" className="sr-only">Ask the HopeLedger Assistant</label>
-            <input id="chatbot-message" value={input} onChange={(event) => setInput(event.target.value)} placeholder="Ask about payments or receipts..." className="min-w-0 flex-1 rounded-full border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
-            <button type="submit" disabled={loading || !input.trim()} aria-label="Send message" className="rounded-full bg-blue-700 p-3 text-white hover:bg-blue-800 disabled:bg-slate-300"><Send size={17} /></button>
+            <input id="chatbot-message" value={input} onChange={(event) => setInput(event.target.value)} placeholder={t("chatbot_placeholder")} className="min-w-0 flex-1 rounded-full border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100" />
+            <button type="submit" disabled={loading || !input.trim()} aria-label={t("send")} className="rounded-full bg-blue-700 p-3 text-white hover:bg-blue-800 disabled:bg-slate-300"><Send size={17} /></button>
           </form>
         </section>
       )}
 
       <button type="button" onClick={() => setOpen((current) => !current)} aria-label={open ? "Close support assistant" : "Open support assistant"} className="fixed bottom-6 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white shadow-xl hover:bg-blue-800 sm:right-6">
         {open ? <X size={18} /> : <MessageCircle size={18} />}
-        {open ? "Close" : "Ask HopeLedger"}
+        {open ? t("close") : t("open_chatbot")}
       </button>
     </>
   );

@@ -4,8 +4,11 @@ import { Outlet } from "react-router-dom";
 import UserSidebar from "./UserSidebar";
 import NotificationBell from "../common/NotificationBell";
 import ChatbotWidget from "../../features/chatbot/ChatbotWidget";
+import LanguageSwitcher from "../common/LanguageSwitcher";
+import { useI18n } from "../../i18n/I18nProvider";
 function UserLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { t } = useI18n();
   return (
     <div className="min-h-screen bg-[#f8fbff]">
       <UserSidebar mobileOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
@@ -18,13 +21,13 @@ function UserLayout() {
 
           <div>
             <h2 className="text-lg font-bold text-slate-950">
-              User Dashboard
+              {t("user_dashboard")}
             </h2>
             <p className="text-xs text-slate-500">
-              Create help requests, upload proof, and track donations.
+              {t("manage_user_giving")}
             </p>
           </div>
-          <NotificationBell />
+          <div className="flex items-center gap-2"><LanguageSwitcher /><NotificationBell /></div>
         </div>
       </header>
 
