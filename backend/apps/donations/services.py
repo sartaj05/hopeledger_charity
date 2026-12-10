@@ -115,6 +115,10 @@ def create_pending_recurring_donation(*, user, validated_data):
     validated_data.pop("help_request_id", None)
     validated_data.pop("charity_id", None)
     validated_data.pop("campaign_id", None)
+    # Recurring payments are currently disabled; keep legacy draft creation
+    # compatible without persisting one-time FCRA source fields on this model.
+    validated_data.pop("donor_country_code", None)
+    validated_data.pop("donor_source_classification", None)
     with transaction.atomic():
         recurring = RecurringDonation.objects.create(
             donor=user,

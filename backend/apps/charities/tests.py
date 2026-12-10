@@ -145,6 +145,53 @@ class CharityPrivacyApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("approved", str(response.data).lower())
 
+    def test_fcra_controls_require_evidence_before_foreign_donations(self):
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            reverse("charities:admin_charity_fcra", kwargs={"pk": self.charity.id}),
+            {
+                "fcra_status": "REGISTERED",
+                "accepts_foreign_donations": True,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("registration number", str(response.data).lower())
+
+        response = self.client.post(
+            reverse("charities:admin_charity_fcra", kwargs={"pk": self.charity.id}),
+            {
+                "fcra_status": "REGISTERED",
+                "fcra_registration_number": "FCRA-REG-001",
+                "accepts_foreign_donations": True,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.charity.refresh_from_db()
+        self.assertTrue(self.charity.can_receive_foreign_donations)
+
+    def test_fcra_controls_cannot_activate_unverified_charity(self):
+        self.charity.is_verified = False
+        self.charity.save(update_fields=["is_verified", "updated_at"])
+        self.client.force_authenticate(user=self.admin)
+
+        response = self.client.post(
+            reverse("charities:admin_charity_fcra", kwargs={"pk": self.charity.id}),
+            {
+                "fcra_status": "PRIOR_PERMISSION",
+                "fcra_prior_permission_reference": "PP-001",
+                "accepts_foreign_donations": True,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("approved", str(response.data).lower())
+
     def test_verification_documents_can_be_uploaded_reviewed_and_downloaded(self):
         self.client.force_authenticate(user=self.charity_user)
         upload_response = self.client.post(

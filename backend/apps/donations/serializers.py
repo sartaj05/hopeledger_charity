@@ -51,6 +51,20 @@ class DonationCreateSerializer(serializers.Serializer):
     )
     is_public = serializers.BooleanField(default=False)
     donor_pan_number = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    donor_country_code = serializers.CharField(
+        required=False,
+        default="IN",
+        max_length=2,
+        write_only=True,
+    )
+
+    def validate_donor_country_code(self, value):
+        value = value.strip().upper()
+        if not re.fullmatch(r"[A-Z]{2}", value):
+            raise serializers.ValidationError(
+                "Enter a valid two-letter donor country code."
+            )
+        return value
 
     def validate_donor_pan_number(self, value):
         value = value.strip().upper()
@@ -75,6 +89,13 @@ class DonationCreateSerializer(serializers.Serializer):
 
         if attrs.get("is_anonymous") is None:
             attrs["is_anonymous"] = user.default_donation_anonymous
+
+        donor_country_code = attrs.get("donor_country_code", "IN")
+        attrs["donor_source_classification"] = (
+            Donation.SourceClassification.DOMESTIC
+            if donor_country_code == "IN"
+            else Donation.SourceClassification.FOREIGN
+        )
 
         donation_type = attrs.get("donation_type")
         help_request_id = attrs.get("help_request_id")
@@ -150,6 +171,17 @@ class DonationCreateSerializer(serializers.Serializer):
             attrs["campaign"] = campaign
             attrs["charity"] = campaign.charity
             attrs["help_request"] = None
+
+        if attrs["donor_source_classification"] == Donation.SourceClassification.FOREIGN:
+            if donation_type == Donation.DonationType.HELP_REQUEST:
+                raise serializers.ValidationError(
+                    "Foreign-source donations cannot be routed to individual help requests."
+                )
+            recipient = attrs.get("charity")
+            if not recipient or not recipient.can_receive_foreign_donations:
+                raise serializers.ValidationError(
+                    "This charity is not FCRA-enabled to receive foreign contributions."
+                )
 
         return attrs
 

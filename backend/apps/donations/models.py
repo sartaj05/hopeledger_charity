@@ -16,6 +16,11 @@ class Donation(TimeStampedModel):
         CHARITY = "CHARITY", "Charity"
         CAMPAIGN = "CAMPAIGN", "Campaign"
 
+    class SourceClassification(models.TextChoices):
+        DOMESTIC = "DOMESTIC", "Domestic"
+        FOREIGN = "FOREIGN", "Foreign source"
+        UNKNOWN = "UNKNOWN", "Unknown source"
+
     class DonationStatus(models.TextChoices):
         PENDING = "PENDING", "Pending"
         SUCCESS = "SUCCESS", "Success"
@@ -71,6 +76,13 @@ class Donation(TimeStampedModel):
 
     message = models.TextField(blank=True, null=True)
     donor_pan_number = models.CharField(max_length=10, blank=True, null=True)
+    donor_country_code = models.CharField(max_length=2, default="IN")
+    donor_source_classification = models.CharField(
+        max_length=10,
+        choices=SourceClassification.choices,
+        default=SourceClassification.DOMESTIC,
+        db_index=True,
+    )
     tax_receipt_number = models.CharField(max_length=80, unique=True, blank=True, null=True)
     tax_receipt_issued_at = models.DateTimeField(blank=True, null=True)
     tax_receipt_delivery_status = models.CharField(

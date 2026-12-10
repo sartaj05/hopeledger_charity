@@ -278,6 +278,10 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "is_blocked",
             "payment_merchant_account_id",
             "payment_onboarding_status",
+            "fcra_status",
+            "fcra_registration_number",
+            "fcra_prior_permission_reference",
+            "accepts_foreign_donations",
             "approved_by",
             "approved_by_email",
             "approved_at",
@@ -296,6 +300,10 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "is_blocked",
             "payment_merchant_account_id",
             "payment_onboarding_status",
+            "fcra_status",
+            "fcra_registration_number",
+            "fcra_prior_permission_reference",
+            "accepts_foreign_donations",
             "approved_by",
             "approved_by_email",
             "approved_at",
@@ -353,6 +361,64 @@ class CharityPaymentOnboardingSerializer(serializers.Serializer):
                 "An active payment onboarding status requires a merchant account ID."
             )
         attrs["payment_merchant_account_id"] = account_id
+        return attrs
+
+
+class CharityFCRAControlSerializer(serializers.Serializer):
+    fcra_status = serializers.ChoiceField(choices=CharityOrganization.FCRAStatus.choices)
+    fcra_registration_number = serializers.CharField(
+        max_length=100,
+        required=False,
+        allow_blank=True,
+    )
+    fcra_prior_permission_reference = serializers.CharField(
+        max_length=100,
+        required=False,
+        allow_blank=True,
+    )
+    accepts_foreign_donations = serializers.BooleanField(default=False)
+
+    def validate(self, attrs):
+        status_value = attrs["fcra_status"]
+        registration_number = attrs.get("fcra_registration_number", "").strip()
+        prior_permission_reference = attrs.get(
+            "fcra_prior_permission_reference", ""
+        ).strip()
+        accepts_foreign_donations = attrs.get("accepts_foreign_donations", False)
+        charity = self.context.get("charity")
+
+        active_statuses = {
+            CharityOrganization.FCRAStatus.REGISTERED,
+            CharityOrganization.FCRAStatus.PRIOR_PERMISSION,
+        }
+        if accepts_foreign_donations and status_value not in active_statuses:
+            raise serializers.ValidationError(
+                "Foreign donations require FCRA registration or documented prior permission."
+            )
+        if status_value == CharityOrganization.FCRAStatus.REGISTERED and not registration_number:
+            raise serializers.ValidationError(
+                "FCRA registration status requires a registration number."
+            )
+        if status_value == CharityOrganization.FCRAStatus.PRIOR_PERMISSION and not prior_permission_reference:
+            raise serializers.ValidationError(
+                "Prior-permission status requires an approval reference."
+            )
+        if (
+            accepts_foreign_donations
+            and charity
+            and (
+                charity.verification_status
+                != CharityOrganization.VerificationStatus.APPROVED
+                or not charity.is_verified
+                or charity.is_blocked
+            )
+        ):
+            raise serializers.ValidationError(
+                "A charity must be approved, verified, and unblocked before foreign donations can be activated."
+            )
+
+        attrs["fcra_registration_number"] = registration_number
+        attrs["fcra_prior_permission_reference"] = prior_permission_reference
         return attrs
 
 

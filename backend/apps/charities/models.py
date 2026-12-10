@@ -17,6 +17,13 @@ class CharityOrganization(TimeStampedModel):
         ACTIVE = "ACTIVE", "Active"
         SUSPENDED = "SUSPENDED", "Suspended"
 
+    class FCRAStatus(models.TextChoices):
+        NOT_APPLICABLE = "NOT_APPLICABLE", "Not applicable"
+        PENDING = "PENDING", "Pending review"
+        REGISTERED = "REGISTERED", "FCRA registered"
+        PRIOR_PERMISSION = "PRIOR_PERMISSION", "Prior permission"
+        SUSPENDED = "SUSPENDED", "Suspended"
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -46,6 +53,25 @@ class CharityOrganization(TimeStampedModel):
         default=PaymentOnboardingStatus.NOT_STARTED,
         db_index=True,
     )
+    fcra_status = models.CharField(
+        max_length=20,
+        choices=FCRAStatus.choices,
+        default=FCRAStatus.NOT_APPLICABLE,
+        db_index=True,
+    )
+    fcra_registration_number = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        help_text="FCRA registration number when foreign contributions are accepted.",
+    )
+    fcra_prior_permission_reference = models.CharField(
+        max_length=100,
+        blank=True,
+        default="",
+        help_text="Prior-permission reference for an approved foreign contribution.",
+    )
+    accepts_foreign_donations = models.BooleanField(default=False)
 
     contact_person_name = models.CharField(max_length=150)
     contact_email = models.EmailField()
@@ -115,6 +141,21 @@ class CharityOrganization(TimeStampedModel):
             self.verification_status == self.VerificationStatus.APPROVED
             and self.is_verified
             and not self.is_blocked
+        )
+
+    @property
+    def can_receive_foreign_donations(self):
+        return (
+            self.can_receive_donations
+            and self.accepts_foreign_donations
+            and self.fcra_status in {
+                self.FCRAStatus.REGISTERED,
+                self.FCRAStatus.PRIOR_PERMISSION,
+            }
+            and bool(
+                self.fcra_registration_number
+                or self.fcra_prior_permission_reference
+            )
         )
 
 

@@ -979,6 +979,18 @@ class CharityAccountsAdminListAPIView(APIView):
                 "payment_merchant_account_id": (
                     charity.payment_merchant_account_id if charity else ""
                 ),
+                "fcra_status": (
+                    charity.fcra_status if charity else "NOT_APPLICABLE"
+                ),
+                "fcra_registration_number": (
+                    charity.fcra_registration_number if charity else ""
+                ),
+                "fcra_prior_permission_reference": (
+                    charity.fcra_prior_permission_reference if charity else ""
+                ),
+                "accepts_foreign_donations": (
+                    charity.accepts_foreign_donations if charity else False
+                ),
             }
 
         response = Response(

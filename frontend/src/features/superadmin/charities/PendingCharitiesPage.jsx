@@ -139,6 +139,27 @@ function PendingCharitiesPage() {
     }
   }
 
+  async function handleFCRA(charityId, payload) {
+    try {
+      setActionLoadingKey(`fcra-${charityId}`);
+      setError("");
+      setSuccess("");
+
+      await axiosInstance.post(`/charities/admin/${charityId}/fcra/`, payload);
+
+      setSuccess("Charity FCRA controls updated.");
+      await fetchCharityAccounts();
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          err.response?.data?.message ||
+          "Unable to update charity FCRA controls."
+      );
+    } finally {
+      setActionLoadingKey("");
+    }
+  }
+
   function getCurrentList() {
     if (activeTab === "APPROVED") {
       return approvedCharities;
@@ -304,6 +325,7 @@ function PendingCharitiesPage() {
                 <TableHead>Status</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead>Payment onboarding</TableHead>
+                <TableHead>FCRA controls</TableHead>
                 <TableHead>Action</TableHead>
               </tr>
             </thead>
@@ -312,7 +334,7 @@ function PendingCharitiesPage() {
               {filteredCharities.length === 0 ? (
                 <tr>
                   <td
-                    colSpan="9"
+                    colSpan="10"
                     className="px-6 py-12 text-center text-sm font-medium text-slate-500"
                   >
                     No charity registration records found.
@@ -424,6 +446,14 @@ function PendingCharitiesPage() {
                         item={item}
                         loading={actionLoadingKey === `onboarding-${item.charity_profile_id}`}
                         onSubmit={handlePaymentOnboarding}
+                      />
+                    </TableCell>
+
+                    <TableCell>
+                      <FCRAEditor
+                        item={item}
+                        loading={actionLoadingKey === `fcra-${item.charity_profile_id}`}
+                        onSubmit={handleFCRA}
                       />
                     </TableCell>
 
@@ -610,6 +640,90 @@ function PaymentOnboardingEditor({ item, loading, onSubmit }) {
         className="w-full rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-60"
       >
         {loading ? "Saving..." : "Save onboarding"}
+      </button>
+    </div>
+  );
+}
+
+function FCRAEditor({ item, loading, onSubmit }) {
+  const [status, setStatus] = useState(item.fcra_status || "NOT_APPLICABLE");
+  const [registrationNumber, setRegistrationNumber] = useState(
+    item.fcra_registration_number || ""
+  );
+  const [priorPermissionReference, setPriorPermissionReference] = useState(
+    item.fcra_prior_permission_reference || ""
+  );
+  const [acceptsForeign, setAcceptsForeign] = useState(
+    Boolean(item.accepts_foreign_donations)
+  );
+
+  useEffect(() => {
+    setStatus(item.fcra_status || "NOT_APPLICABLE");
+    setRegistrationNumber(item.fcra_registration_number || "");
+    setPriorPermissionReference(item.fcra_prior_permission_reference || "");
+    setAcceptsForeign(Boolean(item.accepts_foreign_donations));
+  }, [
+    item.accepts_foreign_donations,
+    item.fcra_prior_permission_reference,
+    item.fcra_registration_number,
+    item.fcra_status,
+  ]);
+
+  if (!item.charity_profile_id) {
+    return <span className="text-xs font-semibold text-slate-400">Profile required</span>;
+  }
+
+  return (
+    <div className="min-w-[260px] space-y-2">
+      <select
+        value={status}
+        onChange={(event) => setStatus(event.target.value)}
+        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+        disabled={loading}
+      >
+        <option value="NOT_APPLICABLE">Not applicable</option>
+        <option value="PENDING">Pending review</option>
+        <option value="REGISTERED">FCRA registered</option>
+        <option value="PRIOR_PERMISSION">Prior permission</option>
+        <option value="SUSPENDED">Suspended</option>
+      </select>
+      <input
+        value={registrationNumber}
+        onChange={(event) => setRegistrationNumber(event.target.value)}
+        placeholder="FCRA registration number"
+        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+        disabled={loading}
+      />
+      <input
+        value={priorPermissionReference}
+        onChange={(event) => setPriorPermissionReference(event.target.value)}
+        placeholder="Prior permission reference"
+        className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
+        disabled={loading}
+      />
+      <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+        <input
+          type="checkbox"
+          checked={acceptsForeign}
+          onChange={(event) => setAcceptsForeign(event.target.checked)}
+          disabled={loading}
+        />
+        Accept foreign contributions
+      </label>
+      <button
+        type="button"
+        onClick={() =>
+          onSubmit(item.charity_profile_id, {
+            fcra_status: status,
+            fcra_registration_number: registrationNumber.trim(),
+            fcra_prior_permission_reference: priorPermissionReference.trim(),
+            accepts_foreign_donations: acceptsForeign,
+          })
+        }
+        disabled={loading}
+        className="w-full rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-700 disabled:opacity-60"
+      >
+        {loading ? "Saving..." : "Save FCRA controls"}
       </button>
     </div>
   );

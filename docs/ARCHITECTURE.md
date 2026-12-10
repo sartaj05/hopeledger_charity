@@ -86,6 +86,15 @@ disabled in charity-merchant mode until their settlement route is implemented;
 this prevents an authorization on the platform account from being mistaken for
 recipient settlement.
 
+### Foreign-source donation controls
+
+Foreign-source donations are classified from the donor country code and are
+blocked unless the receiving charity is approved, verified, unblocked, marked
+as FCRA-enabled, and has either an FCRA registration number or documented prior
+permission. Individual help-request donations are never eligible for a foreign
+source. Reviewers manage the evidence and acceptance flag through
+`/api/charities/admin/<id>/fcra/`; the web admin exposes the same controls.
+
 ### Auditability
 
 Business events such as registration, authentication, approvals, payment changes,

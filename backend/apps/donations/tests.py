@@ -130,6 +130,33 @@ class RazorpayPaymentTests(APITestCase):
         )
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
+    @override_settings(
+        DEBUG=False,
+        PAYMENT_OPERATING_MODE="CHARITY_MERCHANT",
+        PAYMENT_MERCHANT_SETTLEMENT_ENABLED=True,
+        PAYMENT_MERCHANT_ONBOARDING_REQUIRED=True,
+    )
+    def test_foreign_source_donation_requires_fcra_enabled_charity(self):
+        response = self.client.post(
+            reverse("donations:razorpay_order_create"),
+            {
+                "donation_type": Donation.DonationType.CHARITY,
+                "charity_id": self.charity.id,
+                "amount": "100.00",
+                "donor_country_code": "US",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("FCRA-enabled", str(response.data))
+        self.assertFalse(
+            Donation.objects.filter(
+                donor=self.user,
+                donor_source_classification=Donation.SourceClassification.FOREIGN,
+            ).exists()
+        )
+
         response = self.client.post(
             reverse("donations:razorpay_order_create"),
             {

@@ -77,6 +77,120 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
     );
   }
 
+  Future<void> _configureFCRA(CharityApprovalRecord record) async {
+    final charityId = record.charityProfileId;
+    if (charityId == null) return;
+
+    final registrationController = TextEditingController(
+      text: record.fcraRegistrationNumber,
+    );
+    final priorPermissionController = TextEditingController(
+      text: record.fcraPriorPermissionReference,
+    );
+    var selectedStatus = record.fcraStatus;
+    var acceptsForeign = record.acceptsForeignDonations;
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text('FCRA controls · ${record.organizationName}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  value: selectedStatus,
+                  decoration: const InputDecoration(labelText: 'FCRA status'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'NOT_APPLICABLE',
+                      child: Text('Not applicable'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'PENDING',
+                      child: Text('Pending review'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'REGISTERED',
+                      child: Text('FCRA registered'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'PRIOR_PERMISSION',
+                      child: Text('Prior permission'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'SUSPENDED',
+                      child: Text('Suspended'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => selectedStatus = value);
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: registrationController,
+                  decoration: const InputDecoration(
+                    labelText: 'FCRA registration number',
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: priorPermissionController,
+                  decoration: const InputDecoration(
+                    labelText: 'Prior permission reference',
+                  ),
+                ),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Accept foreign contributions'),
+                  value: acceptsForeign,
+                  onChanged: (value) =>
+                      setDialogState(() => acceptsForeign = value),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, {
+                'status': selectedStatus,
+                'registration_number': registrationController.text,
+                'prior_permission_reference': priorPermissionController.text,
+                'accepts_foreign_donations': acceptsForeign,
+              }),
+              child: const Text('Save controls'),
+            ),
+          ],
+        ),
+      ),
+    );
+    registrationController.dispose();
+    priorPermissionController.dispose();
+    if (result == null || !mounted) return;
+
+    await _runAction(
+      'fcra-${record.id}',
+      () => ref.read(adminRepositoryProvider).updateCharityFCRA(
+            charityId,
+            status: result['status'] as String,
+            registrationNumber: result['registration_number'] as String,
+            priorPermissionReference:
+                result['prior_permission_reference'] as String,
+            acceptsForeignDonations:
+                result['accepts_foreign_donations'] as bool,
+          ),
+      'FCRA controls updated.',
+    );
+  }
+
   Future<void> _approveCampaign(CampaignSummary campaign) async {
     await _runAction(
       'campaign-${campaign.id}',
@@ -236,6 +350,7 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
                                   setState(() => _charityStatus = value),
                               onApprove: _approveCharity,
                               onReject: _rejectCharity,
+                              onFCRA: _configureFCRA,
                             )
                           else if (_queueIndex == 1 && campaigns != null)
                             _CampaignQueue(
@@ -297,6 +412,7 @@ class _CharityQueue extends StatelessWidget {
     required this.onStatusChanged,
     required this.onApprove,
     required this.onReject,
+    required this.onFCRA,
   });
 
   final CharityApprovalData data;
@@ -305,6 +421,7 @@ class _CharityQueue extends StatelessWidget {
   final ValueChanged<String> onStatusChanged;
   final ValueChanged<CharityApprovalRecord> onApprove;
   final ValueChanged<CharityApprovalRecord> onReject;
+  final ValueChanged<CharityApprovalRecord> onFCRA;
 
   @override
   Widget build(BuildContext context) {
@@ -334,11 +451,19 @@ class _CharityQueue extends StatelessWidget {
               'Account: ${record.username}',
               'Registration: ${record.registrationNumber ?? 'Not provided'}',
               'Profile: ${record.profileStatus}',
+              'FCRA: ${record.fcraStatus}${record.acceptsForeignDonations ? ' · foreign enabled' : ''}',
             ],
             status: record.status,
             icon: Icons.business_outlined,
-            actions: record.status == 'PENDING'
-                ? [
+            actions: [
+                    if (record.charityProfileId != null)
+                      OutlinedButton(
+                        onPressed: actionKey == 'fcra-${record.id}'
+                            ? null
+                            : () => onFCRA(record),
+                        child: const Text('FCRA'),
+                      ),
+                    if (record.status == 'PENDING') ...[
                     OutlinedButton(
                       onPressed: actionKey == 'charity-${record.id}'
                           ? null
@@ -351,8 +476,8 @@ class _CharityQueue extends StatelessWidget {
                           : () => onApprove(record),
                       child: const Text('Approve'),
                     ),
-                  ]
-                : const [],
+                    ],
+                  ],
           ),
       ],
     );

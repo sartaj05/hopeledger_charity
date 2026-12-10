@@ -44,6 +44,7 @@ from .serializers import (
     CharityOrganizationDetailSerializer,
     CharityOrganizationListSerializer,
     CharityOrganizationPublicSerializer,
+    CharityFCRAControlSerializer,
     CharityPaymentOnboardingSerializer,
     SavedCharitySerializer,
     CharityVerificationDocumentReviewSerializer,
@@ -474,6 +475,60 @@ class CharityPaymentOnboardingAPIView(APIView):
                 "charity_id": charity.id,
                 "payment_onboarding_status": charity.payment_onboarding_status,
                 "merchant_account_configured": bool(charity.payment_merchant_account_id),
+            },
+        )
+        return Response(
+            CharityOrganizationDetailSerializer(
+                charity,
+                context={"request": request},
+            ).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class CharityFCRAControlAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def post(self, request, pk):
+        charity = generics.get_object_or_404(CharityOrganization, pk=pk)
+        serializer = CharityFCRAControlSerializer(
+            data=request.data,
+            context={"charity": charity},
+        )
+        serializer.is_valid(raise_exception=True)
+        charity.fcra_status = serializer.validated_data["fcra_status"]
+        charity.fcra_registration_number = serializer.validated_data[
+            "fcra_registration_number"
+        ]
+        charity.fcra_prior_permission_reference = serializer.validated_data[
+            "fcra_prior_permission_reference"
+        ]
+        charity.accepts_foreign_donations = serializer.validated_data[
+            "accepts_foreign_donations"
+        ]
+        charity.save(
+            update_fields=[
+                "fcra_status",
+                "fcra_registration_number",
+                "fcra_prior_permission_reference",
+                "accepts_foreign_donations",
+                "updated_at",
+            ]
+        )
+        create_audit_log(
+            request=request,
+            target=charity,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_UPDATED,
+            severity=AuditLog.Severity.HIGH,
+            message=f"FCRA controls were updated for '{charity.organization_name}'.",
+            metadata={
+                "charity_id": charity.id,
+                "fcra_status": charity.fcra_status,
+                "accepts_foreign_donations": charity.accepts_foreign_donations,
+                "has_registration_number": bool(charity.fcra_registration_number),
+                "has_prior_permission_reference": bool(
+                    charity.fcra_prior_permission_reference
+                ),
             },
         )
         return Response(

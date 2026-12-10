@@ -151,6 +151,7 @@ class CampaignApprovalData {
 class CharityApprovalRecord {
   const CharityApprovalRecord({
     required this.id,
+    required this.charityProfileId,
     required this.username,
     required this.email,
     required this.organizationName,
@@ -165,11 +166,18 @@ class CharityApprovalRecord {
     required this.profileStatus,
     required this.hasCharityProfile,
     required this.createdAt,
+    required this.fcraStatus,
+    required this.fcraRegistrationNumber,
+    required this.fcraPriorPermissionReference,
+    required this.acceptsForeignDonations,
   });
 
   factory CharityApprovalRecord.fromJson(Map<String, dynamic> json) {
     return CharityApprovalRecord(
       id: _int(json['id']),
+      charityProfileId: json['charity_profile_id'] == null
+          ? null
+          : _int(json['charity_profile_id']),
       username: _text(json['username'], fallback: 'Charity account'),
       email: _text(json['email'], fallback: 'No email'),
       organizationName: _text(
@@ -189,10 +197,17 @@ class CharityApprovalRecord {
       profileStatus: _text(json['profile_status'], fallback: 'NOT_CREATED'),
       hasCharityProfile: _bool(json['has_charity_profile']),
       createdAt: _date(json['created_at']),
+      fcraStatus: _text(json['fcra_status'], fallback: 'NOT_APPLICABLE'),
+      fcraRegistrationNumber: _text(json['fcra_registration_number']),
+      fcraPriorPermissionReference: _text(
+        json['fcra_prior_permission_reference'],
+      ),
+      acceptsForeignDonations: _bool(json['accepts_foreign_donations']),
     );
   }
 
   final int id;
+  final int? charityProfileId;
   final String username;
   final String email;
   final String organizationName;
@@ -207,6 +222,10 @@ class CharityApprovalRecord {
   final String profileStatus;
   final bool hasCharityProfile;
   final DateTime? createdAt;
+  final String fcraStatus;
+  final String fcraRegistrationNumber;
+  final String fcraPriorPermissionReference;
+  final bool acceptsForeignDonations;
 
   String get location {
     final values = [

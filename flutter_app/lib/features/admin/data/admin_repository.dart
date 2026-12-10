@@ -84,6 +84,24 @@ class AdminRepository {
     );
   }
 
+  Future<void> updateCharityFCRA(
+    int charityId, {
+    required String status,
+    required String registrationNumber,
+    required String priorPermissionReference,
+    required bool acceptsForeignDonations,
+  }) async {
+    await _post(
+      '/charities/admin/$charityId/fcra/',
+      data: {
+        'fcra_status': status,
+        'fcra_registration_number': registrationNumber.trim(),
+        'fcra_prior_permission_reference': priorPermissionReference.trim(),
+        'accepts_foreign_donations': acceptsForeignDonations,
+      },
+    );
+  }
+
   Future<CampaignApprovalData> loadCampaignApprovals() async {
     try {
       final response = await _apiClient.dio.get('/charities/admin/campaigns/');
