@@ -6,6 +6,7 @@ import '../features/auth/application/auth_controller.dart';
 import '../features/auth/presentation/login_page.dart';
 import '../features/auth/presentation/session_page.dart';
 import '../features/admin/presentation/admin_analytics_page.dart';
+import '../features/admin/presentation/admin_reports_page.dart';
 import '../features/admin/presentation/admin_approvals_page.dart';
 import '../features/admin/presentation/admin_audit_page.dart';
 import '../features/admin/presentation/admin_dashboard_page.dart';
@@ -302,6 +303,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/superadmin/analytics',
         builder: (context, state) => const AdminAnalyticsPage(),
+      ),
+      GoRoute(
+        path: '/superadmin/reports',
+        builder: (context, state) => const AdminReportsPage(),
       ),
       GoRoute(
         path: '/superadmin/fcra-verifications',

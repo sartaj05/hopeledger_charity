@@ -20,6 +20,12 @@ from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
 from apps.donations.models import Donation
 from apps.help_requests.models import HelpRequest
+from .reporting import (
+    REPORT_TYPES,
+    build_advanced_report,
+    parse_report_dates,
+    report_download_response,
+)
 
 try:
     from apps.audit.models import AuditLog
@@ -943,6 +949,65 @@ class SuperAdminAnalyticsAPIView(APIView):
         }
 
         return Response(data, status=status.HTTP_200_OK)
+
+
+class AdvancedReportingAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        report_type = (request.query_params.get("report") or "SUMMARY").upper()
+        if report_type not in REPORT_TYPES:
+            return Response(
+                {
+                    "detail": "Unsupported report type.",
+                    "available_reports": sorted(REPORT_TYPES),
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        start_date, end_date, date_errors = parse_report_dates(request.query_params)
+        if date_errors:
+            return Response(
+                {"detail": "Invalid report date range.", "errors": date_errors},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        report = build_advanced_report(
+            report_type=report_type,
+            start_date=start_date,
+            end_date=end_date,
+        )
+        download_format = (request.query_params.get("download") or "json").lower()
+        if download_format not in {"json", "csv", "pdf"}:
+            return Response(
+                {"detail": "download must be json, csv, or pdf."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.ANALYTICS_VIEWED,
+            severity=(
+                AuditLog.Severity.MEDIUM
+                if download_format != "json"
+                else AuditLog.Severity.LOW
+            ),
+            target_model="AdvancedReport",
+            target_display=f"{report_type} report",
+            message="SuperAdmin advanced reporting data was viewed or exported.",
+            metadata={
+                "report": report_type,
+                "format": download_format,
+                "date_from": start_date.isoformat() if start_date else None,
+                "date_to": end_date.isoformat() if end_date else None,
+            },
+        )
+
+        if download_format != "json":
+            return report_download_response(report, download_format)
+        return Response(report, status=status.HTTP_200_OK)
+
+
 class ProductionReadinessAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 

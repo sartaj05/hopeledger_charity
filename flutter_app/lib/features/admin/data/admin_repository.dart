@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
+import 'package:file_saver/file_saver.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
@@ -281,6 +284,53 @@ class AdminRepository {
         queryParameters: {'days': days},
       );
       return AnalyticsData.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<AdvancedReportData> loadAdvancedReport({
+    String report = 'SUMMARY',
+    String? dateFrom,
+    String? dateTo,
+  }) async {
+    try {
+      final query = <String, dynamic>{'report': report};
+      if (dateFrom != null && dateFrom.isNotEmpty) query['date_from'] = dateFrom;
+      if (dateTo != null && dateTo.isNotEmpty) query['date_to'] = dateTo;
+      final response = await _apiClient.dio.get(
+        '/dashboard/reports/',
+        queryParameters: query,
+      );
+      return AdvancedReportData.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<String> downloadAdvancedReport({
+    required String report,
+    required String format,
+    String? dateFrom,
+    String? dateTo,
+  }) async {
+    try {
+      final query = <String, dynamic>{'report': report, 'download': format};
+      if (dateFrom != null && dateFrom.isNotEmpty) query['date_from'] = dateFrom;
+      if (dateTo != null && dateTo.isNotEmpty) query['date_to'] = dateTo;
+      final response = await _apiClient.dio.get<List<int>>(
+        '/dashboard/reports/',
+        queryParameters: query,
+        options: Options(responseType: ResponseType.bytes),
+      );
+      final bytes = Uint8List.fromList(response.data ?? const <int>[]);
+      if (bytes.isEmpty) throw const AdminFailure('Downloaded report is empty.');
+      return FileSaver.instance.saveFile(
+        name: 'hopeledger-${report.toLowerCase()}-report',
+        bytes: bytes,
+        fileExtension: format,
+        mimeType: format == 'pdf' ? MimeType.pdf : MimeType.other,
+      );
     } on DioException catch (error) {
       throw AdminFailure(_messageFromDio(error));
     }

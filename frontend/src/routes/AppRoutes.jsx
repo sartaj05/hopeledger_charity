@@ -43,6 +43,7 @@ const PendingCharitiesPage = lazy(() => import("../features/superadmin/charities
 const DonationRecordsPage = lazy(() => import("../features/superadmin/donations/DonationRecordsPage"));
 const PendingHelpRequestsPage = lazy(() => import("../features/superadmin/helpRequests/PendingHelpRequestsPage"));
 const AnalyticsPage = lazy(() => import("../features/superadmin/analytics/AnalyticsPage"));
+const AdvancedReportsPage = lazy(() => import("../features/superadmin/reports/AdvancedReportsPage"));
 const ProductionReadinessPage = lazy(() => import("../features/superadmin/launch/ProductionReadinessPage"));
 const SettlementReconciliationPage = lazy(() => import("../features/superadmin/settlements/SettlementReconciliationPage"));
 const RefundRequestsPage = lazy(() => import("../features/superadmin/refunds/RefundRequestsPage"));
@@ -177,6 +178,7 @@ function AppRoutes() {
           <Route path="support" element={<AdminSupportPage />} />
           <Route path="fraud" element={<FraudAlertsPage />} />
           <Route path="analytics" element={<AnalyticsPage />} />
+          <Route path="reports" element={<AdvancedReportsPage />} />
           <Route path="launch-readiness" element={<ProductionReadinessPage />} />
           <Route path="settlements" element={<SettlementReconciliationPage />} />
           <Route path="refunds" element={<RefundRequestsPage />} />

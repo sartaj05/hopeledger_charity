@@ -146,6 +146,12 @@ const menuItems = [
     icon: BarChart3,
   },
   {
+    label: "Advanced Reports",
+    key: "advanced_reports",
+    path: "/superadmin/reports",
+    icon: FileText,
+  },
+  {
     label: "Audit Logs",
     key: "audit_logs",
     path: "/superadmin/audit-logs",

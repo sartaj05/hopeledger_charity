@@ -636,6 +636,37 @@ class AnalyticsData {
   int auditValue(String key) => _int(audit[key]);
 }
 
+class AdvancedReportData {
+  const AdvancedReportData({
+    required this.reportType,
+    required this.availableReports,
+    required this.summary,
+    required this.results,
+  });
+
+  factory AdvancedReportData.fromJson(Map<String, dynamic> json) {
+    final available = json['available_reports'] is List
+        ? (json['available_reports'] as List)
+              .map((item) => _text(item))
+              .where((item) => item.isNotEmpty)
+              .toList()
+        : <String>[];
+    return AdvancedReportData(
+      reportType: _text(json['report_type'], fallback: 'SUMMARY'),
+      availableReports: available,
+      summary: _asMap(json['summary']),
+      results: _asList(json['results']),
+    );
+  }
+
+  final String reportType;
+  final List<String> availableReports;
+  final Map<String, dynamic> summary;
+  final List<Map<String, dynamic>> results;
+
+  Map<String, dynamic> section(String name) => _asMap(summary[name]);
+}
+
 class ReviewAssignmentRecord {
   const ReviewAssignmentRecord({
     required this.id,
