@@ -1,7 +1,14 @@
+from datetime import timedelta
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from apps.common.models import TimeStampedModel
+
+
+def default_review_due_at():
+    return timezone.now() + timedelta(hours=48)
 
 
 class AuditLog(TimeStampedModel):
@@ -134,3 +141,55 @@ class AuditLog(TimeStampedModel):
         if self.actor:
             return self.actor.email
         return "System / Unknown"
+
+
+class ReviewAssignment(TimeStampedModel):
+    class TargetType(models.TextChoices):
+        CHARITY = "CHARITY", "Charity"
+        CAMPAIGN = "CAMPAIGN", "Campaign"
+        HELP_REQUEST = "HELP_REQUEST", "Help request"
+
+    class Status(models.TextChoices):
+        QUEUED = "QUEUED", "Queued"
+        IN_PROGRESS = "IN_PROGRESS", "In progress"
+        COMPLETED = "COMPLETED", "Completed"
+
+    target_type = models.CharField(max_length=30, choices=TargetType.choices)
+    target_id = models.PositiveBigIntegerField()
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="review_assignments",
+        null=True,
+        blank=True,
+    )
+    assigned_at = models.DateTimeField(null=True, blank=True)
+    due_at = models.DateTimeField(default=default_review_due_at, db_index=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.QUEUED,
+        db_index=True,
+    )
+    priority = models.PositiveSmallIntegerField(default=0, db_index=True)
+    notes = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-priority", "due_at", "created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["target_type", "target_id"],
+                name="unique_review_assignment_target",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["target_type", "status", "due_at"]),
+            models.Index(fields=["assigned_to", "status", "due_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.target_type} #{self.target_id} review"
+
+    @property
+    def is_overdue(self):
+        return self.status != self.Status.COMPLETED and self.due_at < timezone.now()
