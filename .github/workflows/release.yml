@@ -1,0 +1,45 @@
+name: Production release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out release ref
+        uses: actions/checkout@v4
+
+      - name: Validate release inputs
+        run: |
+          test -f backend/entrypoint.sh
+          test -f backend/Dockerfile
+          test -f render.yaml
+          test -f .github/workflows/ci.yml
+          echo "Release ref: ${GITHUB_REF_NAME}"
+
+  deploy:
+    needs: preflight
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - name: Require Render deploy hook
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: test -n "$RENDER_DEPLOY_HOOK_URL"
+
+      - name: Trigger approved Render deployment
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          curl --fail --silent --show-error --retry 3 \
+            --request POST "$RENDER_DEPLOY_HOOK_URL"
+          echo "Render deployment requested."

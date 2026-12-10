@@ -3,7 +3,7 @@
 > Read this file before starting the next project update. It is the working
 > handoff for the Flutter migration and the existing full-stack platform.
 
-Last updated: 2026-12-09<br>
+Last updated: 2026-12-10<br>
 Current branch: `main`<br>
 Latest feature commit: `bdfe617 feat: add public campaign sharing previews`
 
@@ -144,6 +144,23 @@ These milestones are complete in `flutter_app/`:
 - Publish campaign impact updates with milestone progress, reported spending, public photos, and owner/reviewer-only expense proofs.
 - Let normal users follow active public campaigns, manage push preferences, and receive in-app/push notifications when new impact updates are published.
 - Share public campaigns through canonical frontend URLs with Open Graph/Twitter metadata and crawler-friendly preview responses.
+- Save unfinished help-request and charity-campaign drafts locally for offline-safe recovery.
+- Queue retryable push-device registration requests with bounded backoff and flush them when the app resumes.
+- Route push notification action links only to approved in-app paths and retain a bounded local crash-event buffer for operational collection.
+
+### Current launch feature sequence
+
+| # | Feature | Status | Commit |
+|---:|---|---|---|
+| 18 | Advanced reporting with CSV/PDF exports | Done | `0ce53e8` |
+| 19 | Mobile reliability foundations | Done | `8c3572b` |
+| 20 | CI/CD release pipeline and deployment approval | Done in this update | this commit |
+
+Feature 20 adds the release gate in `.github/workflows/ci.yml`, the protected
+production deployment workflow in `.github/workflows/release.yml`, dependency
+security scans, and migration-on-start for the Docker backend. GitHub must have
+a protected `production` environment and a `RENDER_DEPLOY_HOOK_URL` secret before
+the deployment job can trigger Render.
 
 ### Current Flutter structure
 

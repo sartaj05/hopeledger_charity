@@ -102,6 +102,57 @@ jobs:
           VITE_API_BASE_URL: https://example.invalid/api
         run: npm run test:e2e
 
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Scan Python dependencies
+        run: |
+          python -m pip install --upgrade pip pip-audit
+          pip-audit -r backend/requirements.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Scan JavaScript dependencies
+        working-directory: frontend
+        run: |
+          npm ci
+          npm audit --audit-level=high
+
+  release_gate:
+    if: always()
+    needs: [backend, frontend, flutter, security]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all release checks to pass
+        env:
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          FLUTTER_RESULT: ${{ needs.flutter.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+        run: |
+          for result in "$BACKEND_RESULT" "$FRONTEND_RESULT" "$FLUTTER_RESULT" "$SECURITY_RESULT"; do
+            if [ "$result" != "success" ]; then
+              echo "Release gate failed: $result"
+              exit 1
+            fi
+          done
+          echo "Release gate passed."
+
   flutter:
     runs-on: ubuntu-latest
     defaults:

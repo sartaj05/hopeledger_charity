@@ -29,6 +29,25 @@ cron service for queued push delivery, and one static site for Vite. Create the
 services from the repository blueprint, then provide the values marked
 `sync: false` in the Render dashboard.
 
+### CI/CD release pipeline
+
+`.github/workflows/ci.yml` is the required validation pipeline. It checks Django
+system/migration state and tests, React lint/build and browser smoke tests,
+Flutter analysis/tests/web build, and Python/Node dependency vulnerabilities.
+The `release_gate` job fails closed if any required check fails.
+
+`.github/workflows/release.yml` is the production deployment pipeline. Run it
+manually or push a `v*` tag. Configure a protected GitHub `production`
+environment with required reviewers, add the `RENDER_DEPLOY_HOOK_URL` secret,
+and optionally set the `PRODUCTION_URL` environment variable for the release
+link. The protected environment approval is required before the deploy hook is
+called.
+
+The backend container entrypoint runs `python manage.py migrate --noinput`
+before the configured web or cron command. A migration failure prevents that
+container from starting. Set `RUN_MIGRATIONS_ON_START=false` only for a
+deliberate operator-managed migration process.
+
 Use an external managed PostgreSQL provider for the database. Configure the
 backend with `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, and `DB_PORT`.
 Configure the frontend `VITE_API_BASE_URL` to the deployed API URL ending in
