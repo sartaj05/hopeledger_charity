@@ -13,6 +13,7 @@ import {
   X,
   LifeBuoy,
   Rocket,
+  ArrowLeftRight,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { clearAuthData, getCurrentUser, getRefreshToken } from "../../utils/authStorage";
@@ -60,6 +61,11 @@ const menuItems = [
     label: "Donations",
     path: "/superadmin/donations",
     icon: HandCoins,
+  },
+  {
+    label: "Settlement Reconciliation",
+    path: "/superadmin/settlements",
+    icon: ArrowLeftRight,
   },
   {
     label: "Fraud Alerts",

@@ -93,6 +93,7 @@ from .services import (
     update_razorpay_subscription,
 )
 from .tax_compliance import ensure_tax_compliance_record
+from .reconciliation import build_settlement_reconciliation
 
 
 def razorpay_order_response(*, message, order, donation, response_status):
@@ -962,6 +963,26 @@ class SuperAdminDonationSummaryAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class SettlementReconciliationAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        report = build_settlement_reconciliation(
+            limit=request.query_params.get("limit", 100),
+            status_filter=request.query_params.get("status", ""),
+        )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            target_model="DonationTransaction",
+            target_display="Settlement reconciliation",
+            message="SuperAdmin settlement reconciliation report was viewed.",
+            metadata={"record_count": report["summary"]["records"], "exceptions": report["summary"]["exceptions"]},
+        )
+        return Response(report, status=status.HTTP_200_OK)
 
 
 class SuperAdminDonationExportAPIView(APIView):
