@@ -7,6 +7,8 @@ from datetime import timedelta
 
 from apps.donations.models import Donation
 from apps.donations.receipt_pdf import build_tax_receipt_pdf
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
 
 
 MAX_TAX_RECEIPT_ATTEMPTS = 5
@@ -77,6 +79,15 @@ class Command(BaseCommand):
                             "updated_at",
                         ]
                     )
+                    create_notification(
+                        recipient=donation.donor,
+                        notification_type=Notification.NotificationType.RECEIPT_DELIVERY_FAILED,
+                        title="Receipt delivery needs attention",
+                        message=f"We could not deliver receipt {donation.tax_receipt_number}. Please update your email or contact support.",
+                        target=donation,
+                        target_url="/user/donations",
+                        metadata={"donation_id": donation.id, "receipt_number": donation.tax_receipt_number},
+                    )
                     continue
 
                 donation.tax_receipt_delivery_attempts += 1
@@ -105,12 +116,33 @@ class Command(BaseCommand):
                         if donation.tax_receipt_delivery_attempts < MAX_TAX_RECEIPT_ATTEMPTS
                         else None
                     )
+                    if donation.tax_receipt_delivery_attempts >= MAX_TAX_RECEIPT_ATTEMPTS:
+                        create_notification(
+                            recipient=donation.donor,
+                            notification_type=Notification.NotificationType.RECEIPT_DELIVERY_FAILED,
+                            title="Receipt delivery failed",
+                            message=f"We could not deliver receipt {donation.tax_receipt_number} after several attempts. You can download it from Donation History.",
+                            target=donation,
+                            target_url="/user/donations",
+                            metadata={"donation_id": donation.id, "receipt_number": donation.tax_receipt_number},
+                        )
                 else:
                     sent += 1
                     donation.tax_receipt_delivery_status = Donation.TaxReceiptDeliveryStatus.SENT
                     donation.tax_receipt_delivered_at = now
                     donation.tax_receipt_delivery_next_attempt_at = None
                     donation.tax_receipt_delivery_error = ""
+
+                if donation.tax_receipt_delivery_status == Donation.TaxReceiptDeliveryStatus.SENT:
+                    create_notification(
+                        recipient=donation.donor,
+                        notification_type=Notification.NotificationType.RECEIPT_ISSUED,
+                        title="Receipt delivered",
+                        message=f"Receipt {donation.tax_receipt_number} was sent to your registered email.",
+                        target=donation,
+                        target_url="/user/donations",
+                        metadata={"donation_id": donation.id, "receipt_number": donation.tax_receipt_number},
+                    )
 
                 donation.save(
                     update_fields=[

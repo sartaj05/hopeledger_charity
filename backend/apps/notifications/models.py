@@ -23,7 +23,17 @@ class Notification(TimeStampedModel):
 
         DONATION_RECEIVED = "DONATION_RECEIVED", "Donation Received"
         DONATION_SUCCESSFUL = "DONATION_SUCCESSFUL", "Donation Successful"
+        PAYMENT_FAILED = "PAYMENT_FAILED", "Payment Failed"
         DONATION_REMINDER = "DONATION_REMINDER", "Donation Reminder"
+        RECEIPT_ISSUED = "RECEIPT_ISSUED", "Receipt Issued"
+        RECEIPT_DELIVERY_FAILED = "RECEIPT_DELIVERY_FAILED", "Receipt Delivery Failed"
+
+        REFUND_REQUESTED = "REFUND_REQUESTED", "Refund Requested"
+        REFUND_APPROVED = "REFUND_APPROVED", "Refund Approved"
+        REFUND_REJECTED = "REFUND_REJECTED", "Refund Rejected"
+        REFUND_COMPLETED = "REFUND_COMPLETED", "Refund Completed"
+
+        PRIVACY_REQUEST_UPDATED = "PRIVACY_REQUEST_UPDATED", "Privacy Request Updated"
 
         FRAUD_ALERT_CREATED = "FRAUD_ALERT_CREATED", "Fraud Alert Created"
         SYSTEM_ALERT = "SYSTEM_ALERT", "System Alert"

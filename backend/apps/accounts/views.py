@@ -648,6 +648,18 @@ class DataRightsRequestListCreateAPIView(generics.ListCreateAPIView):
                 "request_type": request_record.request_type,
             },
         )
+        create_notification(
+            recipient=self.request.user,
+            notification_type=Notification.NotificationType.PRIVACY_REQUEST_UPDATED,
+            title="Privacy request received",
+            message=(
+                f"Your {request_record.get_request_type_display().lower()} request was received. "
+                "We will update its status through the Privacy & Data Rights center."
+            ),
+            target=request_record,
+            target_url="/user/privacy",
+            metadata={"data_rights_request_id": request_record.id},
+        )
 
 
 class AccountDataExportAPIView(APIView):

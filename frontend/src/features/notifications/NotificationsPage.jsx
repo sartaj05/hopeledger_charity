@@ -26,6 +26,8 @@ function NotificationsPage() {
   const [notifications, setNotifications] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [typeFilter, setTypeFilter] = useState("ALL");
+  const [notificationTypes, setNotificationTypes] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [actionLoadingKey, setActionLoadingKey] = useState("");
@@ -48,6 +50,10 @@ function NotificationsPage() {
         params.append("is_read", "true");
       }
 
+      if (typeFilter !== "ALL") {
+        params.append("notification_type", typeFilter);
+      }
+
       if (searchTerm.trim()) {
         params.append("search", searchTerm.trim());
       }
@@ -63,6 +69,7 @@ function NotificationsPage() {
         setNotifications(data);
       } else if (Array.isArray(data.results)) {
         setNotifications(data.results);
+        setNotificationTypes(data.notification_types || []);
       } else if (Array.isArray(data.notifications)) {
         setNotifications(data.notifications);
       } else {
@@ -82,7 +89,7 @@ function NotificationsPage() {
   useEffect(() => {
     fetchNotifications();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+  }, [statusFilter, typeFilter]);
 
   async function handleSearch(event) {
     event.preventDefault();
@@ -258,7 +265,7 @@ function NotificationsPage() {
       <section className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm">
         <form
           onSubmit={handleSearch}
-          className="grid gap-4 lg:grid-cols-[1fr_220px_140px]"
+          className="grid gap-4 lg:grid-cols-[1fr_200px_220px_140px]"
         >
           <div className="relative">
             <Search
@@ -283,6 +290,17 @@ function NotificationsPage() {
             <option value="ALL">All Notifications</option>
             <option value="UNREAD">Unread Only</option>
             <option value="READ">Read Only</option>
+          </select>
+
+          <select
+            value={typeFilter}
+            onChange={(event) => setTypeFilter(event.target.value)}
+            className="rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-slate-700 outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100"
+          >
+            <option value="ALL">All Notification Types</option>
+            {notificationTypes.map((type) => (
+              <option key={type.value} value={type.value}>{type.label}</option>
+            ))}
           </select>
 
           <button

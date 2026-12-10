@@ -1083,6 +1083,15 @@ class RefundRequestCreateAPIView(APIView):
             requester=request.user,
             reason=reason,
         )
+        create_notification(
+            recipient=request.user,
+            notification_type=Notification.NotificationType.REFUND_REQUESTED,
+            title="Refund request submitted",
+            message=f"Your refund request for donation {donation.transaction_id} is awaiting review.",
+            target=refund_request,
+            target_url="/user/donations",
+            metadata={"donation_id": donation.id, "refund_request_id": refund_request.id},
+        )
         create_audit_log(
             request=request,
             target=refund_request,
@@ -1139,6 +1148,22 @@ class CharityRefundRequestReviewAPIView(APIView):
         refund_request.charity_review_note = str(request.data.get("note", "")).strip()
         refund_request.charity_reviewed_at = timezone.now()
         refund_request.save(update_fields=["status", "charity_reviewer", "charity_review_note", "charity_reviewed_at", "updated_at"])
+        create_notification(
+            recipient=refund_request.requester,
+            notification_type=(
+                Notification.NotificationType.REFUND_APPROVED
+                if action == "approve"
+                else Notification.NotificationType.REFUND_REJECTED
+            ),
+            title="Refund request reviewed",
+            message=(
+                f"The receiving charity {action}d your refund request for "
+                f"donation {refund_request.donation.transaction_id}."
+            ),
+            target=refund_request,
+            target_url="/user/donations",
+            metadata={"refund_request_id": refund_request.id, "action": action},
+        )
         create_audit_log(
             request=request,
             target=refund_request,
@@ -1177,6 +1202,15 @@ class AdminRefundRequestDecisionAPIView(APIView):
             refund_request.admin_review_note = str(request.data.get("note", "")).strip()
             refund_request.admin_reviewed_at = timezone.now()
             refund_request.save(update_fields=["status", "admin_approver", "admin_review_note", "admin_reviewed_at", "updated_at"])
+            create_notification(
+                recipient=refund_request.requester,
+                notification_type=Notification.NotificationType.REFUND_REJECTED,
+                title="Refund request declined",
+                message=f"Your refund request for donation {refund_request.donation.transaction_id} was declined.",
+                target=refund_request,
+                target_url="/user/donations",
+                metadata={"refund_request_id": refund_request.id, "action": action},
+            )
             return Response({"refund_request": refund_request_data(refund_request)}, status=status.HTTP_200_OK)
         donation_charity = refund_request.donation.charity or getattr(refund_request.donation.campaign, "charity", None)
         if (
@@ -1211,7 +1245,7 @@ class AdminRefundRequestDecisionAPIView(APIView):
         )
         create_notification(
             recipient=donation.donor,
-            notification_type=Notification.NotificationType.SYSTEM_ALERT,
+            notification_type=Notification.NotificationType.REFUND_COMPLETED,
             title="Donation refunded",
             message=f"Your donation {donation.transaction_id} was refunded.",
             target=donation,

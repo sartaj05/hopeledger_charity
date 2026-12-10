@@ -10,6 +10,8 @@ from django.utils import timezone
 
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.help_requests.models import HelpRequest
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
 
 from .payment_modes import payment_order_extras, validate_live_payment
 from .models import (
@@ -630,6 +632,18 @@ def issue_tax_receipt_if_eligible(donation):
         ]
     )
     ensure_tax_compliance_record(donation)
+    create_notification(
+        recipient=donation.donor,
+        notification_type=Notification.NotificationType.RECEIPT_ISSUED,
+        title="Your donation receipt is ready",
+        message=(
+            f"Receipt {donation.tax_receipt_number} is available for donation "
+            f"{donation.transaction_id}. It will be delivered to your registered email."
+        ),
+        target=donation,
+        target_url="/user/donations",
+        metadata={"donation_id": donation.id, "receipt_number": donation.tax_receipt_number},
+    )
     return True
 
 

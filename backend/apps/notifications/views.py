@@ -25,6 +25,7 @@ class NotificationListAPIView(generics.ListAPIView):
 
         search = self.request.query_params.get("search", "").strip()
         is_read = self.request.query_params.get("is_read", "").strip()
+        notification_type = self.request.query_params.get("notification_type", "").strip()
         limit = self.request.query_params.get("limit", "").strip()
 
         if search:
@@ -41,6 +42,9 @@ class NotificationListAPIView(generics.ListAPIView):
         elif is_read == "false":
             queryset = queryset.filter(is_read=False)
 
+        if notification_type:
+            queryset = queryset.filter(notification_type=notification_type)
+
         if limit:
             try:
                 limit_value = int(limit)
@@ -52,6 +56,7 @@ class NotificationListAPIView(generics.ListAPIView):
 
     def list(self, request, *args, **kwargs):
         queryset = self.get_queryset()
+        notification_type = request.query_params.get("notification_type", "").strip()
 
         serializer = self.get_serializer(queryset, many=True)
 
@@ -66,6 +71,7 @@ class NotificationListAPIView(generics.ListAPIView):
                 "result_count": queryset.count(),
                 "is_read": request.query_params.get("is_read", ""),
                 "search_used": bool(request.query_params.get("search")),
+                "notification_type": notification_type,
             },
         )
 
@@ -78,6 +84,10 @@ class NotificationListAPIView(generics.ListAPIView):
             {
                 "message": "Notifications loaded successfully.",
                 "unread_count": unread_count,
+                "notification_types": [
+                    {"value": value, "label": label}
+                    for value, label in Notification.NotificationType.choices
+                ],
                 "results": serializer.data,
             },
             status=status.HTTP_200_OK,

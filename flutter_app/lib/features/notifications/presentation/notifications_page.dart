@@ -16,6 +16,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   final _searchController = TextEditingController();
   NotificationPageData? _data;
   NotificationFilter _filter = NotificationFilter.all;
+  String _notificationType = 'ALL';
   bool _loading = true;
   String? _error;
   String? _success;
@@ -43,7 +44,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     try {
       final data = await ref
           .read(notificationRepositoryProvider)
-          .load(search: _searchController.text, filter: _filter);
+          .load(
+            search: _searchController.text,
+            filter: _filter,
+            notificationType: _notificationType,
+          );
       if (!mounted) return;
       setState(() {
         _data = data;
@@ -196,9 +201,15 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                         _FilterCard(
                           searchController: _searchController,
                           filter: _filter,
+                          notificationType: _notificationType,
+                          notificationTypes: data?.notificationTypes ?? const [],
                           loading: _loading,
                           onFilterChanged: (filter) {
                             setState(() => _filter = filter);
+                            _loadNotifications();
+                          },
+                          onTypeChanged: (type) {
+                            setState(() => _notificationType = type);
                             _loadNotifications();
                           },
                           onSearch: _loadNotifications,
@@ -268,8 +279,11 @@ class _FilterCard extends StatelessWidget {
   const _FilterCard({
     required this.searchController,
     required this.filter,
+    required this.notificationType,
+    required this.notificationTypes,
     required this.loading,
     required this.onFilterChanged,
+    required this.onTypeChanged,
     required this.onSearch,
     required this.onRefresh,
     required this.onMarkAll,
@@ -279,8 +293,11 @@ class _FilterCard extends StatelessWidget {
 
   final TextEditingController searchController;
   final NotificationFilter filter;
+  final String notificationType;
+  final List<NotificationTypeOption> notificationTypes;
   final bool loading;
   final ValueChanged<NotificationFilter> onFilterChanged;
+  final ValueChanged<String> onTypeChanged;
   final VoidCallback onSearch;
   final VoidCallback onRefresh;
   final VoidCallback onMarkAll;
@@ -356,6 +373,19 @@ class _FilterCard extends StatelessWidget {
                           fields[1],
                         ],
                       );
+              },
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: notificationType,
+              decoration: const InputDecoration(labelText: 'Notification type'),
+              items: [
+                const DropdownMenuItem(value: 'ALL', child: Text('All types')),
+                for (final type in notificationTypes)
+                  DropdownMenuItem(value: type.value, child: Text(type.label)),
+              ],
+              onChanged: (value) {
+                if (value != null) onTypeChanged(value);
               },
             ),
             const SizedBox(height: 12),
