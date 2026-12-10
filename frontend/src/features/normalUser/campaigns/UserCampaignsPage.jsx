@@ -280,7 +280,7 @@ function DonateCampaignModal({
     amount: "",
     message: "",
     is_anonymous: false,
-    is_public: true,
+    is_public: false,
   });
 
   const [loading, setLoading] = useState(false);

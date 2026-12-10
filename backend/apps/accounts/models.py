@@ -156,6 +156,53 @@ class User(AbstractUser):
         return self.role == self.UserRole.SUPERADMIN
 
 
+class DataRightsRequest(models.Model):
+    class RequestType(models.TextChoices):
+        ACCESS = "ACCESS", "Access personal data"
+        EXPORT = "EXPORT", "Export personal data"
+        RECTIFICATION = "RECTIFICATION", "Correct personal data"
+        DELETE_ACCOUNT = "DELETE_ACCOUNT", "Delete account"
+        WITHDRAW_CONSENT = "WITHDRAW_CONSENT", "Withdraw consent"
+        COMPLAINT = "COMPLAINT", "Privacy complaint"
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        IN_PROGRESS = "IN_PROGRESS", "In progress"
+        COMPLETED = "COMPLETED", "Completed"
+        REJECTED = "REJECTED", "Rejected"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="data_rights_requests",
+        null=True,
+        blank=True,
+    )
+    requester_email = models.EmailField()
+    request_type = models.CharField(max_length=30, choices=RequestType.choices)
+    details = models.TextField(blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+        db_index=True,
+    )
+    resolution_notes = models.TextField(blank=True, default="")
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["request_type", "status", "created_at"]),
+            models.Index(fields=["requester_email", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.request_type} request from {self.requester_email}"
+
+
 class PhoneVerificationCode(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

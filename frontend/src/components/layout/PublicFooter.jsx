@@ -36,6 +36,18 @@ export default function PublicFooter() {
             <Link className="hover:text-blue-700" to="/register">
               Create account
             </Link>
+            <Link className="hover:text-blue-700" to="/legal/privacy">
+              Privacy
+            </Link>
+            <Link className="hover:text-blue-700" to="/legal/terms">
+              Terms
+            </Link>
+            <Link className="hover:text-blue-700" to="/legal/refunds">
+              Refunds
+            </Link>
+            <Link className="hover:text-blue-700" to="/legal/grievance">
+              Grievance
+            </Link>
           </div>
         </nav>
 

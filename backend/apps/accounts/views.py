@@ -27,7 +27,7 @@ from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAd
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
-from .models import PhoneVerificationCode, User
+from .models import DataRightsRequest, PhoneVerificationCode, User
 from .serializers import (
     LoginSerializer,
     PasswordChangeSerializer,
@@ -40,6 +40,7 @@ from .serializers import (
     SuperAdminUserListSerializer,
     CharityRegistrationTrackSerializer,
     PrivacySettingsSerializer,
+    DataRightsRequestSerializer,
     UserProfileSerializer,
 )
 
@@ -511,6 +512,84 @@ class PrivacySettingsAPIView(generics.RetrieveUpdateAPIView):
                 "privacy_policy_version": user.privacy_policy_version,
                 "policy_accepted": bool(user.privacy_policy_accepted_at),
             },
+        )
+
+
+class DataRightsRequestListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = DataRightsRequestSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return DataRightsRequest.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        request_record = serializer.save(
+            user=self.request.user,
+            requester_email=self.request.user.email,
+        )
+        if request_record.request_type == DataRightsRequest.RequestType.WITHDRAW_CONSENT:
+            self.request.user.marketing_opt_in = False
+            self.request.user.save(update_fields=["marketing_opt_in", "updated_at"])
+
+        create_audit_log(
+            request=self.request,
+            target=self.request.user,
+            action_type=AuditLog.ActionType.PROFILE_UPDATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=(
+                f"Data-rights request {request_record.request_type} was submitted "
+                f"by {self.request.user.email}."
+            ),
+            metadata={
+                "data_rights_request_id": request_record.id,
+                "request_type": request_record.request_type,
+            },
+        )
+        notify_superadmins(
+            notification_type=Notification.NotificationType.GENERAL,
+            title="New data-rights request",
+            message=(
+                f"{self.request.user.email} submitted a "
+                f"{request_record.get_request_type_display()} request."
+            ),
+            target=self.request.user,
+            target_url="/superadmin/support",
+            metadata={
+                "data_rights_request_id": request_record.id,
+                "request_type": request_record.request_type,
+            },
+        )
+
+
+class AccountDataExportAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from apps.donations.models import Donation
+        from apps.donations.serializers import DonationListSerializer
+
+        donations = Donation.objects.filter(donor=request.user).select_related(
+            "charity", "campaign", "help_request"
+        )
+        rights_requests = DataRightsRequest.objects.filter(user=request.user)
+        return Response(
+            {
+                "exported_at": timezone.now(),
+                "retention_days": settings.DATA_RETENTION_DAYS,
+                "profile": UserProfileSerializer(request.user).data,
+                "privacy": {
+                    "default_donation_anonymous": request.user.default_donation_anonymous,
+                    "marketing_opt_in": request.user.marketing_opt_in,
+                    "privacy_policy_version": request.user.privacy_policy_version,
+                    "privacy_policy_accepted_at": request.user.privacy_policy_accepted_at,
+                },
+                "donations": DonationListSerializer(donations, many=True).data,
+                "data_rights_requests": DataRightsRequestSerializer(
+                    rights_requests,
+                    many=True,
+                ).data,
+            },
+            status=status.HTTP_200_OK,
         )
 
 

@@ -10,6 +10,7 @@ import {
   LifeBuoy,
   Target,
   UserCircle,
+  ShieldCheck,
   X,
 } from "lucide-react";
 import { NavLink, useNavigate } from "react-router-dom";
@@ -35,6 +36,12 @@ const menuItems = [
     label: "Notifications",
     path: "/user/notifications",
     icon: Bell,
+    end: true,
+  },
+  {
+    label: "Privacy & Data Rights",
+    path: "/user/privacy",
+    icon: ShieldCheck,
     end: true,
   },
   {

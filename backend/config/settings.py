@@ -185,6 +185,10 @@ USE_I18N = True
 USE_TZ = True
 
 PRIVACY_POLICY_VERSION = config("PRIVACY_POLICY_VERSION", default="2026-12")
+DATA_RETENTION_DAYS = config("DATA_RETENTION_DAYS", default=2555, cast=int)
+PRIVACY_CONTACT_EMAIL = config("PRIVACY_CONTACT_EMAIL", default="privacy@hopeledger.local")
+GRIEVANCE_OFFICER_EMAIL = config("GRIEVANCE_OFFICER_EMAIL", default="grievance@hopeledger.local")
+LEGAL_LAST_UPDATED = config("LEGAL_LAST_UPDATED", default="2026-12-10")
 
 
 # Static and media files

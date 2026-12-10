@@ -8,7 +8,7 @@ from rest_framework import serializers
 
 from apps.common.file_validation import validate_image_file
 
-from .models import User, generate_charity_registration_number
+from .models import DataRightsRequest, User, generate_charity_registration_number
 
 
 from django.db import transaction
@@ -395,6 +395,10 @@ class PrivacySettingsSerializer(serializers.Serializer):
         required=False,
         write_only=True,
     )
+    withdraw_marketing_consent = serializers.BooleanField(
+        required=False,
+        write_only=True,
+    )
     privacy_policy_version = serializers.CharField(read_only=True)
     privacy_policy_accepted_at = serializers.DateTimeField(
         read_only=True,
@@ -416,6 +420,10 @@ class PrivacySettingsSerializer(serializers.Serializer):
                 setattr(instance, field, validated_data[field])
                 update_fields.append(field)
 
+        if validated_data.get("withdraw_marketing_consent"):
+            instance.marketing_opt_in = False
+            update_fields.append("marketing_opt_in")
+
         if validated_data.get("accept_current_policy"):
             instance.privacy_policy_version = settings.PRIVACY_POLICY_VERSION
             instance.privacy_policy_accepted_at = timezone.now()
@@ -426,6 +434,32 @@ class PrivacySettingsSerializer(serializers.Serializer):
         if update_fields:
             instance.save(update_fields=[*update_fields, "updated_at"])
         return instance
+
+
+class DataRightsRequestSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = DataRightsRequest
+        fields = (
+            "id",
+            "request_type",
+            "details",
+            "status",
+            "resolution_notes",
+            "resolved_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "status",
+            "resolution_notes",
+            "resolved_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_details(self, value):
+        return value.strip()
         
         
 from rest_framework import serializers

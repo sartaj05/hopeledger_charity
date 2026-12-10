@@ -91,6 +91,42 @@ class AccountApiTests(APITestCase):
         self.assertEqual(response.data["privacy_policy_version"], "2026-12")
         self.assertIsNotNone(user.privacy_policy_accepted_at)
 
+    def test_user_can_submit_data_rights_request_and_withdraw_consent(self):
+        user = User.objects.create_user(
+            email="rights@example.com",
+            username="rights-user",
+            password="StrongPass123!",
+            marketing_opt_in=True,
+            is_active=True,
+            is_verified=True,
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.post(
+            reverse("accounts:data_rights"),
+            {
+                "request_type": "DELETE_ACCOUNT",
+                "details": "Please review my account deletion request.",
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["status"], "OPEN")
+
+        response = self.client.post(
+            reverse("accounts:data_rights"),
+            {"request_type": "WITHDRAW_CONSENT"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        user.refresh_from_db()
+        self.assertFalse(user.marketing_opt_in)
+
+        response = self.client.get(reverse("accounts:data_export"))
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["retention_days"], 2555)
+        self.assertEqual(len(response.data["data_rights_requests"]), 2)
+
     def test_changing_phone_number_clears_previous_verification(self):
         user = User.objects.create_user(
             email="phone-change@example.com",

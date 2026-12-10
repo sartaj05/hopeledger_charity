@@ -112,7 +112,7 @@ class Donation(TimeStampedModel):
     )
 
     is_anonymous = models.BooleanField(default=False)
-    is_public = models.BooleanField(default=True)
+    is_public = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "Donation"
@@ -275,7 +275,7 @@ class RecurringDonation(TimeStampedModel):
     )
 
     is_anonymous = models.BooleanField(default=False)
-    is_public = models.BooleanField(default=True)
+    is_public = models.BooleanField(default=False)
     message = models.TextField(blank=True, default="")
 
     gateway_plan_id = models.CharField(max_length=255, blank=True, default="")
@@ -492,7 +492,7 @@ class PublicLedgerEntry(TimeStampedModel):
     amount = models.DecimalField(max_digits=12, decimal_places=2)
     donated_at = models.DateTimeField()
 
-    is_public = models.BooleanField(default=True)
+    is_public = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = "Public Ledger Entry"

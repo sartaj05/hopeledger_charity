@@ -10,6 +10,7 @@ import RequestPasswordResetPage from "../features/auth/RequestPasswordResetPage"
 import ResetPasswordPage from "../features/auth/ResetPasswordPage";
 import PublicLedgerPage from "../features/public/PublicLedgerPage";
 import PublicCampaignDetailPage from "../features/public/PublicCampaignDetailPage";
+import LegalPage from "../features/public/LegalPage";
 
 const CreateCharityCampaignPage = lazy(() => import("../features/charity/campaigns/CreateCharityCampaignPage"));
 const CharityCampaignsPage = lazy(() => import("../features/charity/campaigns/CharityCampaignsPage"));
@@ -23,6 +24,7 @@ const DonateCharitiesPage = lazy(() => import("../features/normalUser/charities/
 const UserCampaignsPage = lazy(() => import("../features/normalUser/campaigns/UserCampaignsPage"));
 const UserDashboardPage = lazy(() => import("../features/normalUser/dashboard/UserDashboardPage"));
 const ProfilePage = lazy(() => import("../features/profile/ProfilePage"));
+const PrivacyRightsPage = lazy(() => import("../features/profile/PrivacyRightsPage"));
 const MyDonationHistoryPage = lazy(() => import("../features/normalUser/donations/MyDonationHistoryPage"));
 const CreateHelpRequestPage = lazy(() => import("../features/normalUser/helpRequests/CreateHelpRequestPage"));
 const MyHelpRequestsPage = lazy(() => import("../features/normalUser/helpRequests/MyHelpRequestsPage"));
@@ -70,6 +72,7 @@ function AppRoutes() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/ledger" element={<PublicLedgerPage />} />
       <Route path="/campaigns/:campaignId" element={<PublicCampaignDetailPage />} />
+      <Route path="/legal/:slug" element={<LegalPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<RequestPasswordResetPage />} />
@@ -81,6 +84,7 @@ function AppRoutes() {
           <Route index element={<Navigate to="/user/dashboard" replace />} />
           <Route path="dashboard" element={<UserDashboardPage />} />
           <Route path="profile" element={<ProfilePage />} />
+          <Route path="privacy" element={<PrivacyRightsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
 
           <Route path="campaigns" element={<UserCampaignsPage />} />

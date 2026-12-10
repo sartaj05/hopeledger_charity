@@ -49,7 +49,7 @@ class DonationCreateSerializer(serializers.Serializer):
         allow_null=True,
         default=None,
     )
-    is_public = serializers.BooleanField(default=True)
+    is_public = serializers.BooleanField(default=False)
     donor_pan_number = serializers.CharField(required=False, allow_blank=True, write_only=True)
 
     def validate_donor_pan_number(self, value):

@@ -40,6 +40,8 @@ import '../features/notifications/presentation/notifications_page.dart';
 import '../features/profile/presentation/profile_page.dart';
 import '../features/shell/presentation/role_home_page.dart';
 import '../features/settings/presentation/language_settings_page.dart';
+import '../features/settings/presentation/legal_page.dart';
+import '../features/settings/presentation/privacy_rights_page.dart';
 
 bool isSuperAdminOnlyPath(String location) =>
     location.startsWith('/superadmin/fraud') ||
@@ -156,6 +158,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const ImpactReportPage(),
       ),
       GoRoute(
+        path: '/legal/:slug',
+        builder: (context, state) => LegalPage(
+          slug: state.pathParameters['slug'] ?? 'privacy',
+        ),
+      ),
+      GoRoute(
         path: '/language',
         builder: (context, state) => const LanguageSettingsPage(),
       ),
@@ -192,6 +200,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/user/profile',
         builder: (context, state) => const ProfilePage(),
+      ),
+      GoRoute(
+        path: '/user/privacy',
+        builder: (context, state) => const PrivacyRightsPage(),
       ),
       GoRoute(
         path: '/user/notifications',

@@ -161,6 +161,18 @@ class _HeroCopy extends StatelessWidget {
             icon: const Icon(Icons.insights_outlined),
             label: Text(l10n.t('see_impact_report')),
           ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => context.go('/legal/privacy'),
+            icon: const Icon(Icons.privacy_tip_outlined),
+            label: const Text('Privacy notice'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => context.go('/legal/grievance'),
+            icon: const Icon(Icons.support_agent_outlined),
+            label: const Text('Grievance support'),
+          ),
         ],
       ),
     );

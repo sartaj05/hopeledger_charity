@@ -31,6 +31,11 @@ class DonorDashboardPage extends ConsumerWidget {
                   label: l10n.t('profile_settings'),
                   icon: Icons.account_circle_outlined,
                 ),
+                const WorkspaceMenuEntry(
+                  value: '/user/privacy',
+                  label: 'Privacy & data rights',
+                  icon: Icons.privacy_tip_outlined,
+                ),
                 WorkspaceMenuEntry(
                   value: '/user/notifications',
                   label: l10n.t('notifications'),
@@ -84,6 +89,11 @@ class DonorDashboardPage extends ConsumerWidget {
               tooltip: l10n.t('profile_settings'),
               onPressed: () => context.go('/user/profile'),
               icon: const Icon(Icons.account_circle_outlined),
+            ),
+            IconButton(
+              tooltip: 'Privacy & data rights',
+              onPressed: () => context.go('/user/privacy'),
+              icon: const Icon(Icons.privacy_tip_outlined),
             ),
             IconButton(
               tooltip: l10n.t('notifications'),
