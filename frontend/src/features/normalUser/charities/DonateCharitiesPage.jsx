@@ -17,10 +17,15 @@ import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 import { getCurrentUser } from "../../../utils/authStorage";
 import { startRazorpayDonation } from "../../payments/startRazorpayDonation";
-
-const canUseMockPayments = import.meta.env.DEV;
+import { usePaymentCapabilities } from "../../payments/usePaymentCapabilities";
 
 function DonateCharitiesPage() {
+  const {
+    capabilities,
+    canUseMockPayments,
+    loading: paymentCapabilitiesLoading,
+    supports,
+  } = usePaymentCapabilities();
   const [charities, setCharities] = useState([]);
   const [selectedCharity, setSelectedCharity] = useState(null);
 
@@ -100,6 +105,8 @@ function DonateCharitiesPage() {
     return <LoadingSpinner text="Loading approved charities..." />;
   }
 
+  const canDonate = supports("CHARITY");
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -114,8 +121,13 @@ function DonateCharitiesPage() {
 
           <p className="mt-2 text-sm text-slate-500">
             Donate directly to SuperAdmin-approved charity organizations using{" "}
-            {canUseMockPayments ? "mock payment or " : ""}Razorpay test payment.
+            {canUseMockPayments ? "mock payment." : "Razorpay."}
           </p>
+          {!paymentCapabilitiesLoading && !canDonate && (
+            <p className="mt-2 text-sm font-semibold text-amber-700">
+              {capabilities.message}
+            </p>
+          )}
         </div>
 
         <button
@@ -189,6 +201,7 @@ function DonateCharitiesPage() {
             <CharityCard
               key={charity.id}
               charity={charity}
+              canDonate={canDonate}
               onDonateClick={setSelectedCharity}
             />
           ))}
@@ -197,6 +210,8 @@ function DonateCharitiesPage() {
 
       <DonateCharityModal
         charity={selectedCharity}
+        canDonate={canDonate}
+        canUseMockPayments={canUseMockPayments}
         onClose={() => setSelectedCharity(null)}
         onSuccess={handleDonationSuccess}
       />
@@ -204,7 +219,7 @@ function DonateCharitiesPage() {
   );
 }
 
-function CharityCard({ charity, onDonateClick }) {
+function CharityCard({ charity, canDonate, onDonateClick }) {
   const canReceiveDonations =
     charity.can_receive_donations === undefined
       ? true
@@ -277,17 +292,27 @@ function CharityCard({ charity, onDonateClick }) {
       <button
         type="button"
         onClick={() => onDonateClick(charity)}
-        disabled={!canReceiveDonations}
+        disabled={!canReceiveDonations || !canDonate}
         className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
       >
-        {canReceiveDonations ? "Donate to Charity" : "Donation Closed"}
+        {!canDonate
+          ? "Payments Unavailable"
+          : canReceiveDonations
+          ? "Donate to Charity"
+          : "Donation Closed"}
         <ArrowRight size={16} />
       </button>
     </div>
   );
 }
 
-function DonateCharityModal({ charity, onClose, onSuccess }) {
+function DonateCharityModal({
+  charity,
+  canDonate,
+  canUseMockPayments,
+  onClose,
+  onSuccess,
+}) {
   const [formData, setFormData] = useState({
     amount: "",
     message: "",
@@ -432,6 +457,9 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (!canDonate) {
+              return;
+            }
             if (canUseMockPayments) {
               handleMockDonation(event);
             } else {
@@ -443,6 +471,12 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
           {error && (
             <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
               {error}
+            </div>
+          )}
+
+          {!canDonate && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+              Payments are unavailable for this deployment.
             </div>
           )}
 
@@ -517,7 +551,7 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
             {canUseMockPayments && (
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !canDonate}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-4 text-sm font-bold text-white hover:bg-slate-800 disabled:bg-slate-400"
               >
                 {loading ? (
@@ -536,7 +570,7 @@ function DonateCharityModal({ charity, onClose, onSuccess }) {
 
             <button
               type="button"
-              disabled={loading || !formData.amount}
+              disabled={loading || !formData.amount || !canDonate}
               onClick={handleRazorpayDonation}
               className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
             >

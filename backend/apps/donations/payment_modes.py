@@ -39,11 +39,21 @@ def payment_capabilities():
         }
 
     if mode == merchant_mode:
+        mock_enabled = bool(
+            getattr(settings, "DEBUG", False)
+            and not getattr(settings, "PAYMENT_MERCHANT_SETTLEMENT_ENABLED", False)
+        )
         return {
             "mode": mode,
-            "live_enabled": True,
-            "mock_enabled": False,
-            "supported_one_time_types": ["CHARITY", "CAMPAIGN"],
+            "live_enabled": bool(
+                getattr(settings, "PAYMENT_MERCHANT_SETTLEMENT_ENABLED", False)
+            ),
+            "mock_enabled": mock_enabled,
+            "supported_one_time_types": (
+                ["CHARITY", "CAMPAIGN", "HELP_REQUEST"]
+                if mock_enabled
+                else ["CHARITY", "CAMPAIGN"]
+            ),
             "recurring_enabled": False,
             "message": (
                 "One-time donations are available only for approved charities "

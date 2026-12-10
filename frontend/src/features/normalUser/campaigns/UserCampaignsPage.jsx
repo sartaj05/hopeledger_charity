@@ -16,10 +16,15 @@ import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 import { getCurrentUser } from "../../../utils/authStorage";
 import { startRazorpayDonation } from "../../payments/startRazorpayDonation";
-
-const canUseMockPayments = import.meta.env.DEV;
+import { usePaymentCapabilities } from "../../payments/usePaymentCapabilities";
 
 function UserCampaignsPage() {
+  const {
+    capabilities,
+    canUseMockPayments,
+    loading: paymentCapabilitiesLoading,
+    supports,
+  } = usePaymentCapabilities();
   const [campaigns, setCampaigns] = useState([]);
   const [selectedCampaign, setSelectedCampaign] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -85,6 +90,8 @@ function UserCampaignsPage() {
     return <LoadingSpinner text="Loading public campaigns..." />;
   }
 
+  const canDonate = supports("CAMPAIGN");
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -99,8 +106,13 @@ function UserCampaignsPage() {
 
           <p className="mt-2 text-sm text-slate-500">
             Donate to SuperAdmin-approved campaigns using{" "}
-            {canUseMockPayments ? "mock payment or " : ""}Razorpay test payment.
+            {canUseMockPayments ? "mock payment." : "Razorpay."}
           </p>
+          {!paymentCapabilitiesLoading && !canDonate && (
+            <p className="mt-2 text-sm font-semibold text-amber-700">
+              {capabilities.message}
+            </p>
+          )}
         </div>
 
         <button
@@ -161,6 +173,7 @@ function UserCampaignsPage() {
             <CampaignCard
               key={campaign.id}
               campaign={campaign}
+              canDonate={canDonate}
               onDonateClick={setSelectedCampaign}
             />
           ))}
@@ -169,6 +182,8 @@ function UserCampaignsPage() {
 
       <DonateCampaignModal
         campaign={selectedCampaign}
+        canDonate={canDonate}
+        canUseMockPayments={canUseMockPayments}
         onClose={() => setSelectedCampaign(null)}
         onSuccess={handleDonationSuccess}
       />
@@ -176,7 +191,7 @@ function UserCampaignsPage() {
   );
 }
 
-function CampaignCard({ campaign, onDonateClick }) {
+function CampaignCard({ campaign, canDonate, onDonateClick }) {
   const goalAmount = Number(campaign.goal_amount || 0);
   const receivedAmount = Number(
     campaign.received_amount || campaign.collected_amount || 0
@@ -235,9 +250,10 @@ function CampaignCard({ campaign, onDonateClick }) {
       <button
         type="button"
         onClick={() => onDonateClick(campaign)}
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800"
+        disabled={!canDonate}
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
       >
-        Donate to Campaign
+        {canDonate ? "Donate to Campaign" : "Payments Unavailable"}
         <ArrowRight size={16} />
       </button>
       <a
@@ -253,7 +269,13 @@ function CampaignCard({ campaign, onDonateClick }) {
   );
 }
 
-function DonateCampaignModal({ campaign, onClose, onSuccess }) {
+function DonateCampaignModal({
+  campaign,
+  canDonate,
+  canUseMockPayments,
+  onClose,
+  onSuccess,
+}) {
   const [formData, setFormData] = useState({
     amount: "",
     message: "",
@@ -396,6 +418,9 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (!canDonate) {
+              return;
+            }
             if (canUseMockPayments) {
               handleMockDonation(event);
             } else {
@@ -407,6 +432,12 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
           {error && (
             <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
               {error}
+            </div>
+          )}
+
+          {!canDonate && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+              Payments are unavailable for this deployment.
             </div>
           )}
 
@@ -481,7 +512,7 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
             {canUseMockPayments && (
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !canDonate}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-4 text-sm font-bold text-white hover:bg-slate-800 disabled:bg-slate-400"
               >
                 {loading ? (
@@ -500,7 +531,7 @@ function DonateCampaignModal({ campaign, onClose, onSuccess }) {
 
             <button
               type="button"
-              disabled={loading || !formData.amount}
+              disabled={loading || !formData.amount || !canDonate}
               onClick={handleRazorpayDonation}
               className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
             >

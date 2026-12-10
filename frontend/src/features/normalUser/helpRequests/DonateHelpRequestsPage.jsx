@@ -16,10 +16,15 @@ import axiosInstance from "../../../api/axiosInstance";
 import LoadingSpinner from "../../../components/common/LoadingSpinner";
 import { getCurrentUser } from "../../../utils/authStorage";
 import { startRazorpayDonation } from "../../payments/startRazorpayDonation";
-
-const canUseMockPayments = import.meta.env.DEV;
+import { usePaymentCapabilities } from "../../payments/usePaymentCapabilities";
 
 function DonateHelpRequestsPage() {
+  const {
+    capabilities,
+    canUseMockPayments,
+    loading: paymentCapabilitiesLoading,
+    supports,
+  } = usePaymentCapabilities();
   const [helpRequests, setHelpRequests] = useState([]);
   const [selectedRequest, setSelectedRequest] = useState(null);
 
@@ -100,6 +105,22 @@ function DonateHelpRequestsPage() {
     return <LoadingSpinner text="Loading verified help requests..." />;
   }
 
+  const canDonate = supports("HELP_REQUEST");
+
+  if (!paymentCapabilitiesLoading && !canDonate) {
+    return (
+      <section className="rounded-3xl border border-amber-200 bg-amber-50 p-10 text-center shadow-sm">
+        <h1 className="text-2xl font-bold text-amber-950">
+          Help-request payments are unavailable
+        </h1>
+        <p className="mx-auto mt-3 max-w-xl text-sm leading-7 text-amber-800">
+          HopeLedger can only route live donations to onboarded charity merchants.{" "}
+          {capabilities.message}
+        </p>
+      </section>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -114,7 +135,7 @@ function DonateHelpRequestsPage() {
 
           <p className="mt-2 text-sm text-slate-500">
             Donate directly to SuperAdmin-verified help requests using{" "}
-            {canUseMockPayments ? "mock payment or " : ""}Razorpay test payment.
+            {canUseMockPayments ? "mock payment." : "Razorpay."}
           </p>
         </div>
 
@@ -189,6 +210,7 @@ function DonateHelpRequestsPage() {
             <HelpRequestCard
               key={request.id}
               helpRequest={request}
+              canDonate={canDonate}
               onDonateClick={setSelectedRequest}
             />
           ))}
@@ -197,6 +219,8 @@ function DonateHelpRequestsPage() {
 
       <DonateHelpRequestModal
         helpRequest={selectedRequest}
+        canDonate={canDonate}
+        canUseMockPayments={canUseMockPayments}
         onClose={() => setSelectedRequest(null)}
         onSuccess={handleDonationSuccess}
       />
@@ -204,7 +228,7 @@ function DonateHelpRequestsPage() {
   );
 }
 
-function HelpRequestCard({ helpRequest, onDonateClick }) {
+function HelpRequestCard({ helpRequest, canDonate, onDonateClick }) {
   const requiredAmount = Number(helpRequest.required_amount || 0);
   const receivedAmount = Number(helpRequest.received_amount || 0);
 
@@ -283,17 +307,27 @@ function HelpRequestCard({ helpRequest, onDonateClick }) {
       <button
         type="button"
         onClick={() => onDonateClick(helpRequest)}
-        disabled={!canReceiveDonations}
+        disabled={!canReceiveDonations || !canDonate}
         className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:bg-slate-300"
       >
-        {canReceiveDonations ? "Donate to Help Request" : "Donation Closed"}
+        {!canDonate
+          ? "Payments Unavailable"
+          : canReceiveDonations
+          ? "Donate to Help Request"
+          : "Donation Closed"}
         <ArrowRight size={16} />
       </button>
     </div>
   );
 }
 
-function DonateHelpRequestModal({ helpRequest, onClose, onSuccess }) {
+function DonateHelpRequestModal({
+  helpRequest,
+  canDonate,
+  canUseMockPayments,
+  onClose,
+  onSuccess,
+}) {
   const [formData, setFormData] = useState({
     amount: "",
     message: "",
@@ -438,6 +472,9 @@ function DonateHelpRequestModal({ helpRequest, onClose, onSuccess }) {
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (!canDonate) {
+              return;
+            }
             if (canUseMockPayments) {
               handleMockDonation(event);
             } else {
@@ -449,6 +486,12 @@ function DonateHelpRequestModal({ helpRequest, onClose, onSuccess }) {
           {error && (
             <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
               {error}
+            </div>
+          )}
+
+          {!canDonate && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+              Payments are unavailable for this deployment.
             </div>
           )}
 
@@ -523,7 +566,7 @@ function DonateHelpRequestModal({ helpRequest, onClose, onSuccess }) {
             {canUseMockPayments && (
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || !canDonate}
                 className="flex w-full items-center justify-center gap-2 rounded-full bg-slate-950 px-5 py-4 text-sm font-bold text-white hover:bg-slate-800 disabled:bg-slate-400"
               >
                 {loading ? (
@@ -542,7 +585,7 @@ function DonateHelpRequestModal({ helpRequest, onClose, onSuccess }) {
 
             <button
               type="button"
-              disabled={loading || !formData.amount}
+              disabled={loading || !formData.amount || !canDonate}
               onClick={handleRazorpayDonation}
               className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-700 px-5 py-4 text-sm font-bold text-white hover:bg-blue-800 disabled:bg-blue-300"
             >

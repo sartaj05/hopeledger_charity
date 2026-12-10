@@ -14,6 +14,15 @@ class PaymentRepository {
 
   final ApiClient _apiClient;
 
+  Future<PaymentCapabilities> loadCapabilities() async {
+    try {
+      final response = await _apiClient.dio.get('/donations/payment-capabilities/');
+      return PaymentCapabilities.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw PaymentFailure(_messageFromDio(error));
+    }
+  }
+
   Future<RazorpayOrder> createCampaignOrder({
     required int campaignId,
     required double amount,
@@ -94,6 +103,51 @@ class PaymentRepository {
       throw PaymentFailure(_messageFromDio(error));
     }
   }
+}
+
+class PaymentCapabilities {
+  const PaymentCapabilities({
+    required this.mode,
+    required this.liveEnabled,
+    required this.mockEnabled,
+    required this.supportedOneTimeTypes,
+    required this.recurringEnabled,
+    required this.message,
+  });
+
+  factory PaymentCapabilities.fromJson(Map<String, dynamic> json) {
+    return PaymentCapabilities(
+      mode: '${json['mode'] ?? 'DEMO_ONLY'}',
+      liveEnabled: json['live_enabled'] == true,
+      mockEnabled: json['mock_enabled'] == true,
+      supportedOneTimeTypes: (json['supported_one_time_types'] is List
+              ? json['supported_one_time_types'] as List
+              : const <dynamic>[])
+          .map((value) => '$value')
+          .toSet(),
+      recurringEnabled: json['recurring_enabled'] == true,
+      message: '${json['message'] ?? 'Payments are unavailable.'}',
+    );
+  }
+
+  static const safeDefault = PaymentCapabilities(
+    mode: 'DEMO_ONLY',
+    liveEnabled: false,
+    mockEnabled: false,
+    supportedOneTimeTypes: <String>{},
+    recurringEnabled: false,
+    message: 'Payments are unavailable until the deployment is configured.',
+  );
+
+  final String mode;
+  final bool liveEnabled;
+  final bool mockEnabled;
+  final Set<String> supportedOneTimeTypes;
+  final bool recurringEnabled;
+  final String message;
+
+  bool supports(String donationType) =>
+      supportedOneTimeTypes.contains(donationType);
 }
 
 class PaymentFailure implements Exception {

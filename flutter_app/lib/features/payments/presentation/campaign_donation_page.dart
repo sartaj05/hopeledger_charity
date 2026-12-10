@@ -40,16 +40,19 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
   String? _error;
   String? _statusMessage;
   bool _loading = true;
+  bool _paymentCapabilitiesLoading = true;
   bool _submitting = false;
   bool _isAnonymous = false;
-  bool _isPublic = true;
+  bool _isPublic = false;
   bool _isRecurring = false;
   String _frequency = 'MONTHLY';
+  PaymentCapabilities _paymentCapabilities = PaymentCapabilities.safeDefault;
 
   @override
   void initState() {
     super.initState();
     _gateway = RazorpayGateway();
+    _loadPaymentCapabilities();
     _campaign = widget.initialCampaign;
     if (_campaign != null) {
       _loading = false;
@@ -85,11 +88,38 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
     }
   }
 
+  Future<void> _loadPaymentCapabilities() async {
+    try {
+      final capabilities = await ref
+          .read(paymentRepositoryProvider)
+          .loadCapabilities();
+      if (!mounted) return;
+      setState(() {
+        _paymentCapabilities = capabilities;
+        _paymentCapabilitiesLoading = false;
+        if (!capabilities.recurringEnabled) {
+          _isRecurring = false;
+        }
+      });
+    } on PaymentFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _paymentCapabilitiesLoading = false;
+        _error = error.message;
+      });
+    }
+  }
+
   Future<void> _startPayment() async {
     if (!_formKey.currentState!.validate()) return;
     final campaign = _campaign;
     final user = ref.read(authControllerProvider).user;
     if (campaign == null || user == null || kIsWeb) return;
+
+    if (!_paymentCapabilities.supports('CAMPAIGN')) {
+      setState(() => _error = _paymentCapabilities.message);
+      return;
+    }
 
     final amount = double.parse(_amountController.text.trim());
     if (_isRecurring) {
@@ -159,6 +189,10 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
     required AuthUser user,
     required double amount,
   }) async {
+    if (!_paymentCapabilities.recurringEnabled) {
+      setState(() => _error = _paymentCapabilities.message);
+      return;
+    }
     setState(() {
       _submitting = true;
       _statusMessage = 'Preparing recurring authorization...';
@@ -361,6 +395,23 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                       ),
                     ),
                   if (kIsWeb) const SizedBox(height: 16),
+                  if (_paymentCapabilitiesLoading)
+                    const LinearProgressIndicator(),
+                  if (!_paymentCapabilitiesLoading &&
+                      !_paymentCapabilities.supports('CAMPAIGN'))
+                    Card(
+                      color: Colors.amber.shade50,
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
+                        child: Text(
+                          _paymentCapabilities.message,
+                          style: TextStyle(color: Colors.amber.shade900),
+                        ),
+                      ),
+                    ),
+                  if (!_paymentCapabilitiesLoading &&
+                      !_paymentCapabilities.supports('CAMPAIGN'))
+                    const SizedBox(height: 16),
                   TextFormField(
                     controller: _amountController,
                     enabled: receipt == null,
@@ -381,17 +432,26 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    value: _isRecurring,
-                    onChanged: receipt == null && !kIsWeb
-                        ? (value) => setState(() => _isRecurring = value)
-                        : null,
-                    title: const Text('Make this a recurring donation'),
-                    subtitle: const Text(
-                      'Authorize a secure automatic contribution to this campaign.',
+                  if (_paymentCapabilities.recurringEnabled)
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      value: _isRecurring,
+                      onChanged: receipt == null && !kIsWeb
+                          ? (value) => setState(() => _isRecurring = value)
+                          : null,
+                      title: const Text('Make this a recurring donation'),
+                      subtitle: const Text(
+                        'Authorize a secure automatic contribution to this campaign.',
+                      ),
+                    )
+                  else
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 8),
+                      child: Text(
+                        'Recurring donations are unavailable for the active settlement model.',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                     ),
-                  ),
                   if (_isRecurring) ...[
                     DropdownButtonFormField<String>(
                       initialValue: _frequency,
@@ -495,7 +555,11 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                   ],
                   const SizedBox(height: 18),
                   FilledButton.icon(
-                    onPressed: receipt == null && !_submitting && !kIsWeb
+                    onPressed: receipt == null &&
+                            !_submitting &&
+                            !kIsWeb &&
+                            !_paymentCapabilitiesLoading &&
+                            _paymentCapabilities.supports('CAMPAIGN')
                         ? _startPayment
                         : null,
                     icon: _submitting
@@ -508,6 +572,8 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                     label: Text(
                       _submitting
                           ? 'Processing...'
+                          : !_paymentCapabilities.supports('CAMPAIGN')
+                          ? 'Payments unavailable'
                           : _isRecurring
                           ? 'Start recurring donation'
                           : 'Pay with Razorpay',
@@ -515,7 +581,7 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    _isRecurring
+                    _isRecurring && _paymentCapabilities.recurringEnabled
                         ? 'You can pause or cancel recurring donations from your donor workspace.'
                         : 'You will return to this screen after HopeLedger verifies the payment.',
                     textAlign: TextAlign.center,
