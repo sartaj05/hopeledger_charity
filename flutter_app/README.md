@@ -26,7 +26,7 @@ PostgreSQL port. For an Android emulator, use
 
 ## Current milestone
 
-The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, help-request, public-charity, public-campaign, payment, ledger, charity-profile, verification-document, charity-campaign, administration, release-readiness, payment-recovery, impact-reporting, recurring-donation, multilingual, push-notification, saved-charity, donation-reminder, automated-tax-receipt, campaign-impact-update, campaign-update-subscription, public-campaign-sharing, and reviewer-sla milestones include:
+The foundation, authentication, session, role-shell, donor-dashboard, profile, notification, help-request, public-charity, public-campaign, payment, ledger, charity-profile, verification-document, charity-campaign, administration, release-readiness, payment-recovery, impact-reporting, recurring-donation, multilingual, push-notification, saved-charity, donation-reminder, automated-tax-receipt, campaign-impact-update, campaign-update-subscription, public-campaign-sharing, reviewer-sla, and bulk-review milestones include:
 
 - Material 3 theme and responsive landing screen.
 - GoRouter navigation for the landing and sign-in routes.
@@ -90,6 +90,8 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
   campaign sharing metadata returned by the public API.
 - View reviewer SLA queues, filter by review target type, assign pending work
   to the current reviewer, see overdue state, and complete assignments.
+- Select mixed pending review records and approve or reject them in bulk with
+  per-record validation and required rejection reasons.
 - Widget and model tests for the first two milestones.
 
 Public impact reporting, recurring donations, multilingual support, and push
@@ -118,6 +120,7 @@ configuration and the deployment secrets described below.
 18. Campaign update subscriptions and beneficiary notifications.
 19. Public campaign sharing and social previews.
 20. Reviewer assignment and SLA queues.
+21. Bulk approval and rejection actions.
 
 The Flutter app consumes the same backend contracts; it does not create a second database
 or duplicate Django business rules.

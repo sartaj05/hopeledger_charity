@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-10<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `dbec47d feat: add Flutter reviewer SLA queue`
+Latest roadmap feature commit: `5ca484a feat: add bulk review actions`
 
 ## 1. Project purpose
 
@@ -83,6 +83,7 @@ These milestones are complete in `flutter_app/`:
 | 23k | Beneficiary campaign update subscriptions and notifications | Done | `70b56ca` |
 | 23l | Public campaign sharing and social previews | Done | `bdfe617` |
 | 23m | Reviewer assignment and SLA queues | Done | `1393ba5`, `dbec47d` |
+| 23n | Bulk approval and rejection actions | Done | `5ca484a` |
 
 ### What the current Flutter app can do
 
@@ -146,6 +147,7 @@ These milestones are complete in `flutter_app/`:
 - Let normal users follow active public campaigns, manage push preferences, and receive in-app/push notifications when new impact updates are published.
 - Share public campaigns through canonical frontend URLs with Open Graph/Twitter metadata and crawler-friendly preview responses.
 - Assign pending charity, campaign, and help-request reviews to verification staff with due dates, priorities, queue filters, and overdue visibility.
+- Approve or reject up to 50 mixed pending review records in one auditable request with per-record validation, notifications, and queue completion.
 - Save unfinished help-request and charity-campaign drafts locally for offline-safe recovery.
 - Queue retryable push-device registration requests with bounded backoff and flush them when the app resumes.
 - Route push notification action links only to approved in-app paths and retain a bounded local crash-event buffer for operational collection.
@@ -226,13 +228,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 23k | Beneficiary campaign update subscriptions and notifications | Done (`70b56ca`) |
 | 23l | Public campaign sharing and social previews | Done (`bdfe617`) |
 | 23m | Reviewer assignment and SLA queues | Done (`1393ba5`, `dbec47d`) |
+| 23n | Bulk approval and rejection actions | Done (`5ca484a`) |
 
-### Recommended next update: bulk approval and rejection actions
+### Recommended next update: configurable fraud rules, reviewer case notes, and appeals
 
-Review queues now materialize pending records, support reviewer ownership,
-priorities, due dates, queue filters, and overdue state in both Django and
-Flutter. The next update should add safe bulk approve/reject actions with
-per-record validation and audit trails.
+Reviewers can now select mixed pending records and approve or reject them in
+one request. Each record still validates independently, produces its own audit
+and notification events, and requires a rejection reason. The next update
+should make fraud rules configurable and add durable case notes and appeals.
 
 ## 5. Existing backend and web capabilities
 

@@ -150,6 +150,13 @@ priority, notes, and completion state. Use the queue detail endpoint to update
 assignment state; overdue items should be included in operational review
 reports and escalation alerts.
 
+The bulk action endpoint is `/api/audit/review-queue/bulk-action/`. Send an
+`APPROVE` or `REJECT` action with up to 50 `{target_type, target_id}` items.
+Rejections require a reason for every item. The response reports successes and
+failures separately; a failed item does not roll back other valid items, and
+each successful item receives its own audit record, owner notification, and
+completed review assignment.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 
