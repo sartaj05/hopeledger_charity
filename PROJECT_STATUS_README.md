@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-10<br>
 Current branch: `main`<br>
-Latest feature commit: `bdfe617 feat: add public campaign sharing previews`
+Latest roadmap feature commit: `dbec47d feat: add Flutter reviewer SLA queue`
 
 ## 1. Project purpose
 
@@ -82,6 +82,7 @@ These milestones are complete in `flutter_app/`:
 | 23j | Charity campaign impact updates, milestones, and proofs | Done | `2408756` |
 | 23k | Beneficiary campaign update subscriptions and notifications | Done | `70b56ca` |
 | 23l | Public campaign sharing and social previews | Done | `bdfe617` |
+| 23m | Reviewer assignment and SLA queues | Done | `1393ba5`, `dbec47d` |
 
 ### What the current Flutter app can do
 
@@ -144,6 +145,7 @@ These milestones are complete in `flutter_app/`:
 - Publish campaign impact updates with milestone progress, reported spending, public photos, and owner/reviewer-only expense proofs.
 - Let normal users follow active public campaigns, manage push preferences, and receive in-app/push notifications when new impact updates are published.
 - Share public campaigns through canonical frontend URLs with Open Graph/Twitter metadata and crawler-friendly preview responses.
+- Assign pending charity, campaign, and help-request reviews to verification staff with due dates, priorities, queue filters, and overdue visibility.
 - Save unfinished help-request and charity-campaign drafts locally for offline-safe recovery.
 - Queue retryable push-device registration requests with bounded backoff and flush them when the app resumes.
 - Route push notification action links only to approved in-app paths and retain a bounded local crash-event buffer for operational collection.
@@ -223,13 +225,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 23j | Charity campaign impact updates, milestones, and proofs | Done (`2408756`) |
 | 23k | Beneficiary campaign update subscriptions and notifications | Done (`70b56ca`) |
 | 23l | Public campaign sharing and social previews | Done (`bdfe617`) |
+| 23m | Reviewer assignment and SLA queues | Done (`1393ba5`, `dbec47d`) |
 
-### Recommended next update: reviewer assignment and SLA queues
+### Recommended next update: bulk approval and rejection actions
 
-Campaigns now have canonical share links, dynamic web metadata, and a backend
-preview page for social crawlers. The next update should improve review
-operations with explicit reviewer ownership, due dates, queue filters, and SLA
-breach visibility.
+Review queues now materialize pending records, support reviewer ownership,
+priorities, due dates, queue filters, and overdue state in both Django and
+Flutter. The next update should add safe bulk approve/reject actions with
+per-record validation and audit trails.
 
 ## 5. Existing backend and web capabilities
 

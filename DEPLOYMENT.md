@@ -140,6 +140,16 @@ Open Graph, and Twitter card metadata before redirecting browsers to the
 frontend campaign route. Set `FRONTEND_BASE_URL` to the public HTTPS frontend
 origin so canonical links and shared URLs do not point at an internal API host.
 
+### Reviewer assignment and SLA queues
+
+Verification staff can use `/api/audit/review-queue/` to list pending charity,
+campaign, and help-request records. The queue creates a durable assignment
+record with a 48-hour default due time, supports `target_type`, `status`,
+`assigned_to`, and `overdue=true` filters, and exposes reviewer ownership,
+priority, notes, and completion state. Use the queue detail endpoint to update
+assignment state; overdue items should be included in operational review
+reports and escalation alerts.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 
