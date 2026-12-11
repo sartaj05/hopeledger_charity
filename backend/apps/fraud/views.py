@@ -1,4 +1,5 @@
 from django.db.models import Q
+from django.utils import timezone
 
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -7,13 +8,22 @@ from rest_framework.views import APIView
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.common.permissions import IsSuperAdmin
-from apps.fraud.models import FraudAlert
+from apps.fraud.models import FraudAlert, FraudAppeal, FraudCaseNote, FraudRule
 from apps.fraud.serializers import (
     FraudAlertDetailSerializer,
     FraudAlertListSerializer,
+    FraudAppealReviewSerializer,
+    FraudAppealSerializer,
+    FraudCaseNoteCreateSerializer,
+    FraudCaseNoteSerializer,
     FraudResolveSerializer,
+    FraudRuleSerializer,
 )
-from apps.fraud.services import get_fraud_summary, scan_recent_successful_donations
+from apps.fraud.services import (
+    ensure_default_fraud_rules,
+    get_fraud_summary,
+    scan_recent_successful_donations,
+)
 from apps.notifications.models import Notification
 from apps.notifications.services import notify_superadmins
 
@@ -94,6 +104,10 @@ class FraudAlertDetailAPIView(generics.RetrieveAPIView):
         "donation",
         "reviewed_by",
         "resolved_by",
+    ).prefetch_related(
+        "case_notes__author",
+        "appeals__submitted_by",
+        "appeals__reviewed_by",
     ).all()
 
     def retrieve(self, request, *args, **kwargs):
@@ -268,3 +282,185 @@ class FraudSummaryAPIView(APIView):
             message="Fraud summary was viewed.",
         )
         return Response(get_fraud_summary(), status=status.HTTP_200_OK)
+
+
+class FraudRuleListAPIView(generics.ListAPIView):
+    serializer_class = FraudRuleSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    pagination_class = None
+
+    def get_queryset(self):
+        ensure_default_fraud_rules()
+        return FraudRule.objects.select_related("updated_by").all()
+
+
+class FraudRuleDetailAPIView(generics.RetrieveUpdateAPIView):
+    serializer_class = FraudRuleSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    queryset = FraudRule.objects.select_related("updated_by").all()
+
+    def perform_update(self, serializer):
+        serializer.save(updated_by=self.request.user)
+        create_audit_log(
+            request=self.request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            target=self.get_object(),
+            message=f"Fraud rule {self.get_object().rule_code} was updated.",
+            metadata={
+                "rule_code": self.get_object().rule_code,
+                "enabled": self.get_object().enabled,
+                "updated_by": self.request.user.email,
+            },
+        )
+
+
+class FraudCaseNoteListCreateAPIView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get_alert(self):
+        return generics.get_object_or_404(FraudAlert, pk=self.kwargs["alert_id"])
+
+    def get_queryset(self):
+        return FraudCaseNote.objects.filter(alert_id=self.kwargs["alert_id"]).select_related(
+            "author"
+        )
+
+    def get_serializer_class(self):
+        return FraudCaseNoteCreateSerializer if self.request.method == "POST" else FraudCaseNoteSerializer
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        note = serializer.save(alert=self.get_alert(), author=request.user)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            target=note,
+            message=f"A case note was added to fraud alert #{note.alert_id}.",
+            metadata={
+                "alert_id": note.alert_id,
+                "note_id": note.id,
+                "is_internal": note.is_internal,
+            },
+        )
+        return Response(
+            FraudCaseNoteSerializer(note).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class FraudAppealListCreateAPIView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_alert(self):
+        return generics.get_object_or_404(
+            FraudAlert.objects.select_related("user"),
+            pk=self.kwargs["alert_id"],
+        )
+
+    def get_queryset(self):
+        queryset = FraudAppeal.objects.filter(
+            alert_id=self.kwargs["alert_id"]
+        ).select_related("submitted_by", "reviewed_by")
+        if getattr(self.request.user, "role", None) == "SUPERADMIN":
+            return queryset
+        return queryset.filter(submitted_by=self.request.user)
+
+    def get_serializer_class(self):
+        return FraudAppealSerializer
+
+    def create(self, request, *args, **kwargs):
+        alert = self.get_alert()
+        is_superadmin = getattr(request.user, "role", None) == "SUPERADMIN"
+        if not is_superadmin and alert.user_id != request.user.id:
+            return Response(
+                {"message": "Only the alert owner can submit an appeal."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        appeal = serializer.save(alert=alert, submitted_by=request.user)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            target=appeal,
+            message=f"An appeal was submitted for fraud alert #{alert.id}.",
+            metadata={"alert_id": alert.id, "appeal_id": appeal.id},
+        )
+        notify_superadmins(
+            notification_type=Notification.NotificationType.GENERAL,
+            title="Fraud alert appeal submitted",
+            message=f"A new appeal was submitted for fraud alert #{alert.id}.",
+            target_url="/superadmin/fraud",
+            metadata={"alert_id": alert.id, "appeal_id": appeal.id},
+        )
+        return Response(
+            FraudAppealSerializer(appeal).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class FraudAppealDetailAPIView(generics.RetrieveUpdateAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = FraudAppealSerializer
+    queryset = FraudAppeal.objects.select_related(
+        "alert", "submitted_by", "reviewed_by"
+    ).all()
+
+    def retrieve(self, request, *args, **kwargs):
+        appeal = self.get_object()
+        is_superadmin = getattr(request.user, "role", None) == "SUPERADMIN"
+        if not is_superadmin and appeal.submitted_by_id != request.user.id:
+            return Response({"message": "You cannot view this appeal."}, status=403)
+        return Response(self.get_serializer(appeal).data)
+
+    def update(self, request, *args, **kwargs):
+        if getattr(request.user, "role", None) != "SUPERADMIN":
+            return Response(
+                {"message": "Only SuperAdmin reviewers can update appeals."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        appeal = self.get_object()
+        serializer = FraudAppealReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        appeal.status = serializer.validated_data["status"]
+        appeal.response = serializer.validated_data.get("response", "")
+        appeal.reviewed_by = request.user
+        appeal.reviewed_at = timezone.now()
+        appeal.save(
+            update_fields=[
+                "status",
+                "response",
+                "reviewed_by",
+                "reviewed_at",
+                "updated_at",
+            ]
+        )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            target=appeal,
+            message=f"Fraud appeal #{appeal.id} was reviewed.",
+            metadata={
+                "alert_id": appeal.alert_id,
+                "appeal_id": appeal.id,
+                "status": appeal.status,
+            },
+        )
+        if appeal.submitted_by:
+            from apps.notifications.services import create_notification
+
+            create_notification(
+                recipient=appeal.submitted_by,
+                notification_type=Notification.NotificationType.GENERAL,
+                title="Fraud appeal updated",
+                message=f"Your appeal for fraud alert #{appeal.alert_id} is now {appeal.get_status_display()}.",
+                target_url="/notifications",
+                metadata={"alert_id": appeal.alert_id, "appeal_id": appeal.id},
+            )
+        return Response(FraudAppealSerializer(appeal).data)

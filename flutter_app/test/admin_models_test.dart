@@ -118,4 +118,48 @@ void main() {
     expect(data.breakdowns['users_by_role']!.single.value, 8);
     expect(data.auditValue('total_logs'), 20);
   });
+
+  test('maps configurable fraud rules, case notes, and appeals', () {
+    final alert = FraudAlertRecord.fromJson({
+      'id': 4,
+      'alert_type': 'LARGE_DONATION',
+      'title': 'Large donation',
+      'description': 'Review source.',
+      'case_notes': [
+        {
+          'id': 7,
+          'author_email': 'reviewer@example.com',
+          'note': 'Bank statement checked.',
+          'is_internal': true,
+        },
+      ],
+      'appeals': [
+        {
+          'id': 8,
+          'submitted_by_email': 'donor@example.com',
+          'reason': 'This was a personal gift.',
+          'status': 'SUBMITTED',
+          'response': '',
+        },
+      ],
+    });
+    final rule = FraudRuleRecord.fromJson({
+      'id': 9,
+      'rule_code': 'LARGE_DONATION',
+      'name': 'Large donation',
+      'alert_type': 'LARGE_DONATION',
+      'enabled': true,
+      'amount_threshold': '50000.00',
+      'lookback_hours': 24,
+      'lookback_minutes': 10,
+      'severity': 'HIGH',
+      'risk_score': 80,
+    });
+
+    expect(alert.caseNotes.single.note, 'Bank statement checked.');
+    expect(alert.appeals.single.canReview, isTrue);
+    expect(rule.enabled, isTrue);
+    expect(rule.amountThreshold, 50000);
+    expect(rule.riskScore, 80);
+  });
 }

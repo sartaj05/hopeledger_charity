@@ -1,6 +1,124 @@
 from rest_framework import serializers
 
-from apps.fraud.models import FraudAlert
+from apps.fraud.models import FraudAlert, FraudAppeal, FraudCaseNote, FraudRule
+
+
+class FraudCaseNoteSerializer(serializers.ModelSerializer):
+    author_email = serializers.EmailField(source="author.email", read_only=True)
+
+    class Meta:
+        model = FraudCaseNote
+        fields = (
+            "id",
+            "alert",
+            "author",
+            "author_email",
+            "note",
+            "is_internal",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = ("id", "alert", "author", "author_email", "created_at", "updated_at")
+
+
+class FraudAppealSerializer(serializers.ModelSerializer):
+    submitted_by_email = serializers.EmailField(
+        source="submitted_by.email", read_only=True
+    )
+    reviewed_by_email = serializers.EmailField(
+        source="reviewed_by.email", read_only=True
+    )
+
+    class Meta:
+        model = FraudAppeal
+        fields = (
+            "id",
+            "alert",
+            "submitted_by",
+            "submitted_by_email",
+            "reason",
+            "status",
+            "reviewed_by",
+            "reviewed_by_email",
+            "reviewed_at",
+            "response",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "alert",
+            "submitted_by",
+            "submitted_by_email",
+            "status",
+            "reviewed_by",
+            "reviewed_by_email",
+            "reviewed_at",
+            "response",
+            "created_at",
+            "updated_at",
+        )
+
+
+class FraudAppealReviewSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=(FraudAppeal.Status.UNDER_REVIEW, FraudAppeal.Status.UPHELD, FraudAppeal.Status.DISMISSED)
+    )
+    response = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+
+
+class FraudRuleSerializer(serializers.ModelSerializer):
+    updated_by_email = serializers.EmailField(
+        source="updated_by.email", read_only=True
+    )
+
+    class Meta:
+        model = FraudRule
+        fields = (
+            "id",
+            "rule_code",
+            "name",
+            "description",
+            "alert_type",
+            "enabled",
+            "amount_threshold",
+            "count_threshold",
+            "lookback_hours",
+            "lookback_minutes",
+            "severity",
+            "risk_score",
+            "updated_by",
+            "updated_by_email",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "rule_code",
+            "name",
+            "description",
+            "alert_type",
+            "updated_by",
+            "updated_by_email",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_amount_threshold(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError("Amount threshold cannot be negative.")
+        return value
+
+    def validate_risk_score(self, value):
+        if not 0 <= value <= 100:
+            raise serializers.ValidationError("Risk score must be between 0 and 100.")
+        return value
+
+
+class FraudCaseNoteCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FraudCaseNote
+        fields = ("note", "is_internal")
 
 
 class FraudAlertListSerializer(serializers.ModelSerializer):
@@ -57,8 +175,11 @@ class FraudAlertListSerializer(serializers.ModelSerializer):
 
 
 class FraudAlertDetailSerializer(FraudAlertListSerializer):
+    case_notes = FraudCaseNoteSerializer(many=True, read_only=True)
+    appeals = FraudAppealSerializer(many=True, read_only=True)
+
     class Meta(FraudAlertListSerializer.Meta):
-        fields = FraudAlertListSerializer.Meta.fields
+        fields = FraudAlertListSerializer.Meta.fields + ("case_notes", "appeals")
 
 
 class FraudResolveSerializer(serializers.Serializer):

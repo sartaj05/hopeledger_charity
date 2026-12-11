@@ -11,6 +11,7 @@ import '../features/admin/presentation/admin_approvals_page.dart';
 import '../features/admin/presentation/admin_audit_page.dart';
 import '../features/admin/presentation/admin_dashboard_page.dart';
 import '../features/admin/presentation/admin_fraud_page.dart';
+import '../features/admin/presentation/admin_fraud_rules_page.dart';
 import '../features/admin/presentation/admin_review_queue_page.dart';
 import '../features/campaigns/data/campaign_models.dart';
 import '../features/campaigns/presentation/charity_campaign_form_page.dart';
@@ -48,6 +49,7 @@ import '../features/settings/presentation/privacy_rights_page.dart';
 
 bool isSuperAdminOnlyPath(String location) =>
     location.startsWith('/superadmin/fraud') ||
+    location.startsWith('/superadmin/fraud-rules') ||
     location.startsWith('/superadmin/audit-logs') ||
     location.startsWith('/superadmin/analytics');
 
@@ -164,9 +166,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/legal/:slug',
-        builder: (context, state) => LegalPage(
-          slug: state.pathParameters['slug'] ?? 'privacy',
-        ),
+        builder: (context, state) =>
+            LegalPage(slug: state.pathParameters['slug'] ?? 'privacy'),
       ),
       GoRoute(
         path: '/language',
@@ -295,6 +296,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/superadmin/fraud',
         builder: (context, state) => const AdminFraudPage(),
+      ),
+      GoRoute(
+        path: '/superadmin/fraud-rules',
+        builder: (context, state) => const AdminFraudRulesPage(),
       ),
       GoRoute(
         path: '/superadmin/audit-logs',

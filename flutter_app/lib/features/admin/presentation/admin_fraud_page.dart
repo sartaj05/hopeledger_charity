@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../data/admin_models.dart';
 import '../data/admin_repository.dart';
@@ -112,6 +113,118 @@ class _AdminFraudPageState extends ConsumerState<AdminFraudPage> {
     );
   }
 
+  Future<void> _addCaseNote(FraudAlertRecord alert) async {
+    final controller = TextEditingController();
+    final note = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Add case note'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            labelText: 'Internal reviewer note',
+            hintText: 'Capture evidence, checks, or next steps.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, controller.text.trim()),
+            child: const Text('Save note'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (note == null || note.isEmpty || !mounted) return;
+    await _runAction('note-${alert.id}', () async {
+      await ref
+          .read(adminRepositoryProvider)
+          .addFraudCaseNote(alert.id, note: note);
+    }, 'Case note added.');
+  }
+
+  Future<void> _reviewAppeal(FraudAppealRecord appeal) async {
+    final decision = await _askAppealDecision(appeal);
+    if (decision == null || !mounted) return;
+    await _runAction('appeal-${appeal.id}', () async {
+      await ref
+          .read(adminRepositoryProvider)
+          .reviewFraudAppeal(
+            appeal.id,
+            status: decision.status,
+            response: decision.response,
+          );
+    }, 'Appeal decision saved.');
+  }
+
+  Future<_AppealDecision?> _askAppealDecision(FraudAppealRecord appeal) async {
+    final controller = TextEditingController(text: appeal.response);
+    var status = appeal.status == 'UNDER_REVIEW' ? 'UPHELD' : 'DISMISSED';
+    final result = await showDialog<_AppealDecision>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Review appeal'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(appeal.reason),
+              const SizedBox(height: 14),
+              DropdownButtonFormField<String>(
+                initialValue: status,
+                decoration: const InputDecoration(labelText: 'Decision'),
+                items: const [
+                  DropdownMenuItem(
+                    value: 'UNDER_REVIEW',
+                    child: Text('Under review'),
+                  ),
+                  DropdownMenuItem(value: 'UPHELD', child: Text('Upheld')),
+                  DropdownMenuItem(
+                    value: 'DISMISSED',
+                    child: Text('Dismissed'),
+                  ),
+                ],
+                onChanged: (value) {
+                  if (value != null) setDialogState(() => status = value);
+                },
+              ),
+              TextField(
+                controller: controller,
+                minLines: 2,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  labelText: 'Reviewer response',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                _AppealDecision(status, controller.text.trim()),
+              ),
+              child: const Text('Save decision'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    return result;
+  }
+
   Future<void> _runAction(
     String key,
     Future<void> Function() action,
@@ -196,6 +309,8 @@ class _AdminFraudPageState extends ConsumerState<AdminFraudPage> {
           actionKey: _actionKey,
           onReview: detail.canReview ? () => _markReviewed(detail) : null,
           onResolve: detail.canResolve ? () => _resolve(detail) : null,
+          onAddNote: () => _addCaseNote(detail),
+          onReviewAppeal: _reviewAppeal,
         ),
       );
     } on AdminFailure catch (error) {
@@ -214,6 +329,11 @@ class _AdminFraudPageState extends ConsumerState<AdminFraudPage> {
             tooltip: 'Refresh alerts',
             onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh),
+          ),
+          IconButton(
+            tooltip: 'Fraud rule settings',
+            onPressed: () => context.push('/superadmin/fraud-rules'),
+            icon: const Icon(Icons.tune_outlined),
           ),
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -334,6 +454,13 @@ class _Resolution {
 
   final String note;
   final bool falsePositive;
+}
+
+class _AppealDecision {
+  const _AppealDecision(this.status, this.response);
+
+  final String status;
+  final String response;
 }
 
 class _FraudSummaryRow extends StatelessWidget {
@@ -633,12 +760,16 @@ class _FraudDetailDialog extends StatelessWidget {
     required this.actionKey,
     this.onReview,
     this.onResolve,
+    this.onAddNote,
+    this.onReviewAppeal,
   });
 
   final FraudAlertRecord alert;
   final String? actionKey;
   final VoidCallback? onReview;
   final VoidCallback? onResolve;
+  final VoidCallback? onAddNote;
+  final ValueChanged<FraudAppealRecord>? onReviewAppeal;
 
   @override
   Widget build(BuildContext context) {
@@ -672,6 +803,40 @@ class _FraudDetailDialog extends StatelessWidget {
               ),
               Text(alert.resolutionNote!),
             ],
+            const SizedBox(height: 16),
+            Text('Case notes', style: Theme.of(context).textTheme.titleSmall),
+            if (alert.caseNotes.isEmpty)
+              const Text('No reviewer notes yet.')
+            else
+              for (final note in alert.caseNotes)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text(note.note),
+                  subtitle: Text(note.authorEmail ?? 'Reviewer'),
+                ),
+            const SizedBox(height: 12),
+            Text('Appeals', style: Theme.of(context).textTheme.titleSmall),
+            if (alert.appeals.isEmpty)
+              const Text('No appeals submitted.')
+            else
+              for (final appeal in alert.appeals)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: Text('${appeal.status}: ${appeal.reason}'),
+                  subtitle: Text(
+                    appeal.response.isEmpty
+                        ? 'No response yet.'
+                        : appeal.response,
+                  ),
+                  trailing: appeal.canReview && onReviewAppeal != null
+                      ? TextButton(
+                          onPressed: () => onReviewAppeal!(appeal),
+                          child: const Text('Review'),
+                        )
+                      : null,
+                ),
           ],
         ),
       ),
@@ -689,6 +854,12 @@ class _FraudDetailDialog extends StatelessWidget {
           FilledButton(
             onPressed: actionKey != null ? null : onResolve,
             child: const Text('Resolve'),
+          ),
+        if (onAddNote != null)
+          OutlinedButton.icon(
+            onPressed: actionKey != null ? null : onAddNote,
+            icon: const Icon(Icons.note_add_outlined),
+            label: const Text('Add note'),
           ),
       ],
     );

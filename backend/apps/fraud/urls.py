@@ -3,8 +3,13 @@ from django.urls import path
 from .views import (
     FraudAlertDetailAPIView,
     FraudAlertListAPIView,
+    FraudAppealDetailAPIView,
+    FraudAppealListCreateAPIView,
+    FraudCaseNoteListCreateAPIView,
     FraudMarkReviewedAPIView,
     FraudResolveAPIView,
+    FraudRuleDetailAPIView,
+    FraudRuleListAPIView,
     FraudScanAPIView,
     FraudSummaryAPIView,
 )
@@ -31,4 +36,25 @@ urlpatterns = [
     ),
     path("scan/", FraudScanAPIView.as_view(), name="fraud_scan"),
     path("summary/", FraudSummaryAPIView.as_view(), name="fraud_summary"),
+    path("rules/", FraudRuleListAPIView.as_view(), name="fraud_rule_list"),
+    path(
+        "rules/<int:pk>/",
+        FraudRuleDetailAPIView.as_view(),
+        name="fraud_rule_detail",
+    ),
+    path(
+        "alerts/<int:alert_id>/notes/",
+        FraudCaseNoteListCreateAPIView.as_view(),
+        name="fraud_case_notes",
+    ),
+    path(
+        "alerts/<int:alert_id>/appeals/",
+        FraudAppealListCreateAPIView.as_view(),
+        name="fraud_appeals",
+    ),
+    path(
+        "appeals/<int:pk>/",
+        FraudAppealDetailAPIView.as_view(),
+        name="fraud_appeal_detail",
+    ),
 ]

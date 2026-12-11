@@ -235,6 +235,95 @@ class AdminRepository {
     );
   }
 
+  Future<List<FraudRuleRecord>> loadFraudRules() async {
+    try {
+      final response = await _apiClient.dio.get('/fraud/rules/');
+      return _asList(response.data).map(FraudRuleRecord.fromJson).toList();
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<FraudRuleRecord> updateFraudRule(
+    int ruleId, {
+    bool? enabled,
+    double? amountThreshold,
+    int? countThreshold,
+    int? lookbackHours,
+    int? lookbackMinutes,
+    String? severity,
+    int? riskScore,
+  }) async {
+    try {
+      final data = <String, dynamic>{};
+      if (enabled != null) data['enabled'] = enabled;
+      if (amountThreshold != null) {
+        data['amount_threshold'] = amountThreshold;
+      }
+      if (countThreshold != null) data['count_threshold'] = countThreshold;
+      if (lookbackHours != null) data['lookback_hours'] = lookbackHours;
+      if (lookbackMinutes != null) {
+        data['lookback_minutes'] = lookbackMinutes;
+      }
+      if (severity != null) data['severity'] = severity;
+      if (riskScore != null) data['risk_score'] = riskScore;
+      final response = await _apiClient.dio.patch(
+        '/fraud/rules/$ruleId/',
+        data: data,
+      );
+      return FraudRuleRecord.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<FraudCaseNoteRecord> addFraudCaseNote(
+    int alertId, {
+    required String note,
+    bool isInternal = true,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/fraud/alerts/$alertId/notes/',
+        data: {'note': note.trim(), 'is_internal': isInternal},
+      );
+      return FraudCaseNoteRecord.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<FraudAppealRecord> reviewFraudAppeal(
+    int appealId, {
+    required String status,
+    String response = '',
+  }) async {
+    try {
+      final result = await _apiClient.dio.patch(
+        '/fraud/appeals/$appealId/',
+        data: {'status': status, 'response': response.trim()},
+      );
+      return FraudAppealRecord.fromJson(_asMap(result.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<FraudAppealRecord> submitFraudAppeal(
+    int alertId, {
+    required String reason,
+  }) async {
+    try {
+      final result = await _apiClient.dio.post(
+        '/fraud/alerts/$alertId/appeals/',
+        data: {'reason': reason.trim()},
+      );
+      return FraudAppealRecord.fromJson(_asMap(result.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
   Future<AuditLogPage> loadAuditLogs({
     int page = 1,
     String? search,

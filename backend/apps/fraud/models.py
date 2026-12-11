@@ -145,3 +145,117 @@ class FraudAlert(TimeStampedModel):
                 "updated_at",
             ]
         )
+
+
+class FraudRule(TimeStampedModel):
+    """A database-backed fraud rule that can be tuned without a deploy."""
+
+    rule_code = models.CharField(max_length=60, unique=True)
+    name = models.CharField(max_length=150)
+    description = models.TextField(blank=True, default="")
+    alert_type = models.CharField(
+        max_length=40,
+        choices=FraudAlert.AlertType.choices,
+    )
+    enabled = models.BooleanField(default=True, db_index=True)
+    amount_threshold = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+    )
+    count_threshold = models.PositiveIntegerField(null=True, blank=True)
+    lookback_hours = models.PositiveIntegerField(default=24)
+    lookback_minutes = models.PositiveIntegerField(default=10)
+    severity = models.CharField(
+        max_length=20,
+        choices=FraudAlert.Severity.choices,
+        default=FraudAlert.Severity.MEDIUM,
+    )
+    risk_score = models.PositiveSmallIntegerField(default=50)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="updated_fraud_rules",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["rule_code"]
+        indexes = [
+            models.Index(fields=["enabled", "alert_type"]),
+        ]
+
+    def __str__(self):
+        return self.name
+
+
+class FraudCaseNote(TimeStampedModel):
+    alert = models.ForeignKey(
+        FraudAlert,
+        on_delete=models.CASCADE,
+        related_name="case_notes",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="fraud_case_notes",
+        null=True,
+    )
+    note = models.TextField()
+    is_internal = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["alert", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"Case note for fraud alert #{self.alert_id}"
+
+
+class FraudAppeal(TimeStampedModel):
+    class Status(models.TextChoices):
+        SUBMITTED = "SUBMITTED", "Submitted"
+        UNDER_REVIEW = "UNDER_REVIEW", "Under review"
+        UPHELD = "UPHELD", "Upheld"
+        DISMISSED = "DISMISSED", "Dismissed"
+
+    alert = models.ForeignKey(
+        FraudAlert,
+        on_delete=models.CASCADE,
+        related_name="appeals",
+    )
+    submitted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="fraud_appeals",
+        null=True,
+    )
+    reason = models.TextField()
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.SUBMITTED,
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_fraud_appeals",
+        null=True,
+        blank=True,
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    response = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["alert", "status", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"Appeal for fraud alert #{self.alert_id}"

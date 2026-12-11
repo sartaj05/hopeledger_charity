@@ -338,6 +338,8 @@ class FraudAlertRecord {
     required this.receiverName,
     required this.resolutionNote,
     required this.createdAt,
+    this.caseNotes = const [],
+    this.appeals = const [],
   });
 
   factory FraudAlertRecord.fromJson(Map<String, dynamic> json) {
@@ -358,6 +360,12 @@ class FraudAlertRecord {
       receiverName: _nullableText(json['receiver_name']),
       resolutionNote: _nullableText(json['resolution_note']),
       createdAt: _date(json['created_at']),
+      caseNotes: _asList(
+        json['case_notes'],
+      ).map(FraudCaseNoteRecord.fromJson).toList(),
+      appeals: _asList(
+        json['appeals'],
+      ).map(FraudAppealRecord.fromJson).toList(),
     );
   }
 
@@ -377,9 +385,128 @@ class FraudAlertRecord {
   final String? receiverName;
   final String? resolutionNote;
   final DateTime? createdAt;
+  final List<FraudCaseNoteRecord> caseNotes;
+  final List<FraudAppealRecord> appeals;
 
   bool get canReview => status == 'OPEN';
   bool get canResolve => status == 'OPEN' || status == 'REVIEWED';
+}
+
+class FraudRuleRecord {
+  const FraudRuleRecord({
+    required this.id,
+    required this.ruleCode,
+    required this.name,
+    required this.description,
+    required this.alertType,
+    required this.enabled,
+    required this.amountThreshold,
+    required this.countThreshold,
+    required this.lookbackHours,
+    required this.lookbackMinutes,
+    required this.severity,
+    required this.riskScore,
+    required this.updatedAt,
+  });
+
+  factory FraudRuleRecord.fromJson(Map<String, dynamic> json) {
+    return FraudRuleRecord(
+      id: _int(json['id']),
+      ruleCode: _text(json['rule_code']),
+      name: _text(json['name'], fallback: 'Fraud rule'),
+      description: _text(json['description']),
+      alertType: _text(json['alert_type']),
+      enabled: _bool(json['enabled']),
+      amountThreshold: json['amount_threshold'] == null
+          ? null
+          : _number(json['amount_threshold']),
+      countThreshold: json['count_threshold'] == null
+          ? null
+          : _int(json['count_threshold']),
+      lookbackHours: _int(json['lookback_hours'], fallback: 24),
+      lookbackMinutes: _int(json['lookback_minutes'], fallback: 10),
+      severity: _text(json['severity'], fallback: 'MEDIUM'),
+      riskScore: _int(json['risk_score'], fallback: 50),
+      updatedAt: _date(json['updated_at']),
+    );
+  }
+
+  final int id;
+  final String ruleCode;
+  final String name;
+  final String description;
+  final String alertType;
+  final bool enabled;
+  final double? amountThreshold;
+  final int? countThreshold;
+  final int lookbackHours;
+  final int lookbackMinutes;
+  final String severity;
+  final int riskScore;
+  final DateTime? updatedAt;
+}
+
+class FraudCaseNoteRecord {
+  const FraudCaseNoteRecord({
+    required this.id,
+    required this.authorEmail,
+    required this.note,
+    required this.isInternal,
+    required this.createdAt,
+  });
+
+  factory FraudCaseNoteRecord.fromJson(Map<String, dynamic> json) {
+    return FraudCaseNoteRecord(
+      id: _int(json['id']),
+      authorEmail: _nullableText(json['author_email']),
+      note: _text(json['note']),
+      isInternal: _bool(json['is_internal']),
+      createdAt: _date(json['created_at']),
+    );
+  }
+
+  final int id;
+  final String? authorEmail;
+  final String note;
+  final bool isInternal;
+  final DateTime? createdAt;
+}
+
+class FraudAppealRecord {
+  const FraudAppealRecord({
+    required this.id,
+    required this.submittedByEmail,
+    required this.reason,
+    required this.status,
+    required this.response,
+    required this.reviewedByEmail,
+    required this.reviewedAt,
+    required this.createdAt,
+  });
+
+  factory FraudAppealRecord.fromJson(Map<String, dynamic> json) {
+    return FraudAppealRecord(
+      id: _int(json['id']),
+      submittedByEmail: _nullableText(json['submitted_by_email']),
+      reason: _text(json['reason']),
+      status: _text(json['status'], fallback: 'SUBMITTED'),
+      response: _text(json['response']),
+      reviewedByEmail: _nullableText(json['reviewed_by_email']),
+      reviewedAt: _date(json['reviewed_at']),
+      createdAt: _date(json['created_at']),
+    );
+  }
+
+  final int id;
+  final String? submittedByEmail;
+  final String reason;
+  final String status;
+  final String response;
+  final String? reviewedByEmail;
+  final DateTime? reviewedAt;
+  final DateTime? createdAt;
+
+  bool get canReview => status == 'SUBMITTED' || status == 'UNDER_REVIEW';
 }
 
 class AuditLogSummary {
