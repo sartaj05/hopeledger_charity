@@ -39,9 +39,13 @@ services:
       - key: RAZORPAY_CURRENCY
         value: INR
       - key: PAYMENT_OPERATING_MODE
-        value: DEMO_ONLY
+        sync: false
+      - key: PAYMENT_MERCHANT_SETTLEMENT_ENABLED
+        sync: false
+      - key: PAYMENT_MERCHANT_ONBOARDING_REQUIRED
+        value: "True"
       - key: PUSH_NOTIFICATIONS_ENABLED
-        value: "False"
+        sync: false
       - key: FCM_PROJECT_ID
         sync: false
       - key: FCM_SERVICE_ACCOUNT_JSON
@@ -132,7 +136,11 @@ services:
       - key: RAZORPAY_CURRENCY
         value: INR
       - key: PAYMENT_OPERATING_MODE
-        value: DEMO_ONLY
+        sync: false
+      - key: PAYMENT_MERCHANT_SETTLEMENT_ENABLED
+        sync: false
+      - key: PAYMENT_MERCHANT_ONBOARDING_REQUIRED
+        value: "True"
       - key: PUSH_NOTIFICATIONS_ENABLED
         sync: false
       - key: FCM_PROJECT_ID
