@@ -92,7 +92,9 @@ The foundation, authentication, session, role-shell, donor-dashboard, profile, n
   to the current reviewer, see overdue state, and complete assignments.
 - Select mixed pending review records and approve or reject them in bulk with
   per-record validation and required rejection reasons.
-- Widget and model tests for the first two milestones.
+- Tune protected fraud rules, record case notes, and review owner appeals from
+  the administration workspace.
+- Widget and model tests for the administration and fraud-control flows.
 
 Public impact reporting, recurring donations, multilingual support, and push
 notifications are now available. Production still requires Firebase platform
@@ -121,6 +123,7 @@ configuration and the deployment secrets described below.
 19. Public campaign sharing and social previews.
 20. Reviewer assignment and SLA queues.
 21. Bulk approval and rejection actions.
+22. Configurable fraud rules, reviewer case notes, and appeals.
 
 The Flutter app consumes the same backend contracts; it does not create a second database
 or duplicate Django business rules.

@@ -157,6 +157,26 @@ failures separately; a failed item does not roll back other valid items, and
 each successful item receives its own audit record, owner notification, and
 completed review assignment.
 
+### Fraud rules, case notes, and appeals
+
+SuperAdmins can review and tune persisted fraud rules through
+`/api/fraud/rules/` and `/api/fraud/rules/<id>/`. Rules expose enabled state,
+amount/count thresholds, lookback windows, severity, and risk score. The
+automatic scanner reads these values for future donation and refund scans;
+rule edits are attributed to the updating reviewer and recorded in the audit
+log. Apply `backend/apps/fraud/migrations/0003_fraudappeal_fraudcasenote_fraudrule.py`
+before enabling this workspace in a deployed environment.
+
+Reviewer notes are available at
+`/api/fraud/alerts/<alert_id>/notes/` and are restricted to SuperAdmins. Alert
+owners can submit an appeal at `/api/fraud/alerts/<alert_id>/appeals/`; only
+the owner can submit or view their appeal, while SuperAdmins can review it at
+`/api/fraud/appeals/<id>/` with `UNDER_REVIEW`, `UPHELD`, or `DISMISSED` status.
+Appeal submissions and decisions create audit records and in-app/push
+notifications. Keep notes and appeal responses free of unnecessary sensitive
+personal data, and include these records in database backups and retention
+reviews.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 

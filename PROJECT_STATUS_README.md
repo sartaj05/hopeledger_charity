@@ -3,9 +3,9 @@
 > Read this file before starting the next project update. It is the working
 > handoff for the Flutter migration and the existing full-stack platform.
 
-Last updated: 2026-12-10<br>
+Last updated: 2026-12-11<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `5ca484a feat: add bulk review actions`
+Latest roadmap feature commit: `c00038e feat: add configurable fraud rules and appeals`
 
 ## 1. Project purpose
 
@@ -84,6 +84,7 @@ These milestones are complete in `flutter_app/`:
 | 23l | Public campaign sharing and social previews | Done | `bdfe617` |
 | 23m | Reviewer assignment and SLA queues | Done | `1393ba5`, `dbec47d` |
 | 23n | Bulk approval and rejection actions | Done | `5ca484a` |
+| 23o | Configurable fraud rules, reviewer case notes, and appeals | Done | `c00038e` |
 
 ### What the current Flutter app can do
 
@@ -148,6 +149,8 @@ These milestones are complete in `flutter_app/`:
 - Share public campaigns through canonical frontend URLs with Open Graph/Twitter metadata and crawler-friendly preview responses.
 - Assign pending charity, campaign, and help-request reviews to verification staff with due dates, priorities, queue filters, and overdue visibility.
 - Approve or reject up to 50 mixed pending review records in one auditable request with per-record validation, notifications, and queue completion.
+- Tune fraud rules, thresholds, severities, and risk scores from a protected admin page without a deploy.
+- Add durable fraud case notes and owner-submitted appeals with reviewer decisions and notifications.
 - Save unfinished help-request and charity-campaign drafts locally for offline-safe recovery.
 - Queue retryable push-device registration requests with bounded backoff and flush them when the app resumes.
 - Route push notification action links only to approved in-app paths and retain a bounded local crash-event buffer for operational collection.
@@ -229,13 +232,14 @@ Continue in this order unless the user explicitly changes the priority:
 | 23l | Public campaign sharing and social previews | Done (`bdfe617`) |
 | 23m | Reviewer assignment and SLA queues | Done (`1393ba5`, `dbec47d`) |
 | 23n | Bulk approval and rejection actions | Done (`5ca484a`) |
+| 23o | Configurable fraud rules, reviewer case notes, and appeals | Done (`c00038e`) |
 
-### Recommended next update: configurable fraud rules, reviewer case notes, and appeals
+### Requested roadmap sequence complete
 
-Reviewers can now select mixed pending records and approve or reject them in
-one request. Each record still validates independently, produces its own audit
-and notification events, and requires a rejection reason. The next update
-should make fraud rules configurable and add durable case notes and appeals.
+All ten requested roadmap updates are now implemented in separate feature and
+documentation commits. The next work should be release hardening: apply the
+fraud migration, run the full client/server test suites, and verify production
+Firebase, storage, backup, email, and payment secrets in staging.
 
 ## 5. Existing backend and web capabilities
 
@@ -258,6 +262,8 @@ Existing product areas include:
 - In-app notifications and opt-in Firebase push notifications with device-token
   registration, queued delivery, bounded retries, and invalid-token cleanup.
 - Donor saved charities with favorite state and normal-user-only access.
+- Configurable fraud rules with audited reviewer case notes, owner appeals, and
+  reviewer notifications.
 - Fraud monitoring and review workflow.
 - Business support tickets and grievances.
 - Audit logs and role-specific dashboards.
@@ -506,6 +512,7 @@ SMTP delivery test, or backup restoration evidence described in
 ## 12. Handoff instruction for the next update
 
 When this file is provided in a future request, start by reading the latest
-**Flutter feature status** and **Next feature sequence** sections. Unless the
-user changes direction, implement the first pending feature, update the status
-table, run validation, and create one separate commit.
+**Flutter feature status** and **Next feature sequence** sections. The requested
+roadmap is complete; unless the user changes direction, work on release
+hardening or a newly requested feature and keep implementation/docs commits
+separate.
