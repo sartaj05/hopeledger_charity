@@ -213,6 +213,13 @@ For internal/staging demo mode only, use the explicit acknowledgement flag:
 python manage.py check_production_readiness --allow-demo
 ```
 
+The Render blueprint intentionally leaves `PAYMENT_OPERATING_MODE`,
+`PAYMENT_MERCHANT_SETTLEMENT_ENABLED`, and `PUSH_NOTIFICATIONS_ENABLED` as
+operator-supplied values. Set `DEMO_ONLY` only on a staging service. A live
+service must explicitly select the approved settlement model, enable its
+settlement controls, and provide the corresponding Razorpay, Firebase, S3,
+SMTP, and contact values through platform secrets.
+
 The gate fails unless migrations are applied, private S3-compatible storage and
 its health object are reachable, a restore-verification marker exists, HTTPS
 origins and SMTP are configured, privacy/grievance/incident contacts are real,
