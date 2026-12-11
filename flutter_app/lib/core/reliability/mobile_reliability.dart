@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../network/api_client.dart';
 import '../storage/secure_token_storage.dart';
 
 final mobileDraftStoreProvider = Provider<MobileDraftStore>(
