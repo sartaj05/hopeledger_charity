@@ -296,7 +296,8 @@ class AdminRepository {
   }) async {
     try {
       final query = <String, dynamic>{'report': report};
-      if (dateFrom != null && dateFrom.isNotEmpty) query['date_from'] = dateFrom;
+      if (dateFrom != null && dateFrom.isNotEmpty)
+        query['date_from'] = dateFrom;
       if (dateTo != null && dateTo.isNotEmpty) query['date_to'] = dateTo;
       final response = await _apiClient.dio.get(
         '/dashboard/reports/',
@@ -316,7 +317,8 @@ class AdminRepository {
   }) async {
     try {
       final query = <String, dynamic>{'report': report, 'download': format};
-      if (dateFrom != null && dateFrom.isNotEmpty) query['date_from'] = dateFrom;
+      if (dateFrom != null && dateFrom.isNotEmpty)
+        query['date_from'] = dateFrom;
       if (dateTo != null && dateTo.isNotEmpty) query['date_to'] = dateTo;
       final response = await _apiClient.dio.get<List<int>>(
         '/dashboard/reports/',
@@ -324,7 +326,8 @@ class AdminRepository {
         options: Options(responseType: ResponseType.bytes),
       );
       final bytes = Uint8List.fromList(response.data ?? const <int>[]);
-      if (bytes.isEmpty) throw const AdminFailure('Downloaded report is empty.');
+      if (bytes.isEmpty)
+        throw const AdminFailure('Downloaded report is empty.');
       return FileSaver.instance.saveFile(
         name: 'hopeledger-${report.toLowerCase()}-report',
         bytes: bytes,
@@ -390,6 +393,21 @@ class AdminRepository {
         data: data,
       );
       return ReviewAssignmentRecord.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<Map<String, dynamic>> bulkReview({
+    required String action,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/audit/review-queue/bulk-action/',
+        data: {'action': action, 'items': items},
+      );
+      return _asMap(response.data);
     } on DioException catch (error) {
       throw AdminFailure(_messageFromDio(error));
     }

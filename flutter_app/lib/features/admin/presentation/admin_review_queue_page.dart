@@ -19,6 +19,7 @@ class _AdminReviewQueuePageState extends ConsumerState<AdminReviewQueuePage> {
   String? _error;
   bool _loading = true;
   String? _actionKey;
+  final Set<int> _selectedIds = <int>{};
 
   @override
   void initState() {
@@ -37,6 +38,9 @@ class _AdminReviewQueuePageState extends ConsumerState<AdminReviewQueuePage> {
       if (!mounted) return;
       setState(() {
         _queue = queue;
+        _selectedIds.removeWhere(
+          (id) => !queue.results.any((record) => record.id == id),
+        );
         _error = null;
         _loading = false;
       });
@@ -75,6 +79,69 @@ class _AdminReviewQueuePageState extends ConsumerState<AdminReviewQueuePage> {
           .updateReview(record.id, status: 'COMPLETED'),
       'Review marked complete.',
     );
+  }
+
+  Future<void> _bulkAction(String action) async {
+    final queue = _queue;
+    if (queue == null || _selectedIds.isEmpty) return;
+    var rejectionReason = '';
+    if (action == 'REJECT') {
+      rejectionReason = await _askReason();
+      if (rejectionReason.isEmpty || !mounted) return;
+    }
+    final items = queue.results
+        .where((record) => _selectedIds.contains(record.id))
+        .map(
+          (record) => {
+            'target_type': record.targetType,
+            'target_id': record.targetId,
+            if (action == 'REJECT') 'rejection_reason': rejectionReason,
+          },
+        )
+        .toList();
+    await _runAction(
+      'bulk-$action',
+      () => ref
+          .read(adminRepositoryProvider)
+          .bulkReview(action: action, items: items),
+      'Bulk ${action.toLowerCase()} request completed.',
+    );
+    if (mounted) setState(_selectedIds.clear);
+  }
+
+  Future<String> _askReason() async {
+    final controller = TextEditingController();
+    final result = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reject selected records'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 3,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            labelText: 'Rejection reason',
+            hintText: 'This reason will be sent to each record owner.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.isNotEmpty) Navigator.pop(context, value);
+            },
+            child: const Text('Reject selected'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    return result ?? '';
   }
 
   Future<void> _runAction(
@@ -172,6 +239,37 @@ class _AdminReviewQueuePageState extends ConsumerState<AdminReviewQueuePage> {
                         _filterChip('Help requests', 'HELP_REQUEST'),
                       ],
                     ),
+                    if (_selectedIds.isNotEmpty) ...[
+                      const SizedBox(height: 14),
+                      Card(
+                        color: Theme.of(context).colorScheme.primaryContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 10,
+                            runSpacing: 8,
+                            children: [
+                              Text('${_selectedIds.length} selected'),
+                              OutlinedButton.icon(
+                                onPressed: _actionKey == null
+                                    ? () => _bulkAction('REJECT')
+                                    : null,
+                                icon: const Icon(Icons.block_outlined),
+                                label: const Text('Reject selected'),
+                              ),
+                              FilledButton.icon(
+                                onPressed: _actionKey == null
+                                    ? () => _bulkAction('APPROVE')
+                                    : null,
+                                icon: const Icon(Icons.done_all),
+                                label: const Text('Approve selected'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
                     if (_error != null) ...[
                       const SizedBox(height: 16),
                       Text(
@@ -188,10 +286,20 @@ class _AdminReviewQueuePageState extends ConsumerState<AdminReviewQueuePage> {
                       ...records.map(
                         (record) => _ReviewCard(
                           record: record,
+                          selected: _selectedIds.contains(record.id),
                           isBusy: _actionKey != null,
                           isCurrentUser: record.assignedToEmail == user?.email,
                           onAssign: () => _assignToMe(record),
                           onComplete: () => _complete(record),
+                          onSelected: record.status == 'COMPLETED'
+                              ? null
+                              : (value) => setState(() {
+                                  if (value == true) {
+                                    _selectedIds.add(record.id);
+                                  } else {
+                                    _selectedIds.remove(record.id);
+                                  }
+                                }),
                         ),
                       ),
                   ],
@@ -243,17 +351,21 @@ class _SummaryChip extends StatelessWidget {
 class _ReviewCard extends StatelessWidget {
   const _ReviewCard({
     required this.record,
+    required this.selected,
     required this.isBusy,
     required this.isCurrentUser,
     required this.onAssign,
     required this.onComplete,
+    required this.onSelected,
   });
 
   final ReviewAssignmentRecord record;
+  final bool selected;
   final bool isBusy;
   final bool isCurrentUser;
   final VoidCallback onAssign;
   final VoidCallback onComplete;
+  final ValueChanged<bool?>? onSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -267,6 +379,7 @@ class _ReviewCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                Checkbox(value: selected, onChanged: onSelected),
                 Expanded(
                   child: Text(
                     record.targetDisplay,

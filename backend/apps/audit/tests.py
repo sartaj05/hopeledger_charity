@@ -164,3 +164,63 @@ class ReviewQueueApiTests(APITestCase):
         )
         self.assertEqual(overdue_response.status_code, status.HTTP_200_OK)
         self.assertEqual(overdue_response.data["results"], [])
+
+    def test_bulk_rejection_processes_each_pending_record_and_completes_queue(self):
+        response = self.client.post(
+            reverse("audit:review_queue_bulk_action"),
+            {
+                "action": "REJECT",
+                "items": [
+                    {
+                        "target_type": "CAMPAIGN",
+                        "target_id": self.campaign.id,
+                        "rejection_reason": "Add a clearer campaign budget.",
+                    },
+                    {
+                        "target_type": "CHARITY",
+                        "target_id": self.campaign.charity_id,
+                        "rejection_reason": "Upload the missing registration proof.",
+                    },
+                ],
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["summary"]["succeeded"], 2)
+        self.assertEqual(response.data["summary"]["failed"], 0)
+        self.campaign.refresh_from_db()
+        self.campaign.charity.refresh_from_db()
+        self.assertEqual(
+            self.campaign.status,
+            CharityCampaign.CampaignStatus.REJECTED,
+        )
+        self.assertEqual(
+            self.campaign.charity.verification_status,
+            CharityOrganization.VerificationStatus.REJECTED,
+        )
+        self.assertEqual(
+            ReviewAssignment.objects.filter(
+                target_id__in=[self.campaign.id, self.campaign.charity_id],
+                status=ReviewAssignment.Status.COMPLETED,
+            ).count(),
+            2,
+        )
+
+    def test_bulk_rejection_requires_a_reason_for_every_item(self):
+        response = self.client.post(
+            reverse("audit:review_queue_bulk_action"),
+            {
+                "action": "REJECT",
+                "items": [
+                    {
+                        "target_type": "CAMPAIGN",
+                        "target_id": self.campaign.id,
+                        "rejection_reason": "",
+                    }
+                ],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("items", response.data)

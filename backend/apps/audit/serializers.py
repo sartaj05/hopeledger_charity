@@ -173,3 +173,36 @@ def _pending_target_exists(target_type, target_id):
 
         return target.verification_status == HelpRequest.VerificationStatus.PENDING
     return False
+
+
+class BulkReviewItemSerializer(serializers.Serializer):
+    target_type = serializers.ChoiceField(choices=ReviewAssignment.TargetType.choices)
+    target_id = serializers.IntegerField(min_value=1)
+    rejection_reason = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=1000,
+    )
+
+
+class BulkReviewActionSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=("APPROVE", "REJECT"))
+    items = BulkReviewItemSerializer(many=True, min_length=1, max_length=50)
+
+    def validate(self, attrs):
+        if attrs["action"] == "REJECT":
+            missing_reason = [
+                index
+                for index, item in enumerate(attrs["items"])
+                if not item.get("rejection_reason", "").strip()
+            ]
+            if missing_reason:
+                raise serializers.ValidationError(
+                    {
+                        "items": (
+                            "A rejection reason is required for every rejected item "
+                            f"(missing at indexes: {missing_reason})."
+                        )
+                    }
+                )
+        return attrs
