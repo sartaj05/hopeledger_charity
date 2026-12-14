@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `0941d0c feat: add beneficiary media consent and takedown workflow`
+Latest roadmap feature commit: `63a31b4 feat: add notification templates and delivery analytics`
 
 ## 1. Project purpose
 
@@ -283,7 +283,7 @@ separate verified feature commit and documentation commit.
 | 36 | Campaign moderation and public content reporting | Done (`fa1957b`) |
 | 37 | Privacy export and account-deletion self-service UI | Done (`6fa41f0`) |
 | 38 | Beneficiary media consent and takedown workflow | Done (`0941d0c`) |
-| 39 | Notification template management and delivery analytics | Planned |
+| 39 | Notification template management and delivery analytics | Done (`63a31b4`) |
 | 40 | Unified backend search and advanced filters | Planned |
 | 41 | Live operational health dashboard and escalation alerts | Planned |
 | 42 | Accessibility and language-coverage audit improvements | Planned |

@@ -519,6 +519,24 @@ requires a reviewer note, makes the attachment private, marks photo consent as
 `WITHDRAWN`, records audit evidence, and notifies the owning charity. A
 dismissal preserves the media and records the reason for that decision.
 
+### Notification templates and delivery analytics
+
+SuperAdmins can manage future notification copy from the Flutter
+`/superadmin/notifications` operations page. The page uses
+`GET /api/notifications/admin/templates/`, while create and update operations
+are protected by the existing admin step-up policy. Supported placeholders are
+`{recipient_email}`, `{target_url}`, and keys supplied in the notification
+metadata. A malformed template falls back to the notification's dynamic copy,
+so template editing cannot block payment or safety notifications.
+
+The same page exposes the read-only
+`GET /api/notifications/admin/delivery-analytics/?days=30` report for
+verification officers and SuperAdmins. It summarizes queued, sent, failed,
+deactivated, and skipped deliveries, including per-notification-type sent
+counts and rates. Configure Firebase credentials and the delivery scheduler
+before treating the sent rate as evidence of device delivery; it measures the
+backend delivery pipeline only.
+
 ## Production checklist
 
 - `DEBUG=False`
