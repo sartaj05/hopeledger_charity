@@ -1,4 +1,8 @@
-from apps.notifications.models import Notification, NotificationTemplate
+from apps.notifications.models import (
+    Notification,
+    NotificationChannelPreference,
+    NotificationTemplate,
+)
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 
@@ -58,12 +62,32 @@ def create_notification(
         },
     )
 
-    if enqueue_push:
+    if enqueue_push and is_notification_channel_enabled(
+        recipient,
+        notification_type,
+        NotificationChannelPreference.Channel.PUSH,
+    ):
         from apps.notifications.push import enqueue_notification_push
 
         enqueue_notification_push(notification)
 
     return notification
+
+
+def is_notification_channel_enabled(recipient, notification_type, channel):
+    """Read an override or return the safe channel default."""
+    preference = NotificationChannelPreference.objects.filter(
+        user=recipient,
+        notification_type=notification_type,
+        channel=channel,
+    ).first()
+    if preference:
+        return preference.enabled
+    if channel == NotificationChannelPreference.Channel.IN_APP:
+        return True
+    if channel == NotificationChannelPreference.Channel.SMS:
+        return False
+    return True
 
 
 class _SafeTemplateContext(dict):

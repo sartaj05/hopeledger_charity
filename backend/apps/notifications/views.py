@@ -8,7 +8,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.common.permissions import IsAdminStepUp, IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
-from apps.notifications.models import Notification, NotificationTemplate, PushDelivery, PushDevice
+from apps.notifications.models import (
+    Notification,
+    NotificationChannelPreference,
+    NotificationTemplate,
+    PushDelivery,
+    PushDevice,
+)
 from apps.notifications.serializers import (
     NotificationSerializer,
     NotificationTemplateSerializer,
@@ -114,6 +120,97 @@ class NotificationDeliveryAnalyticsAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class NotificationPreferenceAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        existing = {
+            (item.notification_type, item.channel): item
+            for item in NotificationChannelPreference.objects.filter(user=request.user)
+        }
+        preferences = []
+        for notification_type, type_label in Notification.NotificationType.choices:
+            for channel, channel_label in NotificationChannelPreference.Channel.choices:
+                item = existing.get((notification_type, channel))
+                default_enabled = channel not in {
+                    NotificationChannelPreference.Channel.SMS,
+                }
+                if channel == NotificationChannelPreference.Channel.IN_APP:
+                    default_enabled = True
+                preferences.append(
+                    {
+                        "notification_type": notification_type,
+                        "notification_type_label": type_label,
+                        "channel": channel,
+                        "channel_label": channel_label,
+                        "enabled": item.enabled if item else default_enabled,
+                        "priority": item.priority if item else 1,
+                        "configured": bool(item),
+                    }
+                )
+        return Response(
+            {
+                "channels": [
+                    {"value": value, "label": label}
+                    for value, label in NotificationChannelPreference.Channel.choices
+                ],
+                "preferences": preferences,
+                "fallback_policy": {
+                    "in_app_always_available": True,
+                    "push_requires_registered_device_and_firebase": True,
+                    "email_requires_smtp_worker": True,
+                    "sms_requires_external_provider": True,
+                },
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def put(self, request):
+        payload = request.data.get("preferences", [])
+        if not isinstance(payload, list) or not payload:
+            raise ValidationError({"preferences": "Provide a non-empty list."})
+        valid_types = {value for value, _label in Notification.NotificationType.choices}
+        valid_channels = {
+            value for value, _label in NotificationChannelPreference.Channel.choices
+        }
+        updated = []
+        for item in payload:
+            notification_type = str(item.get("notification_type", "")).strip()
+            channel = str(item.get("channel", "")).strip()
+            if notification_type not in valid_types:
+                raise ValidationError({"notification_type": "Unknown notification type."})
+            if channel not in valid_channels:
+                raise ValidationError({"channel": "Unknown notification channel."})
+            if channel == NotificationChannelPreference.Channel.IN_APP and item.get("enabled") is False:
+                raise ValidationError({"enabled": "In-app safety notifications cannot be disabled."})
+            try:
+                priority = int(item.get("priority", 1))
+            except (TypeError, ValueError):
+                raise ValidationError({"priority": "Priority must be an integer from 1 to 10."})
+            if not 1 <= priority <= 10:
+                raise ValidationError({"priority": "Priority must be an integer from 1 to 10."})
+            preference, _created = NotificationChannelPreference.objects.update_or_create(
+                user=request.user,
+                notification_type=notification_type,
+                channel=channel,
+                defaults={
+                    "enabled": bool(item.get("enabled", True)),
+                    "priority": priority,
+                },
+            )
+            updated.append(preference)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.LOW,
+            target_model="NotificationChannelPreference",
+            target_display="Notification channel preferences",
+            message="Notification channel preferences were updated.",
+            metadata={"updated_count": len(updated)},
+        )
+        return self.get(request)
 
 
 class NotificationListAPIView(generics.ListAPIView):

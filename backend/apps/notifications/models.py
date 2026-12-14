@@ -104,6 +104,44 @@ class NotificationTemplate(TimeStampedModel):
         return f"{self.notification_type} notification template"
 
 
+class NotificationChannelPreference(TimeStampedModel):
+    """Per-user channel and fallback priority for a notification type."""
+
+    class Channel(models.TextChoices):
+        IN_APP = "IN_APP", "In-app"
+        PUSH = "PUSH", "Push"
+        EMAIL = "EMAIL", "Email"
+        SMS = "SMS", "SMS"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notification_channel_preferences",
+    )
+    notification_type = models.CharField(
+        max_length=80,
+        choices=Notification.NotificationType.choices,
+    )
+    channel = models.CharField(max_length=20, choices=Channel.choices)
+    enabled = models.BooleanField(default=True)
+    priority = models.PositiveSmallIntegerField(default=1)
+
+    class Meta:
+        ordering = ["notification_type", "priority", "channel"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "notification_type", "channel"],
+                name="unique_user_notification_channel",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["user", "notification_type", "enabled"]),
+        ]
+
+    def __str__(self):
+        return f"{self.user.email}: {self.notification_type}/{self.channel}"
+
+
 class PushDevice(TimeStampedModel):
     class Platform(models.TextChoices):
         ANDROID = "ANDROID", "Android"
