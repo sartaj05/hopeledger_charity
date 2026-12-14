@@ -198,6 +198,48 @@ class SavedCharity(TimeStampedModel):
         return f"{self.user.email} saved {self.charity.organization_name}"
 
 
+class CharityFinancialStatement(TimeStampedModel):
+    """A charity-published aggregate financial transparency statement."""
+
+    class StatementType(models.TextChoices):
+        ANNUAL = "ANNUAL", "Annual statement"
+        UTILIZATION = "UTILIZATION", "Utilization statement"
+        AUDITED = "AUDITED", "Audited statement"
+
+    charity = models.ForeignKey(
+        CharityOrganization,
+        on_delete=models.CASCADE,
+        related_name="financial_statements",
+    )
+    financial_year = models.CharField(max_length=9)
+    statement_type = models.CharField(
+        max_length=20,
+        choices=StatementType.choices,
+        default=StatementType.ANNUAL,
+    )
+    total_received = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    total_spent = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    closing_balance = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    narrative = models.TextField(blank=True, default="")
+    is_published = models.BooleanField(default=False, db_index=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-financial_year", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["charity", "financial_year", "statement_type"],
+                name="unique_charity_financial_statement",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["charity", "is_published", "financial_year"]),
+        ]
+
+    def __str__(self):
+        return f"{self.charity.organization_name}: {self.financial_year}"
+
+
 class CampaignUpdateSubscription(TimeStampedModel):
     """A normal user subscription to a campaign's published impact updates."""
 

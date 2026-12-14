@@ -33,6 +33,7 @@ from .models import (
     CampaignImpactUpdate,
     CampaignUpdateSubscription,
     CharityOrganization,
+    CharityFinancialStatement,
     CharityVerificationDocument,
     MediaTakedownRequest,
     SavedCharity,
@@ -53,6 +54,7 @@ from .serializers import (
     CharityOrganizationDetailSerializer,
     CharityOrganizationListSerializer,
     CharityOrganizationPublicSerializer,
+    CharityFinancialStatementSerializer,
     CharityFCRAControlSerializer,
     CharityPaymentOnboardingSerializer,
     SavedCharitySerializer,
@@ -403,6 +405,84 @@ class SavedCharityDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         return SavedCharity.objects.filter(user=self.request.user).select_related(
             "charity"
+        )
+
+
+class PublicCharityFinancialStatementListAPIView(generics.ListAPIView):
+    serializer_class = CharityFinancialStatementSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        return CharityFinancialStatement.objects.filter(
+            charity_id=self.kwargs["charity_id"],
+            charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            charity__is_verified=True,
+            charity__is_blocked=False,
+            is_published=True,
+        ).select_related("charity")
+
+
+class CharityFinancialStatementListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = CharityFinancialStatementSerializer
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get_queryset(self):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            return CharityFinancialStatement.objects.none()
+        return CharityFinancialStatement.objects.filter(charity=charity).select_related(
+            "charity"
+        )
+
+    def perform_create(self, serializer):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            raise ValidationError({"message": "Register a charity profile first."})
+        serializer.save(charity=charity)
+
+
+class CharityFinancialStatementDetailAPIView(generics.RetrieveUpdateAPIView):
+    serializer_class = CharityFinancialStatementSerializer
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get_queryset(self):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            return CharityFinancialStatement.objects.none()
+        return CharityFinancialStatement.objects.filter(charity=charity).select_related(
+            "charity"
+        )
+
+
+class CharityFinancialStatementPublishAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def post(self, request, pk):
+        charity = get_user_charity_profile(request.user)
+        statement = generics.get_object_or_404(
+            CharityFinancialStatement,
+            pk=pk,
+            charity=charity,
+        )
+        if not statement.is_published:
+            statement.is_published = True
+            statement.published_at = timezone.now()
+            statement.save(update_fields=["is_published", "published_at", "updated_at"])
+            create_audit_log(
+                request=request,
+                target=statement,
+                action_type=AuditLog.ActionType.OTHER,
+                severity=AuditLog.Severity.MEDIUM,
+                message=f"Financial statement #{statement.id} was published.",
+                metadata={
+                    "statement_id": statement.id,
+                    "charity_id": statement.charity_id,
+                    "financial_year": statement.financial_year,
+                },
+            )
+        return Response(
+            CharityFinancialStatementSerializer(statement).data,
+            status=status.HTTP_200_OK,
         )
 
 

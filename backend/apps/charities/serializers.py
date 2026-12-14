@@ -14,6 +14,7 @@ from .models import (
     CharityVerificationDocument,
     CampaignImpactAttachment,
     CampaignImpactUpdate,
+    CharityFinancialStatement,
     MediaTakedownRequest,
     CampaignContentReport,
     CampaignUpdateSubscription,
@@ -848,6 +849,51 @@ class CharityDashboardSerializer(serializers.ModelSerializer):
             "pending_campaigns",
             "created_at",
         )
+
+
+class CharityFinancialStatementSerializer(serializers.ModelSerializer):
+    charity_name = serializers.CharField(
+        source="charity.organization_name", read_only=True
+    )
+
+    class Meta:
+        model = CharityFinancialStatement
+        fields = (
+            "id",
+            "charity",
+            "charity_name",
+            "financial_year",
+            "statement_type",
+            "total_received",
+            "total_spent",
+            "closing_balance",
+            "narrative",
+            "is_published",
+            "published_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "charity",
+            "charity_name",
+            "is_published",
+            "published_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_financial_year(self, value):
+        value = value.strip()
+        if len(value) != 7 or value[4] != "-" or not value[:4].isdigit() or not value[5:].isdigit():
+            raise serializers.ValidationError("Use an Indian financial year such as 2025-26.")
+        return value
+
+    def validate(self, attrs):
+        for field in ("total_received", "total_spent", "closing_balance"):
+            if attrs.get(field, getattr(self.instance, field, 0)) < 0:
+                raise serializers.ValidationError({field: "Amount cannot be negative."})
+        return attrs
 
 
 class CharityCampaignSerializer(serializers.ModelSerializer):
