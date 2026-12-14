@@ -594,6 +594,27 @@ Icon actions retain tooltips, and the existing responsive accessibility tests
 continue to cover compact landing and login layouts. Keep semantic labels
 short and do not include private donor or beneficiary details in them.
 
+### Authenticated staging E2E and release smoke gates
+
+The normal CI workflow keeps the authenticated Flutter Chrome smoke job
+credential-aware for pull requests and pushes. A manually dispatched CI run
+can set `run_authenticated_e2e=true`; in that mode missing E2E credentials fail
+the job instead of silently skipping it, and the
+`authenticated_release_smoke_gate` requires backend, frontend, Flutter,
+security, and authenticated E2E jobs to pass. The smoke account role can be
+selected with the workflow's `expected_role` input.
+
+For a deployment-specific check, run `.github/workflows/staging-smoke.yml` in
+the `staging` environment. Configure these environment secrets before running
+it: `HOPELEDGER_STAGING_API_BASE_URL` (including `/api` and using HTTPS),
+`HOPELEDGER_STAGING_E2E_LOGIN`, and
+`HOPELEDGER_STAGING_E2E_PASSWORD`. Optionally set the staging environment
+variable `HOPELEDGER_STAGING_E2E_ROLE` to `NORMAL_USER`, `CHARITY`,
+`VERIFICATION_OFFICER`, or `SUPERADMIN`. The workflow first probes
+`/api/health/`, then runs the authenticated Flutter Chrome test and verifies
+the expected protected workspace. Credentials are passed only as masked CI
+secrets and are not committed to the repository.
+
 ## Production checklist
 
 - `DEBUG=False`
