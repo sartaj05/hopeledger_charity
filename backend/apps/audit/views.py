@@ -5,11 +5,12 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.audit.models import AuditLog
+from apps.audit.models import AdminSavedFilter, AuditLog
 from apps.audit.models import ReviewAssignment
 from apps.audit.services import create_audit_log
 from apps.audit.serializers import (
     AuditLogSerializer,
+    AdminSavedFilterSerializer,
     BulkReviewActionSerializer,
     ReviewAssignmentSerializer,
 )
@@ -89,6 +90,71 @@ class AuditLogDetailAPIView(generics.RetrieveAPIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
     queryset = AuditLog.objects.select_related("actor").all()
+
+
+class AdminSavedFilterListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = AdminSavedFilterSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get_queryset(self):
+        queryset = AdminSavedFilter.objects.filter(owner=self.request.user).select_related(
+            "owner"
+        )
+        scope = self.request.query_params.get("scope", "").strip()
+        if scope:
+            queryset = queryset.filter(scope=scope)
+        return queryset
+
+    def perform_create(self, serializer):
+        saved_filter = serializer.save(owner=self.request.user)
+        create_audit_log(
+            request=self.request,
+            target=saved_filter,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.LOW,
+            message=f"Admin saved filter '{saved_filter.name}' was created.",
+            metadata={
+                "saved_filter_id": saved_filter.id,
+                "scope": saved_filter.scope,
+            },
+        )
+
+
+class AdminSavedFilterDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = AdminSavedFilterSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get_queryset(self):
+        return AdminSavedFilter.objects.filter(owner=self.request.user).select_related(
+            "owner"
+        )
+
+    def perform_update(self, serializer):
+        saved_filter = serializer.save()
+        create_audit_log(
+            request=self.request,
+            target=saved_filter,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.LOW,
+            message=f"Admin saved filter '{saved_filter.name}' was updated.",
+            metadata={
+                "saved_filter_id": saved_filter.id,
+                "scope": saved_filter.scope,
+            },
+        )
+
+    def perform_destroy(self, instance):
+        filter_id = instance.id
+        instance.delete()
+        create_audit_log(
+            request=self.request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.LOW,
+            target_model="AdminSavedFilter",
+            target_id=str(filter_id),
+            message=f"Admin saved filter #{filter_id} was deleted.",
+            metadata={"saved_filter_id": filter_id},
+        )
 
 
 class AuditActionChoicesAPIView(APIView):

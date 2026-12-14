@@ -193,3 +193,39 @@ class ReviewAssignment(TimeStampedModel):
     @property
     def is_overdue(self):
         return self.status != self.Status.COMPLETED and self.due_at < timezone.now()
+
+
+class AdminSavedFilter(TimeStampedModel):
+    """A personal, bounded search preset for operational admin workspaces."""
+
+    class Scope(models.TextChoices):
+        AUDIT_LOGS = "AUDIT_LOGS", "Audit logs"
+        REVIEW_QUEUE = "REVIEW_QUEUE", "Review queue"
+        DONATIONS = "DONATIONS", "Donations"
+        FRAUD_ALERTS = "FRAUD_ALERTS", "Fraud alerts"
+        RECEIPTS = "RECEIPTS", "Receipt delivery"
+        CHARITIES = "CHARITIES", "Charities"
+
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="admin_saved_filters",
+    )
+    name = models.CharField(max_length=100)
+    scope = models.CharField(max_length=30, choices=Scope.choices, db_index=True)
+    filters = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ["scope", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "scope", "name"],
+                name="unique_admin_saved_filter_name",
+            )
+        ]
+        indexes = [
+            models.Index(fields=["owner", "scope", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.owner.email}: {self.scope}/{self.name}"

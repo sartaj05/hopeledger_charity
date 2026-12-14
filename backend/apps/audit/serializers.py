@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 from apps.accounts.models import User
 
-from apps.audit.models import AuditLog, ReviewAssignment
+from apps.audit.models import AdminSavedFilter, AuditLog, ReviewAssignment
 
 
 class AuditLogSerializer(serializers.ModelSerializer):
@@ -33,6 +33,42 @@ class AuditLogSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         )
+
+
+class AdminSavedFilterSerializer(serializers.ModelSerializer):
+    owner_email = serializers.EmailField(source="owner.email", read_only=True)
+    scope_label = serializers.CharField(source="get_scope_display", read_only=True)
+
+    class Meta:
+        model = AdminSavedFilter
+        fields = (
+            "id",
+            "owner",
+            "owner_email",
+            "name",
+            "scope",
+            "scope_label",
+            "filters",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "owner",
+            "owner_email",
+            "scope_label",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_filters(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Filters must be a JSON object.")
+        if len(value) > 20:
+            raise serializers.ValidationError("A preset can contain at most 20 filters.")
+        if any(not isinstance(key, str) or len(key) > 80 for key in value):
+            raise serializers.ValidationError("Filter keys must be short strings.")
+        return value
 
 
 class ReviewAssignmentSerializer(serializers.ModelSerializer):
