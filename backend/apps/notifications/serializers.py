@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.notifications.models import Notification, PushDevice
+from apps.notifications.models import Notification, NotificationTemplate, PushDevice
 
 
 class NotificationSerializer(serializers.ModelSerializer):
@@ -30,6 +30,53 @@ class NotificationSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
+
+
+class NotificationTemplateSerializer(serializers.ModelSerializer):
+    notification_type_label = serializers.CharField(
+        source="get_notification_type_display",
+        read_only=True,
+    )
+    updated_by_email = serializers.EmailField(
+        source="updated_by.email",
+        read_only=True,
+        allow_null=True,
+    )
+
+    class Meta:
+        model = NotificationTemplate
+        fields = (
+            "id",
+            "notification_type",
+            "notification_type_label",
+            "title_template",
+            "message_template",
+            "is_active",
+            "updated_by",
+            "updated_by_email",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "notification_type_label",
+            "updated_by",
+            "updated_by_email",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_title_template(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Notification title cannot be empty.")
+        return value
+
+    def validate_message_template(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError("Notification message cannot be empty.")
+        return value
 
 
 class PushDeviceSerializer(serializers.ModelSerializer):

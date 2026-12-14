@@ -1,4 +1,5 @@
 import '../../campaigns/data/campaign_models.dart';
+import '../../notifications/data/notification_repository.dart';
 
 class AdminOverview {
   const AdminOverview({
@@ -244,6 +245,110 @@ class MediaTakedownRequest {
   final DateTime? createdAt;
 
   bool get isFinal => status == 'REMOVED' || status == 'DISMISSED';
+}
+
+class NotificationTemplate {
+  const NotificationTemplate({
+    required this.id,
+    required this.notificationType,
+    required this.notificationTypeLabel,
+    required this.titleTemplate,
+    required this.messageTemplate,
+    required this.isActive,
+    required this.updatedByEmail,
+    required this.updatedAt,
+  });
+
+  factory NotificationTemplate.fromJson(Map<String, dynamic> json) {
+    return NotificationTemplate(
+      id: _int(json['id']),
+      notificationType: _text(json['notification_type']),
+      notificationTypeLabel: _text(
+        json['notification_type_label'],
+        fallback: _text(json['notification_type']),
+      ),
+      titleTemplate: _text(json['title_template']),
+      messageTemplate: _text(json['message_template']),
+      isActive: _bool(json['is_active']),
+      updatedByEmail: _nullableText(json['updated_by_email']),
+      updatedAt: _date(json['updated_at']),
+    );
+  }
+
+  final int id;
+  final String notificationType;
+  final String notificationTypeLabel;
+  final String titleTemplate;
+  final String messageTemplate;
+  final bool isActive;
+  final String? updatedByEmail;
+  final DateTime? updatedAt;
+}
+
+class NotificationTemplateListData {
+  const NotificationTemplateListData({
+    required this.templates,
+    required this.availableTypes,
+  });
+
+  final List<NotificationTemplate> templates;
+  final List<NotificationTypeOption> availableTypes;
+}
+
+class NotificationDeliveryTypeSummary {
+  const NotificationDeliveryTypeSummary({
+    required this.notificationType,
+    required this.count,
+    required this.sent,
+    required this.failed,
+  });
+
+  factory NotificationDeliveryTypeSummary.fromJson(Map<String, dynamic> json) {
+    return NotificationDeliveryTypeSummary(
+      notificationType: _text(json['notification_type'], fallback: 'UNKNOWN'),
+      count: _int(json['count']),
+      sent: _int(json['sent']),
+      failed: _int(json['failed']),
+    );
+  }
+
+  final String notificationType;
+  final int count;
+  final int sent;
+  final int failed;
+}
+
+class NotificationDeliveryAnalytics {
+  const NotificationDeliveryAnalytics({
+    required this.days,
+    required this.totalDeliveries,
+    required this.sentCount,
+    required this.sentRatePercent,
+    required this.statusCounts,
+    required this.byType,
+  });
+
+  factory NotificationDeliveryAnalytics.fromJson(Map<String, dynamic> json) {
+    return NotificationDeliveryAnalytics(
+      days: _int(json['days'], fallback: 30),
+      totalDeliveries: _int(json['total_deliveries']),
+      sentCount: _int(json['sent_count']),
+      sentRatePercent: _number(json['sent_rate_percent']),
+      statusCounts: _asMap(
+        json['status_counts'],
+      ).map((key, value) => MapEntry(key, _int(value))),
+      byType: _asList(
+        json['by_notification_type'],
+      ).map(NotificationDeliveryTypeSummary.fromJson).toList(),
+    );
+  }
+
+  final int days;
+  final int totalDeliveries;
+  final int sentCount;
+  final double sentRatePercent;
+  final Map<String, int> statusCounts;
+  final List<NotificationDeliveryTypeSummary> byType;
 }
 
 class CharityApprovalRecord {

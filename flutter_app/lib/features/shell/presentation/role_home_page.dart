@@ -85,6 +85,11 @@ class RoleHomePage extends ConsumerWidget {
                       label: 'Advanced reports',
                       icon: Icons.file_present_outlined,
                     ),
+                    const WorkspaceMenuEntry(
+                      value: '/superadmin/notifications',
+                      label: 'Notification operations',
+                      icon: Icons.notifications_active_outlined,
+                    ),
                     WorkspaceMenuEntry(
                       value: '/superadmin/fraud',
                       label: l10n.t('fraud_alerts'),

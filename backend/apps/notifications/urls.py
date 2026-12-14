@@ -6,6 +6,9 @@ from .views import (
     NotificationMarkAllReadAPIView,
     NotificationMarkReadAPIView,
     NotificationUnreadCountAPIView,
+    NotificationTemplateListCreateAPIView,
+    NotificationTemplateUpdateAPIView,
+    NotificationDeliveryAnalyticsAPIView,
     PushDeviceCollectionAPIView,
     PushDeviceUnregisterAPIView,
 )
@@ -18,6 +21,9 @@ urlpatterns = [
     path("read-all/", NotificationMarkAllReadAPIView.as_view(), name="notification_read_all"),
     path("devices/", PushDeviceCollectionAPIView.as_view(), name="push_device_collection"),
     path("devices/unregister/", PushDeviceUnregisterAPIView.as_view(), name="push_device_unregister"),
+    path("admin/templates/", NotificationTemplateListCreateAPIView.as_view(), name="admin_notification_templates"),
+    path("admin/templates/<int:pk>/", NotificationTemplateUpdateAPIView.as_view(), name="admin_notification_template_update"),
+    path("admin/delivery-analytics/", NotificationDeliveryAnalyticsAPIView.as_view(), name="admin_notification_delivery_analytics"),
     path("<int:pk>/", NotificationDetailAPIView.as_view(), name="notification_detail"),
     path("<int:pk>/read/", NotificationMarkReadAPIView.as_view(), name="notification_mark_read"),
 ]

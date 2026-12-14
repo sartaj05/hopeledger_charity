@@ -94,6 +94,11 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
                     icon: Icons.shield_outlined,
                   ),
                   const WorkspaceMenuEntry(
+                    value: '/superadmin/notifications',
+                    label: 'Notification operations',
+                    icon: Icons.notifications_active_outlined,
+                  ),
+                  const WorkspaceMenuEntry(
                     value: '/superadmin/audit-logs',
                     label: 'Audit logs',
                     icon: Icons.receipt_long_outlined,
@@ -124,6 +129,12 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
                 tooltip: 'Fraud alerts',
                 onPressed: () => context.go('/superadmin/fraud'),
                 icon: const Icon(Icons.shield_outlined),
+              ),
+            if (isSuperAdmin)
+              IconButton(
+                tooltip: 'Notification operations',
+                onPressed: () => context.go('/superadmin/notifications'),
+                icon: const Icon(Icons.notifications_active_outlined),
               ),
             if (isSuperAdmin)
               IconButton(

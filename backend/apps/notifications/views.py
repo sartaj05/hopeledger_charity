@@ -1,17 +1,119 @@
-from django.db.models import Q
+from datetime import timedelta
+
+from django.db.models import Count, Q
 from django.utils import timezone
 from rest_framework import generics, permissions, status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.notifications.models import Notification, PushDevice
+from apps.common.permissions import IsAdminStepUp, IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
+from apps.notifications.models import Notification, NotificationTemplate, PushDelivery, PushDevice
 from apps.notifications.serializers import (
     NotificationSerializer,
+    NotificationTemplateSerializer,
     PushDeviceSerializer,
     PushDeviceUnregisterSerializer,
 )
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
+
+
+class NotificationTemplateListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = NotificationTemplateSerializer
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [permissions.IsAuthenticated(), IsSuperAdmin()]
+        return [IsAdminStepUp()]
+
+    def get_queryset(self):
+        return NotificationTemplate.objects.select_related("updated_by")
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        response.data["available_notification_types"] = [
+            {"value": value, "label": label}
+            for value, label in Notification.NotificationType.choices
+        ]
+        return response
+
+    def perform_create(self, serializer):
+        template = serializer.save(updated_by=self.request.user)
+        create_audit_log(
+            request=self.request,
+            target=template,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Notification template {template.notification_type} was created.",
+            metadata={"template_id": template.id, "notification_type": template.notification_type},
+        )
+
+
+class NotificationTemplateUpdateAPIView(generics.UpdateAPIView):
+    serializer_class = NotificationTemplateSerializer
+    permission_classes = [IsAdminStepUp]
+    queryset = NotificationTemplate.objects.select_related("updated_by")
+
+    def perform_update(self, serializer):
+        template = serializer.save(updated_by=self.request.user)
+        create_audit_log(
+            request=self.request,
+            target=template,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Notification template {template.notification_type} was updated.",
+            metadata={
+                "template_id": template.id,
+                "notification_type": template.notification_type,
+                "is_active": template.is_active,
+            },
+        )
+
+
+class NotificationDeliveryAnalyticsAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def get(self, request):
+        try:
+            days = max(1, min(90, int(request.query_params.get("days", "30"))))
+        except (TypeError, ValueError):
+            raise ValidationError({"days": "Days must be an integer between 1 and 90."})
+
+        since = timezone.now() - timedelta(days=days)
+        deliveries = PushDelivery.objects.filter(created_at__gte=since)
+        status_counts = {
+            row["status"]: row["count"]
+            for row in deliveries.values("status").annotate(count=Count("id"))
+        }
+        total = sum(status_counts.values())
+        sent = status_counts.get(PushDelivery.Status.SENT, 0)
+        by_type = [
+            {
+                "notification_type": row["notification__notification_type"] or "UNKNOWN",
+                "count": row["count"],
+                "sent": row["sent"],
+                "failed": row["failed"],
+            }
+            for row in deliveries.values("notification__notification_type").annotate(
+                count=Count("id"),
+                sent=Count("id", filter=Q(status=PushDelivery.Status.SENT)),
+                failed=Count("id", filter=Q(status=PushDelivery.Status.FAILED)),
+            ).order_by("-count")
+        ]
+        return Response(
+            {
+                "days": days,
+                "since": since,
+                "generated_at": timezone.now(),
+                "total_deliveries": total,
+                "sent_count": sent,
+                "sent_rate_percent": round((sent / total) * 100, 2) if total else 0,
+                "status_counts": status_counts,
+                "by_notification_type": by_type,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class NotificationListAPIView(generics.ListAPIView):

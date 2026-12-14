@@ -112,6 +112,38 @@ void main() {
     expect(request.isFinal, isTrue);
   });
 
+  test('maps notification templates and delivery analytics', () {
+    final template = NotificationTemplate.fromJson({
+      'id': 14,
+      'notification_type': 'DONATION_SUCCESSFUL',
+      'notification_type_label': 'Donation Successful',
+      'title_template': 'Thank you {recipient_email}',
+      'message_template': 'Donation {donation_id} is verified.',
+      'is_active': true,
+      'updated_by_email': 'admin@example.com',
+    });
+    final analytics = NotificationDeliveryAnalytics.fromJson({
+      'days': 30,
+      'total_deliveries': 12,
+      'sent_count': 9,
+      'sent_rate_percent': 75,
+      'status_counts': {'SENT': 9, 'FAILED': 3},
+      'by_notification_type': [
+        {
+          'notification_type': 'DONATION_SUCCESSFUL',
+          'count': 12,
+          'sent': 9,
+          'failed': 3,
+        },
+      ],
+    });
+
+    expect(template.notificationTypeLabel, 'Donation Successful');
+    expect(template.isActive, isTrue);
+    expect(analytics.sentRatePercent, 75);
+    expect(analytics.byType.single.failed, 3);
+  });
+
   test('maps analytics trends and grouped breakdowns', () {
     final data = AnalyticsData.fromJson({
       'overview': {

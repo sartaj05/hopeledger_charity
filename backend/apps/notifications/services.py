@@ -1,4 +1,4 @@
-from apps.notifications.models import Notification
+from apps.notifications.models import Notification, NotificationTemplate
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 
@@ -22,6 +22,15 @@ def create_notification(
     if target:
         target_model = target.__class__.__name__
         target_id = str(getattr(target, "id", ""))
+
+    title, message = _render_template(
+        notification_type=notification_type,
+        title=title,
+        message=message,
+        recipient=recipient,
+        target_url=target_url,
+        metadata=metadata or {},
+    )
 
     notification = Notification.objects.create(
         recipient=recipient,
@@ -55,6 +64,34 @@ def create_notification(
         enqueue_notification_push(notification)
 
     return notification
+
+
+class _SafeTemplateContext(dict):
+    def __missing__(self, key):
+        return ""
+
+
+def _render_template(*, notification_type, title, message, recipient, target_url, metadata):
+    template = NotificationTemplate.objects.filter(
+        notification_type=notification_type,
+        is_active=True,
+    ).first()
+    if not template:
+        return title, message
+
+    context = _SafeTemplateContext(
+        recipient_email=getattr(recipient, "email", ""),
+        target_url=target_url or "",
+    )
+    context.update({str(key): value for key, value in metadata.items()})
+    try:
+        return (
+            template.title_template.format_map(context),
+            template.message_template.format_map(context),
+        )
+    except (KeyError, IndexError, ValueError):
+        # A malformed template must never block a safety or payment notification.
+        return title, message
 
 
 def notify_superadmins(

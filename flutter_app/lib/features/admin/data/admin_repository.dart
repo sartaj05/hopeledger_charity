@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../campaigns/data/campaign_models.dart';
+import '../../notifications/data/notification_repository.dart';
 import 'admin_models.dart';
 
 final adminRepositoryProvider = Provider<AdminRepository>(
@@ -48,6 +49,82 @@ class AdminRepository {
       return _asList(
         _asMap(response.data)['recent_activity'],
       ).map(AdminActivity.fromJson).toList();
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<NotificationTemplateListData> loadNotificationTemplates() async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/notifications/admin/templates/',
+      );
+      final data = _asMap(response.data);
+      return NotificationTemplateListData(
+        templates: _asList(
+          data['results'],
+        ).map(NotificationTemplate.fromJson).toList(),
+        availableTypes: _asList(
+          data['available_notification_types'],
+        ).map(NotificationTypeOption.fromJson).toList(),
+      );
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<NotificationTemplate> createNotificationTemplate({
+    required String notificationType,
+    required String titleTemplate,
+    required String messageTemplate,
+    required bool isActive,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/notifications/admin/templates/',
+        data: {
+          'notification_type': notificationType,
+          'title_template': titleTemplate.trim(),
+          'message_template': messageTemplate.trim(),
+          'is_active': isActive,
+        },
+      );
+      return NotificationTemplate.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<NotificationTemplate> updateNotificationTemplate(
+    int templateId, {
+    required String titleTemplate,
+    required String messageTemplate,
+    required bool isActive,
+  }) async {
+    try {
+      final response = await _apiClient.dio.patch(
+        '/notifications/admin/templates/$templateId/',
+        data: {
+          'title_template': titleTemplate.trim(),
+          'message_template': messageTemplate.trim(),
+          'is_active': isActive,
+        },
+      );
+      return NotificationTemplate.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<NotificationDeliveryAnalytics> loadNotificationDeliveryAnalytics({
+    int days = 30,
+  }) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/notifications/admin/delivery-analytics/',
+        queryParameters: {'days': days},
+      );
+      return NotificationDeliveryAnalytics.fromJson(_asMap(response.data));
     } on DioException catch (error) {
       throw AdminFailure(_messageFromDio(error));
     }

@@ -80,6 +80,30 @@ class Notification(TimeStampedModel):
             self.save(update_fields=["is_read", "read_at", "updated_at"])
 
 
+class NotificationTemplate(TimeStampedModel):
+    notification_type = models.CharField(
+        max_length=80,
+        choices=Notification.NotificationType.choices,
+        unique=True,
+    )
+    title_template = models.CharField(max_length=255)
+    message_template = models.TextField(max_length=2000)
+    is_active = models.BooleanField(default=True, db_index=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="updated_notification_templates",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["notification_type"]
+
+    def __str__(self):
+        return f"{self.notification_type} notification template"
+
+
 class PushDevice(TimeStampedModel):
     class Platform(models.TextChoices):
         ANDROID = "ANDROID", "Android"
