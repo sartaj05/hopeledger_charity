@@ -883,6 +883,66 @@ def receipt_delivery_data(donation):
     }
 
 
+def receipt_delivery_reconciliation_summary():
+    """Return counts used by the admin receipt failure dashboard."""
+    issued = Donation.objects.filter(
+        status=Donation.DonationStatus.SUCCESS,
+        tax_receipt_number__isnull=False,
+    )
+    eligible_filter = (
+        Q(
+            charity__is_80g_eligible=True,
+            charity__tax_approval_number__gt="",
+        )
+        | Q(
+            campaign__charity__is_80g_eligible=True,
+            campaign__charity__tax_approval_number__gt="",
+        )
+    )
+    eligible = Donation.objects.filter(
+        status=Donation.DonationStatus.SUCCESS,
+    ).filter(eligible_filter)
+    counts = issued.aggregate(
+        issued=Count("id"),
+        pending=Count(
+            "id",
+            filter=Q(
+                tax_receipt_delivery_status=Donation.TaxReceiptDeliveryStatus.PENDING
+            ),
+        ),
+        sent=Count(
+            "id",
+            filter=Q(
+                tax_receipt_delivery_status=Donation.TaxReceiptDeliveryStatus.SENT
+            ),
+        ),
+        failed=Count(
+            "id",
+            filter=Q(
+                tax_receipt_delivery_status=Donation.TaxReceiptDeliveryStatus.FAILED
+            ),
+        ),
+        sent_without_timestamp=Count(
+            "id",
+            filter=Q(
+                tax_receipt_delivery_status=Donation.TaxReceiptDeliveryStatus.SENT,
+                tax_receipt_delivered_at__isnull=True,
+            ),
+        ),
+    )
+    return {
+        "eligible_successful_donations": eligible.count(),
+        "issued": counts["issued"],
+        "missing_receipt_number": eligible.filter(
+            tax_receipt_number__isnull=True
+        ).count(),
+        "pending": counts["pending"],
+        "sent": counts["sent"],
+        "failed": counts["failed"],
+        "sent_without_timestamp": counts["sent_without_timestamp"],
+    }
+
+
 class MyReceiptDeliveryStatusAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated]
 
@@ -929,9 +989,7 @@ class AdminReceiptDeliveryListAPIView(APIView):
             {
                 "summary": {
                     "records": len(results),
-                    "pending": sum(item["delivery_status"] == Donation.TaxReceiptDeliveryStatus.PENDING for item in results),
-                    "sent": sum(item["delivery_status"] == Donation.TaxReceiptDeliveryStatus.SENT for item in results),
-                    "failed": sum(item["delivery_status"] == Donation.TaxReceiptDeliveryStatus.FAILED for item in results),
+                    **receipt_delivery_reconciliation_summary(),
                 },
                 "results": results,
             },
