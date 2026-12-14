@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `32cad76 feat: add donation checkout idempotency`
+Latest roadmap feature commit: `2331253 feat: add payment reconciliation alerts`
 
 ## 1. Project purpose
 
@@ -138,6 +138,7 @@ These milestones are complete in `flutter_app/`:
 - Require email-based admin MFA and single-use step-up tokens for high-risk administrative mutations in staging and production.
 - Require email verification before normal-user login in production and revoke existing refresh tokens after password changes or resets.
 - Send stable checkout idempotency keys and reject payload changes or order replays during Razorpay order creation.
+- Run the payment reconciliation scan and review deduplicated settlement anomalies through the SuperAdmin dashboard.
 - Manage donation anonymity defaults, marketing opt-in, and privacy-policy consent through the authenticated privacy API.
 - Switch the Flutter client between English and Hindi from a shared language settings route.
 - Persist the selected locale in secure storage and send it as `Accept-Language` on API requests.
@@ -265,7 +266,7 @@ separate verified feature commit and documentation commit.
 | 29 | Admin MFA and step-up authentication | Done (`e4e814a`) |
 | 30 | Email verification and account-recovery hardening | Done (`c1c6ea1`) |
 | 31 | Donation idempotency and checkout replay protection | Done (`32cad76`) |
-| 32 | Payment reconciliation dashboard and anomaly alerts | Planned |
+| 32 | Payment reconciliation dashboard and anomaly alerts | Done (`2331253`) |
 | 33 | Flutter parity for charity and help-request donations | Planned |
 | 34 | Flutter payment retry, refund, and dispute self-service | Planned |
 | 35 | Flutter charity payout and settlement dashboard | Planned |

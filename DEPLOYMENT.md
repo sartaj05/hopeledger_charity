@@ -365,6 +365,29 @@ Before India live launch, record evidence for each of these staging/live tests:
 Keep the transaction IDs, webhook event IDs, refund IDs, receipt delivery
 status, restore timestamp, and operator sign-off with the launch record.
 
+### Payment reconciliation dashboard and anomaly alerts
+
+Run the scheduled reconciliation scan after webhook and settlement activity:
+
+```powershell
+python manage.py scan_payment_reconciliation --format json --limit 200
+```
+
+The scan persists deduplicated alerts for missing transactions, payment/order
+or amount mismatches, missing or incorrect transfers, unprocessed webhooks,
+and refund evidence gaps. Alerts retain severity, first/last seen timestamps,
+sanitized gateway evidence, and an open/acknowledged/resolved lifecycle. A
+transaction-missing anomaly is still recorded even when no transaction row is
+available.
+
+SuperAdmins can view the dashboard at
+`/api/donations/admin/reconciliation-alerts/`. Acknowledging or resolving an
+alert requires the admin MFA step-up token in
+`X-Admin-Step-Up-Token` when production security is enabled. Alert counts and
+the existing settlement report should be reviewed together; a clean scan is
+not proof that provider settlement occurred beyond the evidence stored by the
+application.
+
 ### Donation checkout idempotency
 
 Clients should send a stable `Idempotency-Key` header (8–128 safe characters)
