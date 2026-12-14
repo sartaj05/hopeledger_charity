@@ -512,6 +512,46 @@ class DonationTransaction(TimeStampedModel):
         return f"{self.gateway_provider} - {self.donation.transaction_id}"
 
 
+class SettlementTransfer(TimeStampedModel):
+    """Durable state for a provider transfer to a receiving charity."""
+
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        PROCESSING = "PROCESSING", "Processing"
+        SETTLED = "SETTLED", "Settled"
+        BLOCKED = "BLOCKED", "Blocked by fraud hold"
+        FAILED = "FAILED", "Failed"
+
+    donation = models.OneToOneField(
+        Donation,
+        on_delete=models.PROTECT,
+        related_name="settlement_transfer",
+    )
+    merchant_account_id = models.CharField(max_length=255)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    gateway_transfer_id = models.CharField(max_length=255, blank=True, default="")
+    provider_response = models.JSONField(default=dict, blank=True)
+    failure_message = models.TextField(blank=True, default="")
+    requested_at = models.DateTimeField(null=True, blank=True)
+    settled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["merchant_account_id", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Settlement {self.donation.transaction_id} - {self.status}"
+
+
 class RefundRequest(TimeStampedModel):
     class Status(models.TextChoices):
         REQUESTED = "REQUESTED", "Requested"

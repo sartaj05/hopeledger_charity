@@ -106,6 +106,7 @@ from .services import (
 from .tax_compliance import ensure_tax_compliance_record
 from .reconciliation import build_settlement_reconciliation
 from .payouts import build_charity_payout_ledger
+from .settlement import SettlementExecutionError, execute_charity_settlement
 
 
 def razorpay_order_response(
@@ -1509,6 +1510,51 @@ class CharityPayoutLedgerAPIView(APIView):
             metadata={"record_count": report["summary"]["records"]},
         )
         return Response(report, status=status.HTTP_200_OK)
+
+
+class AdminDonationSettlementAPIView(APIView):
+    permission_classes = [IsSuperAdmin, IsAdminStepUp]
+
+    def post(self, request, pk):
+        donation = generics.get_object_or_404(
+            Donation.objects.select_related(
+                "donor", "charity", "campaign__charity", "transaction"
+            ),
+            pk=pk,
+        )
+        try:
+            transfer = execute_charity_settlement(donation=donation)
+        except SettlementExecutionError as error:
+            return Response(
+                {"detail": str(error)},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            target=transfer,
+            message=f"SuperAdmin requested settlement transfer #{transfer.id}.",
+            metadata={
+                "settlement_transfer_id": transfer.id,
+                "donation_id": donation.id,
+                "status": transfer.status,
+            },
+        )
+        return Response(
+            {
+                "id": transfer.id,
+                "donation_id": transfer.donation_id,
+                "merchant_account_id": transfer.merchant_account_id,
+                "amount": str(transfer.amount),
+                "status": transfer.status,
+                "gateway_transfer_id": transfer.gateway_transfer_id,
+                "failure_message": transfer.failure_message,
+                "settled_at": transfer.settled_at,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class CharityDonationExportAPIView(APIView):

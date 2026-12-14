@@ -5,7 +5,7 @@ from django.db.models import Q
 
 from apps.fraud.models import SettlementHold
 
-from .models import Donation
+from .models import Donation, SettlementTransfer
 from .reconciliation import _gateway_payment, _merchant_for_donation, _refund_record, _transfer_records
 
 
@@ -38,7 +38,12 @@ def build_charity_payout_ledger(*, charity, limit=200):
                 Donation.DonationStatus.REFUNDED,
             ],
         )
-        .select_related("charity", "campaign__charity", "transaction")
+        .select_related(
+            "charity",
+            "campaign__charity",
+            "transaction",
+            "settlement_transfer",
+        )
         .order_by("-donated_at", "-created_at")[:limit]
     )
 
@@ -79,11 +84,18 @@ def build_charity_payout_ledger(*, charity, limit=200):
             .order_by("-created_at")
             .first()
         )
+        settlement_transfer = getattr(donation, "settlement_transfer", None)
 
         if donation.status == Donation.DonationStatus.REFUNDED:
             settlement_status = "REFUNDED"
         elif settlement_hold:
             settlement_status = "FRAUD_HOLD"
+        elif settlement_transfer and settlement_transfer.status == SettlementTransfer.Status.SETTLED:
+            settlement_status = "SETTLED"
+        elif settlement_transfer and settlement_transfer.status == SettlementTransfer.Status.PROCESSING:
+            settlement_status = "SETTLEMENT_PROCESSING"
+        elif settlement_transfer and settlement_transfer.status == SettlementTransfer.Status.FAILED:
+            settlement_status = "SETTLEMENT_FAILED"
         elif not transaction or not transaction.gateway_payment_id:
             settlement_status = "PAYMENT_PENDING"
         elif not merchant_ready:
@@ -120,6 +132,16 @@ def build_charity_payout_ledger(*, charity, limit=200):
                         "reason": settlement_hold.reason,
                     }
                     if settlement_hold
+                    else None
+                ),
+                "settlement_transfer": (
+                    {
+                        "id": settlement_transfer.id,
+                        "status": settlement_transfer.status,
+                        "gateway_transfer_id": settlement_transfer.gateway_transfer_id,
+                        "failure_message": settlement_transfer.failure_message,
+                    }
+                    if settlement_transfer
                     else None
                 ),
             }

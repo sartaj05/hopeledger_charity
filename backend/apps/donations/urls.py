@@ -3,6 +3,7 @@ from django.urls import path
 from .views import (
     CharityDonationListAPIView,
     CharityPayoutLedgerAPIView,
+    AdminDonationSettlementAPIView,
     CharityDonationExportAPIView,
     DonationCreateAPIView,
     DonorAnalyticsAPIView,
@@ -201,6 +202,7 @@ urlpatterns = [
     path("admin/", SuperAdminDonationListAPIView.as_view(), name="admin_donations"),
     path("admin/export.csv", SuperAdminDonationExportAPIView.as_view(), name="admin_donation_export"),
     path("admin/<int:pk>/refund/", RefundDonationAPIView.as_view(), name="admin_donation_refund"),
+    path("admin/<int:pk>/settle/", AdminDonationSettlementAPIView.as_view(), name="admin_donation_settle"),
     path("admin/refund-requests/", AdminRefundRequestListAPIView.as_view(), name="admin_refund_requests"),
     path("admin/refund-requests/<int:pk>/decision/", AdminRefundRequestDecisionAPIView.as_view(), name="admin_refund_request_decision"),
     path("admin/webhook-replays/", AdminWebhookReplayListAPIView.as_view(), name="admin_webhook_replays"),
