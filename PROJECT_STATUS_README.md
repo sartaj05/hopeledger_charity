@@ -128,6 +128,7 @@ These milestones are complete in `flutter_app/`:
 - Run compact-width and enlarged-text accessibility widget tests for landing and sign-in flows.
 - Run Flutter analysis, tests, and web release builds in CI, with an optional authenticated Chrome smoke test for staging credentials.
 - Check pending donation status against Razorpay after a lost callback and retry failed or cancelled payments from donation history.
+- Submit refund requests for successful donations, see charity/administrator review notes and gateway outcomes, and revisit the dedicated refund/dispute status screen.
 - Reconcile Razorpay webhooks with order/amount validation and durable, idempotent event records.
 - Keep webhook processing outcomes visible as received, processed, ignored, rejected, or failed for operational follow-up.
 - Use S3-compatible durable media storage in production with signed URLs and a storage-aware health check.
@@ -271,7 +272,7 @@ separate verified feature commit and documentation commit.
 | 31 | Donation idempotency and checkout replay protection | Done (`32cad76`) |
 | 32 | Payment reconciliation dashboard and anomaly alerts | Done (`2331253`) |
 | 33 | Flutter parity for charity and help-request donations | Done (`feefa21`) |
-| 34 | Flutter payment retry, refund, and dispute self-service | Planned |
+| 34 | Flutter payment retry, refund, and dispute self-service | Done (`c6557a1`) |
 | 35 | Flutter charity payout and settlement dashboard | Planned |
 | 36 | Campaign moderation and public content reporting | Planned |
 | 37 | Privacy export and account-deletion self-service UI | Planned |

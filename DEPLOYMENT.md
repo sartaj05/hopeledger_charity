@@ -426,6 +426,28 @@ evidence. Test a live charity payment, signature verification, webhook
 reconciliation, and receipt delivery in staging before enabling production
 traffic.
 
+### Flutter payment recovery, refunds, and disputes
+
+Flutter donation history exposes the existing payment recovery controls for
+pending, failed, and cancelled donations: `Check payment status` calls the
+reconciliation endpoint, and `Retry payment` creates a fresh Razorpay recovery
+order on native Android/iOS. Browser users should use the web client for live
+Razorpay checkout.
+
+Successful donations can submit a refund request from the Flutter history page.
+The client validates the same minimum ten-character reason enforced by the API,
+then calls `/api/donations/my/<donation_id>/refund-request/`. Users can review
+all request states and charity/administrator notes at the protected
+`/user/refund-requests` route, backed by
+`/api/donations/my/refund-requests/`. A rejected request can be submitted again;
+an in-progress or completed request cannot be duplicated by the client.
+
+Direct gateway refunds remain intentionally disabled. The backend workflow
+requires charity and administrator approval before processing a gateway refund,
+so a successful client submission is a review request, not proof that money has
+already been returned. Staging must exercise rejection, approval, processing,
+completed, and failed outcomes before launch.
+
 ## Production checklist
 
 - `DEBUG=False`
