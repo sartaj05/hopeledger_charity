@@ -7,6 +7,10 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from apps.charities.models import CharityOrganization
+from apps.common.backup_verification import (
+    BackupMarkerValidationError,
+    verify_backup_marker,
+)
 
 
 class Command(BaseCommand):
@@ -131,19 +135,18 @@ class Command(BaseCommand):
 
     def _check_backup_marker(self, failures):
         try:
-            if default_storage.exists(settings.BACKUP_VERIFICATION_OBJECT):
-                self._record("backup", True, "restore marker found")
-                self._write(self.style.SUCCESS("backup: restore marker found"))
-            else:
-                message = (
-                    "backup restore marker is missing "
-                    f"({settings.BACKUP_VERIFICATION_OBJECT})"
-                )
-                failures.append(message)
-                self._record("backup", False, message)
-                self._write(self.style.ERROR("backup: restore marker missing"))
-        except Exception as error:
-            message = f"backup marker unavailable ({error.__class__.__name__})"
+            marker = verify_backup_marker(
+                default_storage,
+                settings.BACKUP_VERIFICATION_OBJECT,
+            )
+            self._record(
+                "backup",
+                True,
+                f"restore marker verified ({marker['backup_id']})",
+            )
+            self._write(self.style.SUCCESS("backup: restore marker verified"))
+        except BackupMarkerValidationError as error:
+            message = str(error)
             failures.append(message)
             self._record("backup", False, message)
             self._write(self.style.ERROR("backup: marker check failed"))

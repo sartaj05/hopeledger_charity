@@ -3,6 +3,11 @@ from django.core.files.storage import default_storage
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 
+from apps.common.backup_verification import (
+    BackupMarkerValidationError,
+    verify_backup_marker,
+)
+
 
 class Command(BaseCommand):
     help = (
@@ -47,23 +52,17 @@ class Command(BaseCommand):
 
         if options["require_backup_marker"]:
             try:
-                marker_exists = default_storage.exists(
-                    settings.BACKUP_VERIFICATION_OBJECT
+                verify_backup_marker(
+                    default_storage,
+                    settings.BACKUP_VERIFICATION_OBJECT,
                 )
-            except Exception as error:
-                marker_exists = False
+            except BackupMarkerValidationError as error:
                 failures.append(
-                    f"backup: {error.__class__.__name__} while checking marker"
+                    f"backup: {error}"
                 )
-
-            if marker_exists:
-                self.stdout.write(self.style.SUCCESS("backup: verification marker found"))
+                self.stdout.write(self.style.ERROR("backup: verification marker invalid"))
             else:
-                failures.append(
-                    "backup: verification marker is missing "
-                    f"({settings.BACKUP_VERIFICATION_OBJECT})"
-                )
-                self.stdout.write(self.style.ERROR("backup: verification marker missing"))
+                self.stdout.write(self.style.SUCCESS("backup: verification marker found"))
         else:
             self.stdout.write("backup: marker check skipped")
 

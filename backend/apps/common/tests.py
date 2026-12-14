@@ -1,9 +1,16 @@
 from io import StringIO
 import json
+from datetime import timedelta
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from apps.common.backup_verification import (
+    BackupMarkerValidationError,
+    verify_backup_marker,
+)
 
 
 class OperationalReadinessTests(TestCase):
@@ -20,8 +27,13 @@ class OperationalReadinessTests(TestCase):
         "apps.common.management.commands.check_operational_readiness.default_storage.exists",
         return_value=True,
     )
+    @patch(
+        "apps.common.management.commands.check_operational_readiness.verify_backup_marker",
+        return_value={"backup_id": "test-backup"},
+    )
     def test_readiness_command_can_verify_database_storage_and_backup_marker(
         self,
+        _mock_marker,
         _mock_exists,
     ):
         output = StringIO()
@@ -56,7 +68,15 @@ class OperationalReadinessTests(TestCase):
         "apps.common.management.commands.check_production_readiness.default_storage.exists",
         return_value=True,
     )
-    def test_production_readiness_allows_demo_staging_mode(self, _mock_exists):
+    @patch(
+        "apps.common.management.commands.check_production_readiness.verify_backup_marker",
+        return_value={"backup_id": "test-backup"},
+    )
+    def test_production_readiness_allows_demo_staging_mode(
+        self,
+        _mock_marker,
+        _mock_exists,
+    ):
         output = StringIO()
 
         call_command("check_production_readiness", "--allow-demo", stdout=output)
@@ -85,7 +105,15 @@ class OperationalReadinessTests(TestCase):
         "apps.common.management.commands.check_production_readiness.default_storage.exists",
         return_value=True,
     )
-    def test_production_readiness_json_report_is_machine_readable(self, _mock_exists):
+    @patch(
+        "apps.common.management.commands.check_production_readiness.verify_backup_marker",
+        return_value={"backup_id": "test-backup"},
+    )
+    def test_production_readiness_json_report_is_machine_readable(
+        self,
+        _mock_marker,
+        _mock_exists,
+    ):
         output = StringIO()
 
         call_command(
@@ -114,6 +142,48 @@ class OperationalReadinessTests(TestCase):
         )
 
         self.assertIn("template parity is valid", output.getvalue())
+
+    @override_settings(USE_S3=True)
+    @patch(
+        "apps.common.management.commands.check_backup_restore.verify_backup_marker",
+        return_value={
+            "backup_id": "test-backup",
+            "source_database": "hopeledger",
+            "restored_at": "2026-12-14T08:00:00+00:00",
+            "verified_at": "2026-12-14T08:30:00+00:00",
+            "verified_by": "ops@example.com",
+            "age_days": 0,
+        },
+    )
+    def test_backup_restore_command_reports_verified_marker(self, _mock_marker):
+        output = StringIO()
+
+        call_command("check_backup_restore", "--format", "json", stdout=output)
+
+        report = json.loads(output.getvalue())
+        self.assertTrue(report["ready"])
+        self.assertEqual(report["marker"]["backup_id"], "test-backup")
+
+    def test_backup_marker_rejects_stale_verification(self):
+        class StaleStorage:
+            def exists(self, _key):
+                return True
+
+            def open(self, _key, mode="rb"):
+                marker = {
+                    "backup_id": "old-backup",
+                    "source_database": "hopeledger",
+                    "restored_at": (timezone.now() - timedelta(days=9)).isoformat(),
+                    "verified_at": (timezone.now() - timedelta(days=8)).isoformat(),
+                    "verified_by": "ops@example.com",
+                }
+                return StringIO(json.dumps(marker))
+
+        with self.assertRaisesMessage(
+            BackupMarkerValidationError,
+            "backup restore marker is older than 7 days",
+        ):
+            verify_backup_marker(StaleStorage(), "marker.json")
 
 
 class ScheduledNotificationDispatchTests(TestCase):
