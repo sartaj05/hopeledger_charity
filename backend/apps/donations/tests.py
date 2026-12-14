@@ -37,6 +37,7 @@ from .services import (
 )
 
 
+@override_settings(PAYMENT_OPERATING_MODE="CHARITY_MERCHANT")
 class RazorpayPaymentTests(APITestCase):
     def setUp(self):
         self.user = User.objects.create_user(
