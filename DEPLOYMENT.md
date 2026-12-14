@@ -229,6 +229,17 @@ The JSON output contains `ready`, per-check `checks`, and a `failures` array.
 The command still exits non-zero when any production requirement fails, so it
 can be used as a release gate without parsing human-readable log lines.
 
+Validate runtime profile expectations and template parity before deployment:
+
+```powershell
+python manage.py check_environment_profile --profile production
+```
+
+Use `--profile local` for the checked-in demo configuration or `--profile
+staging` for a non-live payment environment. The command verifies that
+`.env.example` and both Render API/scheduler services declare the supported
+deployment controls, but it never validates or prints secret values.
+
 For internal/staging demo mode only, use the explicit acknowledgement flag:
 
 ```powershell

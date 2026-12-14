@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `c53e2cd feat: add production readiness JSON reports`
+Latest roadmap feature commit: `93218d4 feat: validate environment profile parity`
 
 ## 1. Project purpose
 
@@ -132,6 +132,7 @@ These milestones are complete in `flutter_app/`:
 - Run `check_operational_readiness --require-backup-marker` to verify database, storage, and a tested-backup marker before accepting traffic.
 - Run `check_demo_readiness` for local/internal demo validation without confusing it with the production launch gate.
 - Run `check_production_readiness --format json` from CI or a deployment dashboard to consume per-check launch status.
+- Run `check_environment_profile --profile local|staging|production` to validate runtime expectations and deployment-template parity without exposing secret values.
 - Manage donation anonymity defaults, marketing opt-in, and privacy-policy consent through the authenticated privacy API.
 - Switch the Flutter client between English and Hindi from a shared language settings route.
 - Persist the selected locale in secure storage and send it as `Accept-Language` on API requests.
@@ -252,7 +253,7 @@ separate verified feature commit and documentation commit.
 | # | Next feature | Status |
 |---:|---|---|
 | 24 | Machine-readable production readiness reports | Done (`c53e2cd`) |
-| 25 | Environment profile validation and deployment-config parity | Planned |
+| 25 | Environment profile validation and deployment-config parity | Done (`93218d4`) |
 | 26 | Automated backup restore verification and retention drill | Planned |
 | 27 | Structured error monitoring and alert routing | Planned |
 | 28 | API rate limits and abuse protection | Planned |
