@@ -22,6 +22,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.views import TokenRefreshView
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
@@ -48,6 +49,8 @@ from .serializers import (
     RegisterSerializer,
     AdminMFARequestSerializer,
     AdminMFAVerifySerializer,
+    EmailVerificationConfirmSerializer,
+    EmailVerificationRequestSerializer,
     SuperAdminUserDetailSerializer,
     SuperAdminUserListSerializer,
     CharityRegistrationTrackSerializer,
@@ -69,6 +72,32 @@ def get_tokens_for_user(user):
         "refresh": str(refresh),
         "access": str(refresh.access_token),
     }
+
+
+def send_email_verification(user):
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    verification_url = (
+        f"{settings.FRONTEND_BASE_URL.rstrip('/')}/verify-email/"
+        f"?uid={uid}&token={token}"
+    )
+    send_mail(
+        subject="Verify your HopeLedger email address",
+        message=(
+            "Verify your HopeLedger account by opening this link:\n\n"
+            f"{verification_url}\n\n"
+            "This link expires automatically."
+        ),
+        from_email=settings.DEFAULT_FROM_EMAIL,
+        recipient_list=[user.email],
+        fail_silently=False,
+    )
+    return uid, token
+
+
+def revoke_user_refresh_tokens(user):
+    for outstanding_token in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=outstanding_token)
 
 
 class RegisterAPIView(generics.CreateAPIView):
@@ -98,6 +127,19 @@ class RegisterAPIView(generics.CreateAPIView):
             raise
 
         user = serializer.save()
+        verification_details = None
+        if (
+            settings.EMAIL_VERIFICATION_REQUIRED
+            and user.role == User.UserRole.NORMAL_USER
+            and not user.is_verified
+        ):
+            try:
+                verification_details = send_email_verification(user)
+            except Exception:
+                return Response(
+                    {"detail": "Your account was created, but the verification email could not be sent."},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
 
         create_audit_log(
             request=request,
@@ -140,6 +182,17 @@ class RegisterAPIView(generics.CreateAPIView):
                 },
                 status=status.HTTP_201_CREATED,
             )
+
+        if settings.EMAIL_VERIFICATION_REQUIRED and not user.is_verified:
+            response = {
+                "message": "Registration successful. Verify your email before signing in.",
+                "requires_email_verification": True,
+                "user": UserProfileSerializer(user).data,
+            }
+            if settings.DEBUG and verification_details:
+                response["debug_verification_token"] = verification_details[1]
+                response["debug_verification_uid"] = verification_details[0]
+            return Response(response, status=status.HTTP_201_CREATED)
 
         tokens = get_tokens_for_user(user)
 
@@ -264,6 +317,7 @@ class PasswordChangeAPIView(generics.GenericAPIView):
 
         request.user.set_password(serializer.validated_data["new_password"])
         request.user.save(update_fields=["password", "updated_at"])
+        revoke_user_refresh_tokens(request.user)
         create_audit_log(
             request=request,
             actor=request.user,
@@ -303,6 +357,7 @@ class PasswordResetConfirmAPIView(generics.GenericAPIView):
 
         user.set_password(serializer.validated_data["new_password"])
         user.save(update_fields=["password", "updated_at"])
+        revoke_user_refresh_tokens(user)
 
         create_audit_log(
             request=request,
@@ -315,6 +370,66 @@ class PasswordResetConfirmAPIView(generics.GenericAPIView):
 
         return Response(
             {"message": "Password reset successfully. You can now log in."},
+            status=status.HTTP_200_OK,
+        )
+
+
+class EmailVerificationRequestAPIView(generics.GenericAPIView):
+    serializer_class = EmailVerificationRequestSerializer
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "email_verification"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = User.objects.filter(
+            email__iexact=serializer.validated_data["email"],
+            is_active=True,
+            role=User.UserRole.NORMAL_USER,
+            is_verified=False,
+        ).first()
+        response = {
+            "message": "If the account exists, a verification email has been sent.",
+        }
+        if user:
+            try:
+                uid, token = send_email_verification(user)
+            except Exception:
+                return Response(
+                    {"detail": "The verification email could not be sent."},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+            if settings.DEBUG:
+                response["debug_verification_uid"] = uid
+                response["debug_verification_token"] = token
+        return Response(response, status=status.HTTP_200_OK)
+
+
+class EmailVerificationConfirmAPIView(generics.GenericAPIView):
+    serializer_class = EmailVerificationConfirmSerializer
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "email_verification"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            user_id = force_str(urlsafe_base64_decode(serializer.validated_data["uid"]))
+            user = User.objects.get(pk=user_id, is_active=True)
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            raise serializers.ValidationError({"token": "This verification link is invalid or expired."})
+
+        if not default_token_generator.check_token(user, serializer.validated_data["token"]):
+            raise serializers.ValidationError({"token": "This verification link is invalid or expired."})
+
+        user.is_verified = True
+        user.save(update_fields=["is_verified", "updated_at"])
+        return Response(
+            {
+                "message": "Email verified successfully.",
+                "user": UserProfileSerializer(user).data,
+                "tokens": get_tokens_for_user(user),
+            },
             status=status.HTTP_200_OK,
         )
 

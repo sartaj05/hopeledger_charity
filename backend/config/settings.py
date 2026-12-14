@@ -303,6 +303,7 @@ REST_FRAMEWORK = {
         "upload": "20/hour",
         "support": "10/hour",
         "admin_mfa": "3/minute",
+        "email_verification": "5/hour",
     },
 }
 
@@ -348,6 +349,10 @@ CORS_ALLOW_CREDENTIALS = False
 FRONTEND_BASE_URL = config(
     "FRONTEND_BASE_URL",
     default="http://localhost:5173" if DEBUG else "",
+)
+EMAIL_VERIFICATION_REQUIRED = env_bool(
+    "EMAIL_VERIFICATION_REQUIRED",
+    default=not DEBUG,
 )
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="no-reply@hopeledger.local")
 EMAIL_BACKEND = config(

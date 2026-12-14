@@ -53,6 +53,7 @@ class Command(BaseCommand):
         self._check_contacts(failures)
         self._check_monitoring(failures)
         self._check_admin_security(failures)
+        self._check_account_security(failures)
         self._check_payment_mode(failures, allow_demo=options["allow_demo"])
 
         self._report["ready"] = not failures
@@ -246,6 +247,16 @@ class Command(BaseCommand):
             self._write(self.style.ERROR("admin security: step-up MFA disabled"))
         else:
             self._write(self.style.SUCCESS("admin security: step-up MFA required"))
+
+    def _check_account_security(self, failures):
+        ready = bool(getattr(settings, "EMAIL_VERIFICATION_REQUIRED", False))
+        message = "email verification required" if ready else "email verification is disabled"
+        self._record("account_security", ready, message)
+        if not ready:
+            failures.append("email verification is disabled")
+            self._write(self.style.ERROR("account security: email verification disabled"))
+        else:
+            self._write(self.style.SUCCESS("account security: email verification required"))
 
     def _check_payment_mode(self, failures, *, allow_demo):
         payment_failures = []

@@ -70,6 +70,7 @@ class OperationalReadinessTests(TestCase):
         ERROR_ALERT_TIMEOUT_SECONDS=5,
         ERROR_ALERT_COOLDOWN_SECONDS=300,
         ADMIN_STEP_UP_REQUIRED=True,
+        EMAIL_VERIFICATION_REQUIRED=True,
         PAYMENT_OPERATING_MODE="DEMO_ONLY",
     )
     @patch(
@@ -113,6 +114,7 @@ class OperationalReadinessTests(TestCase):
         ERROR_ALERT_TIMEOUT_SECONDS=5,
         ERROR_ALERT_COOLDOWN_SECONDS=300,
         ADMIN_STEP_UP_REQUIRED=True,
+        EMAIL_VERIFICATION_REQUIRED=True,
         PAYMENT_OPERATING_MODE="DEMO_ONLY",
     )
     @patch(

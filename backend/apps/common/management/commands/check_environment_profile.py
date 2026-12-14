@@ -30,6 +30,7 @@ REQUIRED_DEPLOYMENT_KEYS = {
     "PAYMENT_AGGREGATOR_ESCROW_ACCOUNT_REFERENCE",
     "PAYMENT_AGGREGATOR_AUTHORIZATION_REFERENCE",
     "ADMIN_STEP_UP_REQUIRED",
+    "EMAIL_VERIFICATION_REQUIRED",
     "PUSH_NOTIFICATIONS_ENABLED",
     "FCM_PROJECT_ID",
     "FCM_SERVICE_ACCOUNT_JSON",
@@ -159,6 +160,8 @@ class Command(BaseCommand):
                 profile_failures.append("production profile requires an error alert webhook")
             if not getattr(settings, "ADMIN_STEP_UP_REQUIRED", False):
                 profile_failures.append("production profile requires admin step-up MFA")
+            if not getattr(settings, "EMAIL_VERIFICATION_REQUIRED", False):
+                profile_failures.append("production profile requires email verification")
 
         self._finish_check(
             "runtime_profile",

@@ -205,7 +205,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             user.charity_registration_number = generate_charity_registration_number()
 
         elif role == User.UserRole.NORMAL_USER:
-            user.is_verified = True
+            user.is_verified = not settings.EMAIL_VERIFICATION_REQUIRED
             user.is_active = True
 
         user.save()
@@ -281,6 +281,15 @@ class LoginSerializer(serializers.Serializer):
                     }
                 )
 
+        if (
+            settings.EMAIL_VERIFICATION_REQUIRED
+            and user.role == User.UserRole.NORMAL_USER
+            and not user.is_verified
+        ):
+            raise serializers.ValidationError(
+                {"message": "Please verify your email address before logging in."}
+            )
+
         if not user.is_active:
             raise serializers.ValidationError(
                 {
@@ -308,6 +317,15 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
                 {"confirm_password": "Passwords do not match."}
             )
         return attrs
+
+
+class EmailVerificationRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class EmailVerificationConfirmSerializer(serializers.Serializer):
+    uid = serializers.CharField()
+    token = serializers.CharField()
 
 
 class PasswordChangeSerializer(serializers.Serializer):
