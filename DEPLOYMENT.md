@@ -560,6 +560,25 @@ Flutter campaigns, charities, and verified help-request pages use these
 contracts with server-side search, filters, sorting, and previous/next page
 controls.
 
+### Operational health dashboard and escalation alerts
+
+Verification Officers and SuperAdmins can read the protected
+`GET /api/dashboard/operational-health/` endpoint. It performs safe live probes
+for the database, object storage healthcheck object, recent backup restore
+marker, SMTP configuration, Firebase push configuration, and payment
+capability. It also reports non-sensitive queue metrics for pending approvals,
+failed donations in the last 24 hours, and queued/failed push deliveries.
+
+The Flutter `/superadmin/health` page is read-only and displays the service
+status, metrics, thresholds, and derived escalation alerts. It does not expose
+secrets, payment credentials, donor payloads, or automatically mutate queues.
+Thresholds are configured through deployment environment variables:
+`OPERATIONS_ALERT_PENDING_APPROVALS` (default 25),
+`OPERATIONS_ALERT_FAILED_DONATIONS` (default 10), and
+`OPERATIONS_ALERT_QUEUED_PUSH_DELIVERIES` (default 50). These dashboard alerts
+complement the existing error webhook and scheduler monitoring; they are not a
+replacement for external uptime checks or on-call escalation.
+
 ## Production checklist
 
 - `DEBUG=False`

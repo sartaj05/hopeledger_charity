@@ -285,7 +285,7 @@ separate verified feature commit and documentation commit.
 | 38 | Beneficiary media consent and takedown workflow | Done (`0941d0c`) |
 | 39 | Notification template management and delivery analytics | Done (`63a31b4`) |
 | 40 | Unified backend search and advanced filters | Done (`56dada0`) |
-| 41 | Live operational health dashboard and escalation alerts | Planned |
+| 41 | Live operational health dashboard and escalation alerts | Done (`86fd20b`) |
 | 42 | Accessibility and language-coverage audit improvements | Planned |
 | 43 | Authenticated staging E2E tests and release smoke gates | Planned |
 
