@@ -102,6 +102,19 @@ class OperationalReadinessTests(TestCase):
         self.assertTrue(report["checks"]["payments"]["ok"])
         self.assertEqual(report["failures"], [])
 
+    @override_settings(DEBUG=True, PAYMENT_OPERATING_MODE="DEMO_ONLY")
+    def test_local_environment_profile_matches_deployment_templates(self):
+        output = StringIO()
+
+        call_command(
+            "check_environment_profile",
+            "--profile",
+            "local",
+            stdout=output,
+        )
+
+        self.assertIn("template parity is valid", output.getvalue())
+
 
 class ScheduledNotificationDispatchTests(TestCase):
     @patch("apps.common.management.commands.dispatch_scheduled_notifications.call_command")

@@ -44,6 +44,16 @@ services:
         sync: false
       - key: PAYMENT_MERCHANT_ONBOARDING_REQUIRED
         value: "True"
+      - key: PAYMENT_PLATFORM_FEE_PERCENT
+        value: "0"
+      - key: PAYMENT_AGGREGATOR_COMPLIANCE_APPROVED
+        sync: false
+      - key: PAYMENT_AGGREGATOR_SETTLEMENT_ENABLED
+        sync: false
+      - key: PAYMENT_AGGREGATOR_ESCROW_ACCOUNT_REFERENCE
+        sync: false
+      - key: PAYMENT_AGGREGATOR_AUTHORIZATION_REFERENCE
+        sync: false
       - key: PUSH_NOTIFICATIONS_ENABLED
         sync: false
       - key: FCM_PROJECT_ID
@@ -141,6 +151,16 @@ services:
         sync: false
       - key: PAYMENT_MERCHANT_ONBOARDING_REQUIRED
         value: "True"
+      - key: PAYMENT_PLATFORM_FEE_PERCENT
+        value: "0"
+      - key: PAYMENT_AGGREGATOR_COMPLIANCE_APPROVED
+        sync: false
+      - key: PAYMENT_AGGREGATOR_SETTLEMENT_ENABLED
+        sync: false
+      - key: PAYMENT_AGGREGATOR_ESCROW_ACCOUNT_REFERENCE
+        sync: false
+      - key: PAYMENT_AGGREGATOR_AUTHORIZATION_REFERENCE
+        sync: false
       - key: PUSH_NOTIFICATIONS_ENABLED
         sync: false
       - key: FCM_PROJECT_ID
