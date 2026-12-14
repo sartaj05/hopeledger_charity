@@ -38,6 +38,21 @@ class CampaignManagementRepository {
     }
   }
 
+  Future<void> reportCampaign({
+    required int campaignId,
+    required String reason,
+    required String details,
+  }) async {
+    try {
+      await _apiClient.dio.post(
+        '/charities/campaigns/$campaignId/report/',
+        data: {'reason': reason, 'details': details.trim()},
+      );
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
   Future<CampaignSummary> createCampaign({
     required String title,
     required String description,

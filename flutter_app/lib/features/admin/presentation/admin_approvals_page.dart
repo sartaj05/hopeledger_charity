@@ -15,10 +15,12 @@ class AdminApprovalsPage extends ConsumerStatefulWidget {
 class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
   CharityApprovalData? _charities;
   CampaignApprovalData? _campaigns;
+  List<CampaignContentReport> _campaignReports = const [];
   List<HelpRequestApprovalRecord> _helpRequests = const [];
   int _queueIndex = 0;
   String _charityStatus = 'PENDING';
   String _campaignStatus = 'PENDING';
+  String _campaignReportStatus = 'OPEN';
   String? _error;
   bool _loading = true;
   String? _actionKey;
@@ -42,12 +44,14 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
         repository.loadCharityApprovals(),
         repository.loadCampaignApprovals(),
         repository.loadPendingHelpRequests(),
+        repository.loadCampaignContentReports(status: _campaignReportStatus),
       ]);
       if (!mounted) return;
       setState(() {
         _charities = values[0] as CharityApprovalData;
         _campaigns = values[1] as CampaignApprovalData;
         _helpRequests = values[2] as List<HelpRequestApprovalRecord>;
+        _campaignReports = values[3] as List<CampaignContentReport>;
         _loading = false;
       });
     } on AdminFailure catch (error) {
@@ -178,7 +182,9 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
 
     await _runAction(
       'fcra-${record.id}',
-      () => ref.read(adminRepositoryProvider).updateCharityFCRA(
+      () => ref
+          .read(adminRepositoryProvider)
+          .updateCharityFCRA(
             charityId,
             status: result['status'] as String,
             registrationNumber: result['registration_number'] as String,
@@ -204,6 +210,35 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
       'campaign-${campaign.id}',
       () => ref.read(adminRepositoryProvider).rejectCampaign(campaign.id),
       'Campaign rejected.',
+    );
+  }
+
+  Future<void> _reviewCampaignReport(
+    CampaignContentReport report,
+    String nextStatus,
+  ) async {
+    final note = nextStatus == 'UNDER_REVIEW'
+        ? ''
+        : await _askReason(
+            nextStatus == 'ACTIONED'
+                ? 'Take down campaign and close report'
+                : 'Dismiss campaign report',
+          );
+    if (note == null && nextStatus != 'UNDER_REVIEW' || !mounted) return;
+    await _runAction(
+      'campaign-report-${report.id}',
+      () => ref
+          .read(adminRepositoryProvider)
+          .reviewCampaignContentReport(
+            report.id,
+            status: nextStatus,
+            reviewerNote: note ?? '',
+          ),
+      nextStatus == 'ACTIONED'
+          ? 'Campaign taken down and report closed.'
+          : nextStatus == 'DISMISSED'
+          ? 'Campaign report dismissed.'
+          : 'Campaign report moved to review.',
     );
   }
 
@@ -362,12 +397,23 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
                               onApprove: _approveCampaign,
                               onReject: _rejectCampaign,
                             )
-                          else
+                          else if (_queueIndex == 2)
                             _HelpRequestQueue(
                               requests: _helpRequests,
                               actionKey: _actionKey,
                               onVerify: _verifyHelpRequest,
                               onReject: _rejectHelpRequest,
+                            )
+                          else
+                            _CampaignReportQueue(
+                              reports: _campaignReports,
+                              status: _campaignReportStatus,
+                              actionKey: _actionKey,
+                              onStatusChanged: (value) async {
+                                setState(() => _campaignReportStatus = value);
+                                await _load();
+                              },
+                              onReview: _reviewCampaignReport,
                             ),
                         ],
                       ),
@@ -388,7 +434,12 @@ class _QueueSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labels = ['Charities', 'Campaigns', 'Help requests'];
+    final labels = [
+      'Charities',
+      'Campaigns',
+      'Help requests',
+      'Campaign reports',
+    ];
     return Wrap(
       spacing: 8,
       runSpacing: 8,
@@ -456,28 +507,28 @@ class _CharityQueue extends StatelessWidget {
             status: record.status,
             icon: Icons.business_outlined,
             actions: [
-                    if (record.charityProfileId != null)
-                      OutlinedButton(
-                        onPressed: actionKey == 'fcra-${record.id}'
-                            ? null
-                            : () => onFCRA(record),
-                        child: const Text('FCRA'),
-                      ),
-                    if (record.status == 'PENDING') ...[
-                    OutlinedButton(
-                      onPressed: actionKey == 'charity-${record.id}'
-                          ? null
-                          : () => onReject(record),
-                      child: const Text('Reject'),
-                    ),
-                    FilledButton(
-                      onPressed: actionKey == 'charity-${record.id}'
-                          ? null
-                          : () => onApprove(record),
-                      child: const Text('Approve'),
-                    ),
-                    ],
-                  ],
+              if (record.charityProfileId != null)
+                OutlinedButton(
+                  onPressed: actionKey == 'fcra-${record.id}'
+                      ? null
+                      : () => onFCRA(record),
+                  child: const Text('FCRA'),
+                ),
+              if (record.status == 'PENDING') ...[
+                OutlinedButton(
+                  onPressed: actionKey == 'charity-${record.id}'
+                      ? null
+                      : () => onReject(record),
+                  child: const Text('Reject'),
+                ),
+                FilledButton(
+                  onPressed: actionKey == 'charity-${record.id}'
+                      ? null
+                      : () => onApprove(record),
+                  child: const Text('Approve'),
+                ),
+              ],
+            ],
           ),
       ],
     );
@@ -608,6 +659,77 @@ class _HelpRequestQueue extends StatelessWidget {
                 child: const Text('Verify'),
               ),
             ],
+          ),
+      ],
+    );
+  }
+}
+
+class _CampaignReportQueue extends StatelessWidget {
+  const _CampaignReportQueue({
+    required this.reports,
+    required this.status,
+    required this.actionKey,
+    required this.onStatusChanged,
+    required this.onReview,
+  });
+
+  final List<CampaignContentReport> reports;
+  final String status;
+  final String? actionKey;
+  final ValueChanged<String> onStatusChanged;
+  final void Function(CampaignContentReport, String) onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    return _QueuePanel(
+      title: 'Public campaign reports',
+      subtitle: '${reports.length} report(s) in this moderation queue',
+      filters: const [
+        ('OPEN', 'Open'),
+        ('UNDER_REVIEW', 'Under review'),
+        ('ACTIONED', 'Actioned'),
+        ('DISMISSED', 'Dismissed'),
+      ],
+      selectedFilter: status,
+      onFilterChanged: onStatusChanged,
+      emptyText: 'No campaign reports in this queue.',
+      children: [
+        for (final report in reports)
+          _ApprovalCard(
+            title: report.campaignTitle,
+            subtitle: '${report.charityName} · ${report.reason}',
+            details: [
+              report.details,
+              'Reporter: ${report.reporterEmail ?? 'Anonymous'}',
+              if (report.reviewerNote.isNotEmpty)
+                'Reviewer note: ${report.reviewerNote}',
+            ],
+            status: report.status,
+            icon: Icons.flag_outlined,
+            actions: report.isFinal
+                ? const []
+                : [
+                    if (report.status == 'OPEN')
+                      OutlinedButton(
+                        onPressed: actionKey == 'campaign-report-${report.id}'
+                            ? null
+                            : () => onReview(report, 'UNDER_REVIEW'),
+                        child: const Text('Start review'),
+                      ),
+                    OutlinedButton(
+                      onPressed: actionKey == 'campaign-report-${report.id}'
+                          ? null
+                          : () => onReview(report, 'DISMISSED'),
+                      child: const Text('Dismiss'),
+                    ),
+                    FilledButton(
+                      onPressed: actionKey == 'campaign-report-${report.id}'
+                          ? null
+                          : () => onReview(report, 'ACTIONED'),
+                      child: const Text('Take down'),
+                    ),
+                  ],
           ),
       ],
     );

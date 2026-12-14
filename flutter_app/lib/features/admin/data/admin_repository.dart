@@ -129,6 +129,37 @@ class AdminRepository {
     await _post('/charities/admin/campaigns/$campaignId/reject/');
   }
 
+  Future<List<CampaignContentReport>> loadCampaignContentReports({
+    String? status,
+  }) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/charities/admin/campaign-reports/',
+        queryParameters: status == null ? null : {'status': status},
+      );
+      return _asList(
+        response.data,
+      ).map(CampaignContentReport.fromJson).toList();
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<void> reviewCampaignContentReport(
+    int reportId, {
+    required String status,
+    String reviewerNote = '',
+  }) async {
+    try {
+      await _apiClient.dio.patch(
+        '/charities/admin/campaign-reports/$reportId/',
+        data: {'status': status, 'reviewer_note': reviewerNote.trim()},
+      );
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
   Future<List<HelpRequestApprovalRecord>> loadPendingHelpRequests() async {
     try {
       final response = await _apiClient.dio.get(

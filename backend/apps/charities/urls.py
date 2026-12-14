@@ -13,6 +13,9 @@ from .views import (
     CharityVerificationDocumentListCreateAPIView,
     CharityVerificationDocumentReviewAPIView,
     CampaignSharePreviewAPIView,
+    PublicCampaignContentReportAPIView,
+    CampaignContentReportListAPIView,
+    CampaignContentReportReviewAPIView,
     CharityOrganizationListAPIView,
     CharityFCRAControlAPIView,
     CharityPaymentOnboardingAPIView,
@@ -59,6 +62,11 @@ urlpatterns = [
         "campaigns/<int:pk>/share/",
         CampaignSharePreviewAPIView.as_view(),
         name="campaign_share_preview",
+    ),
+    path(
+        "campaigns/<int:pk>/report/",
+        PublicCampaignContentReportAPIView.as_view(),
+        name="campaign_content_report",
     ),
     path(
         "impact-attachments/<int:pk>/download/",
@@ -123,5 +131,15 @@ urlpatterns = [
         "admin/campaigns/<int:pk>/reject/",
         RejectCampaignAPIView.as_view(),
         name="admin_reject_campaign",
+    ),
+    path(
+        "admin/campaign-reports/",
+        CampaignContentReportListAPIView.as_view(),
+        name="admin_campaign_content_reports",
+    ),
+    path(
+        "admin/campaign-reports/<int:pk>/",
+        CampaignContentReportReviewAPIView.as_view(),
+        name="admin_campaign_content_report_review",
     ),
 ]

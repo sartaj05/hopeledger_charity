@@ -148,6 +148,53 @@ class CampaignApprovalData {
   int summaryValue(String key) => _int(summary[key]);
 }
 
+class CampaignContentReport {
+  const CampaignContentReport({
+    required this.id,
+    required this.campaignId,
+    required this.campaignTitle,
+    required this.charityName,
+    required this.reporterEmail,
+    required this.reason,
+    required this.details,
+    required this.status,
+    required this.reviewerNote,
+    required this.createdAt,
+    required this.reviewedAt,
+  });
+
+  factory CampaignContentReport.fromJson(Map<String, dynamic> json) {
+    return CampaignContentReport(
+      id: _int(json['id']),
+      campaignId: _int(json['campaign']),
+      campaignTitle: _text(json['campaign_title'], fallback: 'Campaign'),
+      charityName: _text(json['charity_name'], fallback: 'Charity'),
+      reporterEmail: _nullableText(json['reporter_email']),
+      reason: _text(json['reason'], fallback: 'OTHER'),
+      details: _text(json['details'], fallback: 'No report details.'),
+      status: _text(json['status'], fallback: 'OPEN'),
+      reviewerNote: _text(json['reviewer_note']),
+      createdAt: _date(json['created_at']),
+      reviewedAt: _date(json['reviewed_at']),
+    );
+  }
+
+  final int id;
+  final int campaignId;
+  final String campaignTitle;
+  final String charityName;
+  final String? reporterEmail;
+  final String reason;
+  final String details;
+  final String status;
+  final String reviewerNote;
+  final DateTime? createdAt;
+  final DateTime? reviewedAt;
+
+  bool get isOpen => status == 'OPEN' || status == 'UNDER_REVIEW';
+  bool get isFinal => status == 'ACTIONED' || status == 'DISMISSED';
+}
+
 class CharityApprovalRecord {
   const CharityApprovalRecord({
     required this.id,

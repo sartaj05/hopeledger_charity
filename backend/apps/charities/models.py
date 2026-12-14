@@ -283,6 +283,69 @@ class CharityCampaign(TimeStampedModel):
         return f"{self.title} - {self.charity.organization_name}"
 
 
+class CampaignContentReport(TimeStampedModel):
+    class Reason(models.TextChoices):
+        FRAUD = "FRAUD", "Fraud or scam"
+        MISLEADING = "MISLEADING", "Misleading information"
+        HARMFUL = "HARMFUL", "Harmful or unsafe content"
+        COPYRIGHT = "COPYRIGHT", "Copyright concern"
+        DUPLICATE = "DUPLICATE", "Duplicate campaign"
+        OTHER = "OTHER", "Other concern"
+
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        UNDER_REVIEW = "UNDER_REVIEW", "Under review"
+        ACTIONED = "ACTIONED", "Action taken"
+        DISMISSED = "DISMISSED", "Dismissed"
+
+    campaign = models.ForeignKey(
+        CharityCampaign,
+        on_delete=models.CASCADE,
+        related_name="content_reports",
+    )
+    reported_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="campaign_content_reports",
+        null=True,
+        blank=True,
+    )
+    reason = models.CharField(max_length=30, choices=Reason.choices)
+    details = models.TextField(max_length=2000)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_campaign_content_reports",
+        null=True,
+        blank=True,
+    )
+    reviewer_note = models.TextField(max_length=2000, blank=True, default="")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["campaign", "status", "created_at"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["campaign", "reported_by", "reason"],
+                condition=models.Q(reported_by__isnull=False),
+                name="unique_campaign_report_by_user_reason",
+            ),
+        ]
+
+    def __str__(self):
+        return f"Report #{self.id} for campaign #{self.campaign_id}"
+
+
 class CampaignImpactUpdate(TimeStampedModel):
     campaign = models.ForeignKey(
         CharityCampaign,

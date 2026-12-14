@@ -72,6 +72,26 @@ void main() {
     expect(log.metadata['campaign_id'], 3);
   });
 
+  test('maps campaign content reports and moderation state helpers', () {
+    final report = CampaignContentReport.fromJson({
+      'id': 31,
+      'campaign': 9,
+      'campaign_title': 'Community water point',
+      'charity_name': 'Hope Foundation',
+      'reporter_email': 'reviewer@example.com',
+      'reason': 'MISLEADING',
+      'details': 'The campaign target needs clarification.',
+      'status': 'UNDER_REVIEW',
+      'reviewer_note': '',
+      'created_at': '2026-12-12T10:00:00Z',
+    });
+
+    expect(report.campaignId, 9);
+    expect(report.reporterEmail, 'reviewer@example.com');
+    expect(report.isOpen, isTrue);
+    expect(report.isFinal, isFalse);
+  });
+
   test('maps analytics trends and grouped breakdowns', () {
     final data = AnalyticsData.fromJson({
       'overview': {

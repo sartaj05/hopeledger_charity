@@ -25,6 +25,7 @@ from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
 from .models import (
+    CampaignContentReport,
     CharityCampaign,
     CampaignImpactAttachment,
     CampaignImpactUpdate,
@@ -36,6 +37,8 @@ from .models import (
 from .serializers import (
     CharityApprovalSerializer,
     CharityCampaignSerializer,
+    CampaignContentReportCreateSerializer,
+    CampaignContentReportSerializer,
     CampaignImpactAttachmentSerializer,
     CampaignImpactAttachmentUploadSerializer,
     CampaignImpactUpdateSerializer,
@@ -1153,6 +1156,136 @@ class CampaignSharePreviewAPIView(APIView):
 <script>window.location.replace({share_url!r});</script>
 </body></html>"""
         return HttpResponse(html, content_type="text/html; charset=utf-8")
+
+
+class PublicCampaignContentReportAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "submission"
+
+    def post(self, request, pk):
+        campaign = generics.get_object_or_404(
+            CharityCampaign.objects.select_related("charity"),
+            pk=pk,
+            status=CharityCampaign.CampaignStatus.ACTIVE,
+            is_public=True,
+            charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            charity__is_verified=True,
+            charity__is_blocked=False,
+        )
+        reporter = request.user if request.user.is_authenticated else None
+        if reporter and CampaignContentReport.objects.filter(
+            campaign=campaign,
+            reported_by=reporter,
+            reason=request.data.get("reason"),
+            status__in=[
+                CampaignContentReport.Status.OPEN,
+                CampaignContentReport.Status.UNDER_REVIEW,
+            ],
+        ).exists():
+            return Response(
+                {"message": "You already reported this concern for the campaign."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        serializer = CampaignContentReportCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        report = serializer.save(campaign=campaign, reported_by=reporter)
+        create_audit_log(
+            request=request,
+            target=report,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"A public content report was submitted for campaign '{campaign.title}'.",
+            metadata={
+                "report_id": report.id,
+                "campaign_id": campaign.id,
+                "reason": report.reason,
+                "authenticated_reporter": bool(reporter),
+            },
+        )
+        return Response(
+            {
+                "message": "Thank you. The campaign report was submitted for review.",
+                "report_id": report.id,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class CampaignContentReportListAPIView(generics.ListAPIView):
+    serializer_class = CampaignContentReportSerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def get_queryset(self):
+        queryset = CampaignContentReport.objects.select_related(
+            "campaign", "campaign__charity", "reported_by", "reviewed_by"
+        )
+        status_filter = self.request.query_params.get("status", "").strip().upper()
+        if status_filter:
+            valid_statuses = {value for value, _label in CampaignContentReport.Status.choices}
+            if status_filter not in valid_statuses:
+                raise ValidationError({"status": "Invalid moderation report status."})
+            queryset = queryset.filter(status=status_filter)
+        return queryset
+
+
+class CampaignContentReportReviewAPIView(APIView):
+    permission_classes = [IsAdminStepUp]
+
+    def patch(self, request, pk):
+        report = generics.get_object_or_404(
+            CampaignContentReport.objects.select_related(
+                "campaign", "campaign__charity", "campaign__charity__user"
+            ),
+            pk=pk,
+        )
+        serializer = CampaignContentReportSerializer(
+            report,
+            data=request.data,
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        next_status = serializer.validated_data.get("status", report.status)
+        report = serializer.save(
+            reviewed_by=request.user,
+            reviewed_at=timezone.now(),
+        )
+
+        if next_status == CampaignContentReport.Status.ACTIONED:
+            campaign = report.campaign
+            campaign.is_public = False
+            if campaign.status in {
+                CharityCampaign.CampaignStatus.ACTIVE,
+                CharityCampaign.CampaignStatus.PENDING,
+            }:
+                campaign.status = CharityCampaign.CampaignStatus.REJECTED
+                campaign.save(update_fields=["status", "is_public", "updated_at"])
+            else:
+                campaign.save(update_fields=["is_public", "updated_at"])
+            create_notification(
+                recipient=campaign.charity.user,
+                notification_type=Notification.NotificationType.CAMPAIGN_REJECTED,
+                title="Campaign taken down after review",
+                message=f"Your campaign '{campaign.title}' is no longer public after a content review.",
+                target=campaign,
+                target_url="/charity/campaigns",
+                metadata={"campaign_id": campaign.id, "report_id": report.id},
+            )
+
+        create_audit_log(
+            request=request,
+            target=report,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Campaign content report #{report.id} was moderated as {report.status}.",
+            metadata={
+                "report_id": report.id,
+                "campaign_id": report.campaign_id,
+                "status": report.status,
+                "campaign_is_public": report.campaign.is_public,
+            },
+        )
+        return Response(CampaignContentReportSerializer(report).data)
 
 
 class SuperAdminCampaignListAPIView(APIView):

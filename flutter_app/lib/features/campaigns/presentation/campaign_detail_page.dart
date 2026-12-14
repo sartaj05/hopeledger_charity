@@ -28,6 +28,7 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
   String? _error;
   bool _loading = true;
   bool _subscriptionLoading = false;
+  bool _reportLoading = false;
 
   @override
   void initState() {
@@ -144,6 +145,112 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
     ).showSnackBar(const SnackBar(content: Text('Campaign link copied.')));
   }
 
+  Future<void> _reportCampaign() async {
+    if (_reportLoading) return;
+    final result = await _showReportDialog();
+    if (result == null || !mounted) return;
+    setState(() => _reportLoading = true);
+    try {
+      await ref
+          .read(campaignManagementRepositoryProvider)
+          .reportCampaign(
+            campaignId: widget.campaignId,
+            reason: result.$1,
+            details: result.$2,
+          );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Campaign report submitted for review.')),
+      );
+    } on CampaignManagementFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _reportLoading = false);
+    }
+  }
+
+  Future<(String, String)?> _showReportDialog() async {
+    var reason = 'MISLEADING';
+    final detailsController = TextEditingController();
+    final result = await showDialog<(String, String)>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Report campaign'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DropdownButtonFormField<String>(
+                  initialValue: reason,
+                  decoration: const InputDecoration(labelText: 'Concern'),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'FRAUD',
+                      child: Text('Fraud or scam'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'MISLEADING',
+                      child: Text('Misleading information'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'HARMFUL',
+                      child: Text('Harmful or unsafe content'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'COPYRIGHT',
+                      child: Text('Copyright concern'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'DUPLICATE',
+                      child: Text('Duplicate campaign'),
+                    ),
+                    DropdownMenuItem(value: 'OTHER', child: Text('Other')),
+                  ],
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => reason = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: detailsController,
+                  minLines: 4,
+                  maxLines: 7,
+                  maxLength: 2000,
+                  decoration: const InputDecoration(
+                    labelText: 'What should the review team know?',
+                    hintText:
+                        'Describe the concern without sharing sensitive payment data.',
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final details = detailsController.text.trim();
+                if (details.length < 10) return;
+                Navigator.pop(dialogContext, (reason, details));
+              },
+              child: const Text('Submit report'),
+            ),
+          ],
+        ),
+      ),
+    );
+    detailsController.dispose();
+    return result;
+  }
+
   @override
   Widget build(BuildContext context) {
     final campaign = _campaign;
@@ -169,6 +276,8 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
                         onToggleSubscription: _toggleSubscription,
                         onTogglePush: _togglePush,
                         onCopyShareUrl: _copyShareUrl,
+                        reportLoading: _reportLoading,
+                        onReport: _reportCampaign,
                       ),
                     ),
                   ),
@@ -187,6 +296,8 @@ class _CampaignContent extends StatelessWidget {
     required this.onToggleSubscription,
     required this.onTogglePush,
     required this.onCopyShareUrl,
+    required this.reportLoading,
+    required this.onReport,
   });
 
   final CampaignSummary campaign;
@@ -195,6 +306,8 @@ class _CampaignContent extends StatelessWidget {
   final VoidCallback onToggleSubscription;
   final ValueChanged<bool> onTogglePush;
   final VoidCallback onCopyShareUrl;
+  final bool reportLoading;
+  final VoidCallback onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -269,6 +382,12 @@ class _CampaignContent extends StatelessWidget {
           onPressed: onCopyShareUrl,
           icon: const Icon(Icons.share_outlined),
           label: const Text('Copy campaign link'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: reportLoading ? null : onReport,
+          icon: const Icon(Icons.flag_outlined),
+          label: Text(reportLoading ? 'Submitting report…' : 'Report campaign'),
         ),
         const SizedBox(height: 10),
         if (subscription?.subscribed ?? false)
@@ -471,7 +590,9 @@ class _ImpactTimelineEntry extends StatelessWidget {
             children: [
               Icon(Icons.check_circle, color: primary, size: 22),
               if (!isLast)
-                Expanded(child: Container(width: 2, color: primary.withAlpha(45))),
+                Expanded(
+                  child: Container(width: 2, color: primary.withAlpha(45)),
+                ),
             ],
           ),
         ),
@@ -495,11 +616,15 @@ class _ImpactTimelineEntry extends StatelessWidget {
                         Expanded(
                           child: Text(
                             update.title,
-                            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                         ),
                         if (update.publishedAt != null)
-                          Text(_date(update.publishedAt), style: Theme.of(context).textTheme.bodySmall),
+                          Text(
+                            _date(update.publishedAt),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -508,7 +633,10 @@ class _ImpactTimelineEntry extends StatelessWidget {
                       const SizedBox(height: 10),
                       Text(
                         '${update.milestoneLabel} · ${update.milestonePercent}%',
-                        style: TextStyle(color: primary, fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          color: primary,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       const SizedBox(height: 6),
                       ClipRRect(
@@ -531,10 +659,23 @@ class _ImpactTimelineEntry extends StatelessWidget {
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
-                        children: update.attachments.map((attachment) => Chip(
-                          avatar: Icon(attachment.isPhoto ? Icons.photo_outlined : Icons.receipt_long_outlined, size: 17),
-                          label: Text(attachment.caption.isEmpty ? attachment.attachmentType : attachment.caption),
-                        )).toList(),
+                        children: update.attachments
+                            .map(
+                              (attachment) => Chip(
+                                avatar: Icon(
+                                  attachment.isPhoto
+                                      ? Icons.photo_outlined
+                                      : Icons.receipt_long_outlined,
+                                  size: 17,
+                                ),
+                                label: Text(
+                                  attachment.caption.isEmpty
+                                      ? attachment.attachmentType
+                                      : attachment.caption,
+                                ),
+                              ),
+                            )
+                            .toList(),
                       ),
                     ],
                   ],

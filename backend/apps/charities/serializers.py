@@ -14,6 +14,7 @@ from .models import (
     CharityVerificationDocument,
     CampaignImpactAttachment,
     CampaignImpactUpdate,
+    CampaignContentReport,
     CampaignUpdateSubscription,
     SavedCharity,
 )
@@ -827,6 +828,89 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
 
         percentage = (collected_amount / goal_amount) * 100
         return min(round(percentage), 100)
+
+
+class CampaignContentReportCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CampaignContentReport
+        fields = ("reason", "details")
+
+    def validate_details(self, value):
+        details = value.strip()
+        if len(details) < 10:
+            raise serializers.ValidationError(
+                "Please provide at least 10 characters describing the concern."
+            )
+        return details
+
+
+class CampaignContentReportSerializer(serializers.ModelSerializer):
+    campaign_title = serializers.CharField(source="campaign.title", read_only=True)
+    charity_name = serializers.CharField(
+        source="campaign.charity.organization_name",
+        read_only=True,
+    )
+    reporter_email = serializers.EmailField(
+        source="reported_by.email",
+        read_only=True,
+        allow_null=True,
+    )
+    reviewer_email = serializers.EmailField(
+        source="reviewed_by.email",
+        read_only=True,
+        allow_null=True,
+    )
+
+    class Meta:
+        model = CampaignContentReport
+        fields = (
+            "id",
+            "campaign",
+            "campaign_title",
+            "charity_name",
+            "reported_by",
+            "reporter_email",
+            "reason",
+            "details",
+            "status",
+            "reviewed_by",
+            "reviewer_email",
+            "reviewer_note",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "campaign",
+            "campaign_title",
+            "charity_name",
+            "reported_by",
+            "reporter_email",
+            "reviewed_by",
+            "reviewer_email",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_reviewer_note(self, value):
+        return value.strip()
+
+    def validate(self, attrs):
+        status_value = attrs.get("status", self.instance.status if self.instance else None)
+        reviewer_note = attrs.get(
+            "reviewer_note",
+            self.instance.reviewer_note if self.instance else "",
+        ).strip()
+        if status_value in {
+            CampaignContentReport.Status.ACTIONED,
+            CampaignContentReport.Status.DISMISSED,
+        } and len(reviewer_note) < 5:
+            raise serializers.ValidationError(
+                {"reviewer_note": "A moderation note is required for a final decision."}
+            )
+        return attrs
 
 
 class CampaignUpdateSubscriptionSerializer(serializers.ModelSerializer):
