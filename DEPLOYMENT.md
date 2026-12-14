@@ -270,6 +270,16 @@ MFA step-up, merchant onboarding, and payment-mode checks. Configure
 accounts only after the staging transfer, duplicate retry, failure, refund,
 and hold-block tests have been signed off.
 
+### Settlement-hold appeals and donor notifications
+
+Donors can submit an appeal for their own hold at
+`POST /api/fraud/settlement-holds/<id>/appeals/`. SuperAdmins review appeals at
+`PATCH /api/fraud/settlement-hold-appeals/<id>/` with `UNDER_REVIEW`, `UPHELD`,
+or `DISMISSED` and an optional response. Submission and review create audit
+records and notify the relevant donor or reviewer queue. A submitted or upheld
+appeal does not release funds by itself; a reviewer must still use the guarded
+settlement-hold review action after validating evidence.
+
 ### Structured error monitoring and alert routing
 
 Production should set `LOG_FORMAT=json` and keep `LOG_LEVEL=INFO` or a more

@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `4d11053 feat: execute guarded charity settlements`
+Latest roadmap feature commit: `c8ef9ee feat: add settlement hold appeals`
 
 ## 1. Project purpose
 
@@ -305,7 +305,7 @@ separate verified feature commit and documentation commit.
 |---:|---|---|
 | 49 | Production secrets and launch-gate completion | Done (`3d85306`) |
 | 50 | Real Razorpay settlement execution with fraud-hold enforcement | Done (`4d11053`) |
-| 51 | Fraud-profile appeals and donor notifications | Planned |
+| 51 | Fraud-profile appeals and donor notifications | Done (`c8ef9ee`) |
 | 52 | Tax-receipt reconciliation, resend, and failure dashboard | Planned |
 | 53 | Public charity impact report export | Planned |
 | 54 | Advanced donor analytics exports and donor segments | Planned |
@@ -596,6 +596,15 @@ Latest roadmap #50 validation for commit `4d11053`:
 - Settlement execution remains fail-closed until live Razorpay keys, an
   onboarded charity merchant account, and production settlement controls are
   configured.
+
+Latest roadmap #51 validation for commit `c8ef9ee`:
+
+- `apps.fraud.tests_hold_appeals`, `apps.fraud.tests_risk_profiles`, and
+  `apps.fraud.tests`: passed, 9 tests.
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- Hold appeals notify the donor and SuperAdmins, preserve an audit trail, and
+  never release a settlement hold without an explicit reviewer decision.
 
 ## 9. Commit and update workflow
 
