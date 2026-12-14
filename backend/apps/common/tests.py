@@ -1,6 +1,7 @@
 from io import StringIO
 import json
 from datetime import timedelta
+import logging
 from unittest.mock import patch
 
 from django.core.management import call_command
@@ -11,6 +12,7 @@ from apps.common.backup_verification import (
     BackupMarkerValidationError,
     verify_backup_marker,
 )
+from apps.common.logging import AlertWebhookHandler, StructuredJSONFormatter
 
 
 class OperationalReadinessTests(TestCase):
@@ -62,6 +64,11 @@ class OperationalReadinessTests(TestCase):
         GRIEVANCE_OFFICER_EMAIL="grievance@example.com",
         INCIDENT_CONTACT_EMAIL="ops@example.com",
         LOG_LEVEL="INFO",
+        LOG_FORMAT="json",
+        ERROR_ALERT_WEBHOOK_URL="https://alerts.example.com/hook",
+        ERROR_ALERT_WEBHOOK_AUTH_TOKEN="test-token",
+        ERROR_ALERT_TIMEOUT_SECONDS=5,
+        ERROR_ALERT_COOLDOWN_SECONDS=300,
         PAYMENT_OPERATING_MODE="DEMO_ONLY",
     )
     @patch(
@@ -99,6 +106,11 @@ class OperationalReadinessTests(TestCase):
         GRIEVANCE_OFFICER_EMAIL="grievance@example.com",
         INCIDENT_CONTACT_EMAIL="ops@example.com",
         LOG_LEVEL="INFO",
+        LOG_FORMAT="json",
+        ERROR_ALERT_WEBHOOK_URL="https://alerts.example.com/hook",
+        ERROR_ALERT_WEBHOOK_AUTH_TOKEN="test-token",
+        ERROR_ALERT_TIMEOUT_SECONDS=5,
+        ERROR_ALERT_COOLDOWN_SECONDS=300,
         PAYMENT_OPERATING_MODE="DEMO_ONLY",
     )
     @patch(
@@ -184,6 +196,49 @@ class OperationalReadinessTests(TestCase):
             "backup restore marker is older than 7 days",
         ):
             verify_backup_marker(StaleStorage(), "marker.json")
+
+    def test_structured_formatter_redacts_sensitive_values(self):
+        record = logging.LogRecord(
+            "apps.donations",
+            logging.ERROR,
+            __file__,
+            1,
+            "payment token=%s password=%s",
+            ("abc123", "dont-log-me"),
+            None,
+        )
+
+        report = json.loads(StructuredJSONFormatter().format(record))
+
+        self.assertEqual(report["level"], "ERROR")
+        self.assertNotIn("abc123", report["message"])
+        self.assertNotIn("dont-log-me", report["message"])
+        self.assertIn("[REDACTED]", report["message"])
+
+    @override_settings(
+        ERROR_ALERT_WEBHOOK_URL="https://alerts.example.com/hook",
+        ERROR_ALERT_WEBHOOK_AUTH_TOKEN="test-token",
+        ERROR_ALERT_COOLDOWN_SECONDS=0,
+    )
+    @patch("apps.common.logging.urllib.request.urlopen")
+    def test_alert_handler_routes_redacted_error_payload(self, urlopen):
+        record = logging.LogRecord(
+            "apps.donations",
+            logging.ERROR,
+            __file__,
+            1,
+            "payment token=%s",
+            ("abc123",),
+            None,
+        )
+
+        AlertWebhookHandler().emit(record)
+
+        request = urlopen.call_args.args[0]
+        payload = json.loads(request.data.decode("utf-8"))
+        self.assertEqual(payload["event"], "application_error")
+        self.assertNotIn("abc123", payload["message"])
+        self.assertEqual(request.headers["Authorization"], "Bearer test-token")
 
 
 class ScheduledNotificationDispatchTests(TestCase):

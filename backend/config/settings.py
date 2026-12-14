@@ -88,6 +88,7 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
 
     "django.middleware.security.SecurityMiddleware",
+    "apps.common.logging.RequestContextMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -525,8 +526,34 @@ if not DEBUG:
 
 
 # Keep application and request failures visible to the hosting platform's log
-# collector without requiring a vendor-specific monitoring SDK.
+# collector without requiring a vendor-specific monitoring SDK. Production
+# uses JSON logs and an optional operator-controlled webhook for high-severity
+# alert routing.
 LOG_LEVEL = config("LOG_LEVEL", default="DEBUG" if DEBUG else "INFO")
+LOG_FORMAT = config("LOG_FORMAT", default="text" if DEBUG else "json").strip().lower()
+if LOG_FORMAT not in {"text", "json"}:
+    raise ImproperlyConfigured("LOG_FORMAT must be either 'text' or 'json'.")
+ERROR_ALERT_WEBHOOK_URL = config("ERROR_ALERT_WEBHOOK_URL", default="").strip()
+ERROR_ALERT_WEBHOOK_AUTH_TOKEN = config(
+    "ERROR_ALERT_WEBHOOK_AUTH_TOKEN",
+    default="",
+).strip()
+ERROR_ALERT_TIMEOUT_SECONDS = config(
+    "ERROR_ALERT_TIMEOUT_SECONDS",
+    default=5,
+    cast=int,
+)
+ERROR_ALERT_COOLDOWN_SECONDS = config(
+    "ERROR_ALERT_COOLDOWN_SECONDS",
+    default=300,
+    cast=int,
+)
+ERROR_MONITORING_INCLUDE_TRACEBACK = env_bool(
+    "ERROR_MONITORING_INCLUDE_TRACEBACK",
+    default=False,
+)
+
+selected_formatter = "structured_json" if LOG_FORMAT == "json" else "production"
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -535,11 +562,20 @@ LOGGING = {
             "format": "{asctime} {levelname} {name} {message}",
             "style": "{",
         },
+        "structured_json": {
+            "()": "apps.common.logging.StructuredJSONFormatter",
+        },
+    },
+    "filters": {
+        "request_context": {
+            "()": "apps.common.logging.RequestContextFilter",
+        },
     },
     "handlers": {
         "console": {
             "class": "logging.StreamHandler",
-            "formatter": "production",
+            "formatter": selected_formatter,
+            "filters": ["request_context"],
         },
     },
     "loggers": {
@@ -560,3 +596,11 @@ LOGGING = {
         },
     },
 }
+
+if ERROR_ALERT_WEBHOOK_URL:
+    LOGGING["handlers"]["alert_webhook"] = {
+        "class": "apps.common.logging.AlertWebhookHandler",
+        "level": "ERROR",
+    }
+    for logger_name in ("django.request", "django.server", "apps"):
+        LOGGING["loggers"][logger_name]["handlers"].append("alert_webhook")

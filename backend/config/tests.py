@@ -17,6 +17,7 @@ class HealthCheckTests(TestCase):
             response.json(),
             {"status": "ok", "database": "ok", "storage": "ok"},
         )
+        self.assertRegex(response["X-Request-ID"], r"^[a-f0-9]{32}$")
 
     @patch("config.urls.connection.cursor", side_effect=OperationalError)
     def test_health_check_reports_database_unavailable(self, _mock_cursor):

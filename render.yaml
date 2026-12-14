@@ -94,6 +94,18 @@ services:
         value: 2026-12-10
       - key: LOG_LEVEL
         value: INFO
+      - key: LOG_FORMAT
+        value: json
+      - key: ERROR_ALERT_WEBHOOK_URL
+        sync: false
+      - key: ERROR_ALERT_WEBHOOK_AUTH_TOKEN
+        sync: false
+      - key: ERROR_ALERT_TIMEOUT_SECONDS
+        value: "5"
+      - key: ERROR_ALERT_COOLDOWN_SECONDS
+        value: "300"
+      - key: ERROR_MONITORING_INCLUDE_TRACEBACK
+        value: "False"
       - key: EMAIL_HOST
         sync: false
       - key: EMAIL_PORT
@@ -201,6 +213,18 @@ services:
         value: 2026-12-10
       - key: LOG_LEVEL
         value: INFO
+      - key: LOG_FORMAT
+        value: json
+      - key: ERROR_ALERT_WEBHOOK_URL
+        sync: false
+      - key: ERROR_ALERT_WEBHOOK_AUTH_TOKEN
+        sync: false
+      - key: ERROR_ALERT_TIMEOUT_SECONDS
+        value: "5"
+      - key: ERROR_ALERT_COOLDOWN_SECONDS
+        value: "300"
+      - key: ERROR_MONITORING_INCLUDE_TRACEBACK
+        value: "False"
       - key: EMAIL_HOST
         sync: false
       - key: EMAIL_PORT

@@ -48,6 +48,12 @@ REQUIRED_DEPLOYMENT_KEYS = {
     "INCIDENT_CONTACT_EMAIL",
     "LEGAL_LAST_UPDATED",
     "LOG_LEVEL",
+    "LOG_FORMAT",
+    "ERROR_ALERT_WEBHOOK_URL",
+    "ERROR_ALERT_WEBHOOK_AUTH_TOKEN",
+    "ERROR_ALERT_TIMEOUT_SECONDS",
+    "ERROR_ALERT_COOLDOWN_SECONDS",
+    "ERROR_MONITORING_INCLUDE_TRACEBACK",
     "EMAIL_HOST",
     "EMAIL_PORT",
     "EMAIL_HOST_USER",
@@ -146,6 +152,10 @@ class Command(BaseCommand):
                 profile_failures.append("production profile requires USE_S3=True")
             if str(settings.LOG_LEVEL).upper() == "DEBUG":
                 profile_failures.append("production profile cannot use DEBUG logging")
+            if str(getattr(settings, "LOG_FORMAT", "")).lower() != "json":
+                profile_failures.append("production profile requires JSON logging")
+            if not str(getattr(settings, "ERROR_ALERT_WEBHOOK_URL", "")).strip():
+                profile_failures.append("production profile requires an error alert webhook")
 
         self._finish_check(
             "runtime_profile",

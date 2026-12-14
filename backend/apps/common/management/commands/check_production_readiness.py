@@ -51,6 +51,7 @@ class Command(BaseCommand):
         self._check_web_origins(failures)
         self._check_email(failures)
         self._check_contacts(failures)
+        self._check_monitoring(failures)
         self._check_payment_mode(failures, allow_demo=options["allow_demo"])
 
         self._report["ready"] = not failures
@@ -215,6 +216,25 @@ class Command(BaseCommand):
             log_level_ok,
             "configured" if log_level_ok else "LOG_LEVEL must not be DEBUG",
         )
+
+    def _check_monitoring(self, failures):
+        monitoring_failures = []
+        if str(getattr(settings, "LOG_FORMAT", "")).lower() != "json":
+            monitoring_failures.append("LOG_FORMAT must be json for production monitoring")
+        if not str(getattr(settings, "ERROR_ALERT_WEBHOOK_URL", "")).strip():
+            monitoring_failures.append("error alert webhook is not configured")
+        if getattr(settings, "ERROR_ALERT_TIMEOUT_SECONDS", 0) <= 0:
+            monitoring_failures.append("ERROR_ALERT_TIMEOUT_SECONDS must be greater than zero")
+        if getattr(settings, "ERROR_ALERT_COOLDOWN_SECONDS", -1) < 0:
+            monitoring_failures.append("ERROR_ALERT_COOLDOWN_SECONDS cannot be negative")
+
+        if monitoring_failures:
+            failures.extend(monitoring_failures)
+            self._record("monitoring", False, "; ".join(monitoring_failures))
+            self._write(self.style.ERROR("monitoring: not ready"))
+        else:
+            self._record("monitoring", True, "structured logs and alert routing configured")
+            self._write(self.style.SUCCESS("monitoring: structured logs and alert routing configured"))
 
     def _check_payment_mode(self, failures, *, allow_demo):
         payment_failures = []
