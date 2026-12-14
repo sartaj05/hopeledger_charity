@@ -29,6 +29,7 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
   bool _loading = true;
   bool _subscriptionLoading = false;
   bool _reportLoading = false;
+  int? _mediaReportAttachmentId;
 
   @override
   void initState() {
@@ -251,6 +252,62 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
     return result;
   }
 
+  Future<void> _reportMedia(CampaignImpactAttachment attachment) async {
+    if (_mediaReportAttachmentId != null) return;
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Request media takedown'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 4,
+          maxLines: 7,
+          maxLength: 2000,
+          decoration: const InputDecoration(
+            labelText: 'Why should this media be removed?',
+            hintText: 'Describe a consent, safety, or privacy concern.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final value = controller.text.trim();
+              if (value.length < 10) return;
+              Navigator.pop(dialogContext, value);
+            },
+            child: const Text('Submit request'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+    setState(() => _mediaReportAttachmentId = attachment.id);
+    try {
+      await ref
+          .read(campaignManagementRepositoryProvider)
+          .requestMediaTakedown(attachmentId: attachment.id, reason: reason);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Media takedown request submitted.')),
+      );
+    } on CampaignManagementFailure catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _mediaReportAttachmentId = null);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final campaign = _campaign;
@@ -278,6 +335,8 @@ class _CampaignDetailPageState extends ConsumerState<CampaignDetailPage> {
                         onCopyShareUrl: _copyShareUrl,
                         reportLoading: _reportLoading,
                         onReport: _reportCampaign,
+                        reportingAttachmentId: _mediaReportAttachmentId,
+                        onReportMedia: _reportMedia,
                       ),
                     ),
                   ),
@@ -298,6 +357,8 @@ class _CampaignContent extends StatelessWidget {
     required this.onCopyShareUrl,
     required this.reportLoading,
     required this.onReport,
+    required this.reportingAttachmentId,
+    required this.onReportMedia,
   });
 
   final CampaignSummary campaign;
@@ -308,6 +369,8 @@ class _CampaignContent extends StatelessWidget {
   final VoidCallback onCopyShareUrl;
   final bool reportLoading;
   final VoidCallback onReport;
+  final int? reportingAttachmentId;
+  final ValueChanged<CampaignImpactAttachment> onReportMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -475,7 +538,11 @@ class _CampaignContent extends StatelessWidget {
         ),
         if (campaign.impactUpdates.isNotEmpty) ...[
           const SizedBox(height: 18),
-          _ImpactUpdatesSection(updates: campaign.impactUpdates),
+          _ImpactUpdatesSection(
+            updates: campaign.impactUpdates,
+            reportingAttachmentId: reportingAttachmentId,
+            onReportMedia: onReportMedia,
+          ),
         ],
         const SizedBox(height: 18),
         Card(
@@ -536,9 +603,15 @@ class _CampaignContent extends StatelessWidget {
 }
 
 class _ImpactUpdatesSection extends StatelessWidget {
-  const _ImpactUpdatesSection({required this.updates});
+  const _ImpactUpdatesSection({
+    required this.updates,
+    required this.reportingAttachmentId,
+    required this.onReportMedia,
+  });
 
   final List<CampaignImpactUpdate> updates;
+  final int? reportingAttachmentId;
+  final ValueChanged<CampaignImpactAttachment> onReportMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -564,6 +637,8 @@ class _ImpactUpdatesSection extends StatelessWidget {
               _ImpactTimelineEntry(
                 update: updates[index],
                 isLast: index == updates.length - 1,
+                reportingAttachmentId: reportingAttachmentId,
+                onReportMedia: onReportMedia,
               ),
           ],
         ),
@@ -573,10 +648,17 @@ class _ImpactUpdatesSection extends StatelessWidget {
 }
 
 class _ImpactTimelineEntry extends StatelessWidget {
-  const _ImpactTimelineEntry({required this.update, required this.isLast});
+  const _ImpactTimelineEntry({
+    required this.update,
+    required this.isLast,
+    required this.reportingAttachmentId,
+    required this.onReportMedia,
+  });
 
   final CampaignImpactUpdate update;
   final bool isLast;
+  final int? reportingAttachmentId;
+  final ValueChanged<CampaignImpactAttachment> onReportMedia;
 
   @override
   Widget build(BuildContext context) {
@@ -661,18 +743,41 @@ class _ImpactTimelineEntry extends StatelessWidget {
                         runSpacing: 8,
                         children: update.attachments
                             .map(
-                              (attachment) => Chip(
-                                avatar: Icon(
-                                  attachment.isPhoto
-                                      ? Icons.photo_outlined
-                                      : Icons.receipt_long_outlined,
-                                  size: 17,
-                                ),
-                                label: Text(
-                                  attachment.caption.isEmpty
-                                      ? attachment.attachmentType
-                                      : attachment.caption,
-                                ),
+                              (attachment) => Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Chip(
+                                    avatar: Icon(
+                                      attachment.isPhoto
+                                          ? Icons.photo_outlined
+                                          : Icons.receipt_long_outlined,
+                                      size: 17,
+                                    ),
+                                    label: Text(
+                                      attachment.caption.isEmpty
+                                          ? attachment.attachmentType
+                                          : attachment.caption,
+                                    ),
+                                  ),
+                                  if (attachment.isPhoto)
+                                    IconButton(
+                                      tooltip: 'Report media privacy concern',
+                                      onPressed:
+                                          reportingAttachmentId == attachment.id
+                                          ? null
+                                          : () => onReportMedia(attachment),
+                                      icon:
+                                          reportingAttachmentId == attachment.id
+                                          ? const SizedBox(
+                                              width: 18,
+                                              height: 18,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(Icons.flag_outlined),
+                                    ),
+                                ],
                               ),
                             )
                             .toList(),

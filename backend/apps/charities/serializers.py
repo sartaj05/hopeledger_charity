@@ -14,6 +14,7 @@ from .models import (
     CharityVerificationDocument,
     CampaignImpactAttachment,
     CampaignImpactUpdate,
+    MediaTakedownRequest,
     CampaignContentReport,
     CampaignUpdateSubscription,
     SavedCharity,
@@ -494,6 +495,7 @@ class CampaignImpactAttachmentSerializer(serializers.ModelSerializer):
             "attachment_type",
             "caption",
             "is_public",
+            "consent_status",
             "download_url",
             "created_at",
         )
@@ -524,6 +526,17 @@ class CampaignImpactUpdateSerializer(serializers.ModelSerializer):
         max_length=255,
     )
     attachment_is_public = serializers.BooleanField(write_only=True, required=False)
+    attachment_consent_status = serializers.ChoiceField(
+        choices=CampaignImpactAttachment.ConsentStatus.choices,
+        write_only=True,
+        required=False,
+    )
+    attachment_consent_reference = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        max_length=255,
+    )
 
     class Meta:
         model = CampaignImpactUpdate
@@ -542,6 +555,8 @@ class CampaignImpactUpdateSerializer(serializers.ModelSerializer):
             "attachment_type",
             "attachment_caption",
             "attachment_is_public",
+            "attachment_consent_status",
+            "attachment_consent_reference",
             "created_at",
             "updated_at",
         )
@@ -568,13 +583,38 @@ class CampaignImpactUpdateSerializer(serializers.ModelSerializer):
             "attachment_type",
             CampaignImpactAttachment.AttachmentType.PHOTO,
         )
+        consent_status = attrs.get(
+            "attachment_consent_status",
+            CampaignImpactAttachment.ConsentStatus.PENDING
+            if attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO
+            else CampaignImpactAttachment.ConsentStatus.NOT_REQUIRED,
+        )
+        consent_reference = attrs.get("attachment_consent_reference", "").strip()
+        requested_public = attrs.get("attachment_is_public")
+        if attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO:
+            if consent_status == CampaignImpactAttachment.ConsentStatus.CONFIRMED and len(consent_reference) < 3:
+                raise serializers.ValidationError(
+                    {"attachment_consent_reference": "Add a consent reference before publishing a beneficiary photo."}
+                )
+            if requested_public and consent_status != CampaignImpactAttachment.ConsentStatus.CONFIRMED:
+                raise serializers.ValidationError(
+                    {"attachment_is_public": "Beneficiary photo consent must be confirmed before publishing."}
+                )
+            attrs["attachment_is_public"] = (
+                consent_status == CampaignImpactAttachment.ConsentStatus.CONFIRMED
+                if requested_public is None
+                else requested_public
+            )
+        else:
+            consent_status = CampaignImpactAttachment.ConsentStatus.NOT_REQUIRED
+            attrs["attachment_is_public"] = False
+        attrs["attachment_consent_status"] = consent_status
+        attrs["attachment_consent_reference"] = consent_reference
         try:
             if attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO:
                 validate_image_file(uploaded_file, max_size_mb=5)
-                attrs.setdefault("attachment_is_public", True)
             else:
                 validate_document_file(uploaded_file, max_size_mb=10)
-                attrs.setdefault("attachment_is_public", False)
         except ValueError as error:
             raise serializers.ValidationError({"attachment_file": str(error)}) from error
         return attrs
@@ -611,7 +651,15 @@ class CampaignImpactUpdateSerializer(serializers.ModelSerializer):
         attachment_caption = validated_data.pop("attachment_caption", "")
         attachment_is_public = validated_data.pop(
             "attachment_is_public",
-            attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO,
+            False,
+        )
+        attachment_consent_status = validated_data.pop(
+            "attachment_consent_status",
+            CampaignImpactAttachment.ConsentStatus.NOT_REQUIRED,
+        )
+        attachment_consent_reference = validated_data.pop(
+            "attachment_consent_reference",
+            "",
         )
         update = CampaignImpactUpdate.objects.create(
             campaign=campaign,
@@ -626,11 +674,23 @@ class CampaignImpactUpdateSerializer(serializers.ModelSerializer):
                 file=uploaded_file,
                 caption=attachment_caption,
                 is_public=attachment_is_public,
+                consent_status=attachment_consent_status,
+                consent_reference=attachment_consent_reference,
             )
         return update
 
 
 class CampaignImpactAttachmentUploadSerializer(serializers.ModelSerializer):
+    consent_status = serializers.ChoiceField(
+        choices=CampaignImpactAttachment.ConsentStatus.choices,
+        required=False,
+    )
+    consent_reference = serializers.CharField(
+        write_only=True,
+        required=False,
+        allow_blank=True,
+        max_length=255,
+    )
     class Meta:
         model = CampaignImpactAttachment
         fields = (
@@ -639,6 +699,8 @@ class CampaignImpactAttachmentUploadSerializer(serializers.ModelSerializer):
             "file",
             "caption",
             "is_public",
+            "consent_status",
+            "consent_reference",
         )
         read_only_fields = ("id",)
 
@@ -647,15 +709,114 @@ class CampaignImpactAttachmentUploadSerializer(serializers.ModelSerializer):
         if not uploaded_file:
             return attrs
         attachment_type = attrs.get("attachment_type")
+        consent_status = attrs.get(
+            "consent_status",
+            CampaignImpactAttachment.ConsentStatus.PENDING
+            if attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO
+            else CampaignImpactAttachment.ConsentStatus.NOT_REQUIRED,
+        )
+        requested_public = attrs.get("is_public")
+        if attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO:
+            if requested_public and consent_status != CampaignImpactAttachment.ConsentStatus.CONFIRMED:
+                raise serializers.ValidationError(
+                    {"is_public": "Beneficiary photo consent must be confirmed before publishing."}
+                )
+            attrs["is_public"] = (
+                consent_status == CampaignImpactAttachment.ConsentStatus.CONFIRMED
+                if requested_public is None
+                else requested_public
+            )
+        else:
+            attrs["consent_status"] = CampaignImpactAttachment.ConsentStatus.NOT_REQUIRED
+            attrs["is_public"] = False
         try:
             if attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO:
                 validate_image_file(uploaded_file, max_size_mb=5)
-                attrs.setdefault("is_public", True)
             else:
                 validate_document_file(uploaded_file, max_size_mb=10)
-                attrs.setdefault("is_public", False)
         except ValueError as error:
             raise serializers.ValidationError({"file": str(error)}) from error
+        return attrs
+
+
+class MediaTakedownRequestCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = MediaTakedownRequest
+        fields = ("reason", "requester_email")
+
+    def validate_reason(self, value):
+        reason = value.strip()
+        if len(reason) < 10:
+            raise serializers.ValidationError(
+                "Please describe the media concern in at least 10 characters."
+            )
+        return reason
+
+    def validate_requester_email(self, value):
+        return value.strip().lower()
+
+
+class MediaTakedownRequestSerializer(serializers.ModelSerializer):
+    attachment_type = serializers.CharField(source="attachment.attachment_type", read_only=True)
+    attachment_caption = serializers.CharField(source="attachment.caption", read_only=True)
+    campaign_id = serializers.IntegerField(source="attachment.impact_update.campaign_id", read_only=True)
+    campaign_title = serializers.CharField(source="attachment.impact_update.campaign.title", read_only=True)
+    charity_name = serializers.CharField(source="attachment.impact_update.campaign.charity.organization_name", read_only=True)
+    requester_user_email = serializers.EmailField(source="requested_by.email", read_only=True, allow_null=True)
+
+    class Meta:
+        model = MediaTakedownRequest
+        fields = (
+            "id",
+            "attachment",
+            "attachment_type",
+            "attachment_caption",
+            "campaign_id",
+            "campaign_title",
+            "charity_name",
+            "requested_by",
+            "requester_user_email",
+            "requester_email",
+            "reason",
+            "status",
+            "reviewed_by",
+            "reviewer_note",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "attachment",
+            "attachment_type",
+            "attachment_caption",
+            "campaign_id",
+            "campaign_title",
+            "charity_name",
+            "requested_by",
+            "requester_user_email",
+            "reviewed_by",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_reviewer_note(self, value):
+        return value.strip()
+
+    def validate(self, attrs):
+        status_value = attrs.get("status", self.instance.status if self.instance else None)
+        reviewer_note = attrs.get(
+            "reviewer_note",
+            self.instance.reviewer_note if self.instance else "",
+        ).strip()
+        if status_value in {
+            MediaTakedownRequest.Status.REMOVED,
+            MediaTakedownRequest.Status.DISMISSED,
+        } and len(reviewer_note) < 5:
+            raise serializers.ValidationError(
+                {"reviewer_note": "A note is required for a final takedown decision."}
+            )
         return attrs
 
 

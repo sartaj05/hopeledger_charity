@@ -390,6 +390,12 @@ class CampaignImpactAttachment(TimeStampedModel):
         PHOTO = "PHOTO", "Photo"
         EXPENSE_PROOF = "EXPENSE_PROOF", "Expense proof"
 
+    class ConsentStatus(models.TextChoices):
+        NOT_REQUIRED = "NOT_REQUIRED", "Not required"
+        PENDING = "PENDING", "Consent pending"
+        CONFIRMED = "CONFIRMED", "Consent confirmed"
+        WITHDRAWN = "WITHDRAWN", "Consent withdrawn"
+
     impact_update = models.ForeignKey(
         CampaignImpactUpdate,
         on_delete=models.CASCADE,
@@ -407,6 +413,13 @@ class CampaignImpactAttachment(TimeStampedModel):
     file = models.FileField(upload_to="charities/campaign_impact/")
     caption = models.CharField(max_length=255, blank=True, default="")
     is_public = models.BooleanField(default=False)
+    consent_status = models.CharField(
+        max_length=20,
+        choices=ConsentStatus.choices,
+        default=ConsentStatus.NOT_REQUIRED,
+        db_index=True,
+    )
+    consent_reference = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
         ordering = ["created_at"]
@@ -416,6 +429,54 @@ class CampaignImpactAttachment(TimeStampedModel):
 
     def __str__(self):
         return f"{self.attachment_type} for {self.impact_update_id}"
+
+
+class MediaTakedownRequest(TimeStampedModel):
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        UNDER_REVIEW = "UNDER_REVIEW", "Under review"
+        REMOVED = "REMOVED", "Media removed"
+        DISMISSED = "DISMISSED", "Dismissed"
+
+    attachment = models.ForeignKey(
+        CampaignImpactAttachment,
+        on_delete=models.CASCADE,
+        related_name="takedown_requests",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="media_takedown_requests",
+        null=True,
+        blank=True,
+    )
+    requester_email = models.EmailField(blank=True, default="")
+    reason = models.TextField(max_length=2000)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_media_takedown_requests",
+        null=True,
+        blank=True,
+    )
+    reviewer_note = models.TextField(max_length=2000, blank=True, default="")
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["attachment", "status", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"Media takedown #{self.id} for attachment #{self.attachment_id}"
 
 
 class CharityVerificationDocument(TimeStampedModel):

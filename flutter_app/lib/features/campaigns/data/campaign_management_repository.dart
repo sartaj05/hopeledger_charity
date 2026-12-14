@@ -53,6 +53,25 @@ class CampaignManagementRepository {
     }
   }
 
+  Future<void> requestMediaTakedown({
+    required int attachmentId,
+    required String reason,
+    String requesterEmail = '',
+  }) async {
+    try {
+      await _apiClient.dio.post(
+        '/charities/impact-attachments/$attachmentId/takedown/',
+        data: {
+          'reason': reason.trim(),
+          if (requesterEmail.trim().isNotEmpty)
+            'requester_email': requesterEmail.trim(),
+        },
+      );
+    } on DioException catch (error) {
+      throw CampaignManagementFailure(_messageFromDio(error));
+    }
+  }
+
   Future<CampaignSummary> createCampaign({
     required String title,
     required String description,
@@ -194,6 +213,8 @@ class CampaignManagementRepository {
     String attachmentType = 'PHOTO',
     String attachmentCaption = '',
     bool? attachmentIsPublic,
+    String attachmentConsentStatus = 'PENDING',
+    String attachmentConsentReference = '',
   }) async {
     try {
       final fields = <String, dynamic>{
@@ -214,6 +235,9 @@ class CampaignManagementRepository {
         fields['attachment_caption'] = attachmentCaption.trim();
         fields['attachment_is_public'] =
             attachmentIsPublic ?? attachmentType == 'PHOTO';
+        fields['attachment_consent_status'] = attachmentConsentStatus;
+        fields['attachment_consent_reference'] = attachmentConsentReference
+            .trim();
       }
       final response = await _apiClient.dio.post(
         '/charities/campaigns/$campaignId/impact-updates/',
@@ -231,6 +255,8 @@ class CampaignManagementRepository {
     required String attachmentType,
     String caption = '',
     bool? isPublic,
+    String consentStatus = 'PENDING',
+    String consentReference = '',
   }) async {
     try {
       final response = await _apiClient.dio.post(
@@ -243,6 +269,8 @@ class CampaignManagementRepository {
           ),
           'caption': caption.trim(),
           'is_public': isPublic ?? attachmentType == 'PHOTO',
+          'consent_status': consentStatus,
+          'consent_reference': consentReference.trim(),
         }),
       );
       return CampaignImpactAttachment.fromJson(_asMap(response.data));

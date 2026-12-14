@@ -16,11 +16,13 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
   CharityApprovalData? _charities;
   CampaignApprovalData? _campaigns;
   List<CampaignContentReport> _campaignReports = const [];
+  List<MediaTakedownRequest> _mediaTakedowns = const [];
   List<HelpRequestApprovalRecord> _helpRequests = const [];
   int _queueIndex = 0;
   String _charityStatus = 'PENDING';
   String _campaignStatus = 'PENDING';
   String _campaignReportStatus = 'OPEN';
+  String _mediaTakedownStatus = 'OPEN';
   String? _error;
   bool _loading = true;
   String? _actionKey;
@@ -45,6 +47,7 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
         repository.loadCampaignApprovals(),
         repository.loadPendingHelpRequests(),
         repository.loadCampaignContentReports(status: _campaignReportStatus),
+        repository.loadMediaTakedownRequests(status: _mediaTakedownStatus),
       ]);
       if (!mounted) return;
       setState(() {
@@ -52,6 +55,7 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
         _campaigns = values[1] as CampaignApprovalData;
         _helpRequests = values[2] as List<HelpRequestApprovalRecord>;
         _campaignReports = values[3] as List<CampaignContentReport>;
+        _mediaTakedowns = values[4] as List<MediaTakedownRequest>;
         _loading = false;
       });
     } on AdminFailure catch (error) {
@@ -242,6 +246,35 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
     );
   }
 
+  Future<void> _reviewMediaTakedown(
+    MediaTakedownRequest request,
+    String nextStatus,
+  ) async {
+    final note = nextStatus == 'UNDER_REVIEW'
+        ? ''
+        : await _askReason(
+            nextStatus == 'REMOVED'
+                ? 'Remove media and close request'
+                : 'Dismiss media takedown request',
+          );
+    if ((note == null && nextStatus != 'UNDER_REVIEW') || !mounted) return;
+    await _runAction(
+      'media-takedown-${request.id}',
+      () => ref
+          .read(adminRepositoryProvider)
+          .reviewMediaTakedown(
+            request.id,
+            status: nextStatus,
+            reviewerNote: note ?? '',
+          ),
+      nextStatus == 'REMOVED'
+          ? 'Media removed and request closed.'
+          : nextStatus == 'DISMISSED'
+          ? 'Media takedown request dismissed.'
+          : 'Media takedown request moved to review.',
+    );
+  }
+
   Future<void> _verifyHelpRequest(HelpRequestApprovalRecord request) async {
     await _runAction(
       'help-${request.id}',
@@ -404,7 +437,7 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
                               onVerify: _verifyHelpRequest,
                               onReject: _rejectHelpRequest,
                             )
-                          else
+                          else if (_queueIndex == 3)
                             _CampaignReportQueue(
                               reports: _campaignReports,
                               status: _campaignReportStatus,
@@ -414,6 +447,17 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
                                 await _load();
                               },
                               onReview: _reviewCampaignReport,
+                            )
+                          else
+                            _MediaTakedownQueue(
+                              requests: _mediaTakedowns,
+                              status: _mediaTakedownStatus,
+                              actionKey: _actionKey,
+                              onStatusChanged: (value) async {
+                                setState(() => _mediaTakedownStatus = value);
+                                await _load();
+                              },
+                              onReview: _reviewMediaTakedown,
                             ),
                         ],
                       ),
@@ -439,6 +483,7 @@ class _QueueSelector extends StatelessWidget {
       'Campaigns',
       'Help requests',
       'Campaign reports',
+      'Media takedowns',
     ];
     return Wrap(
       spacing: 8,
@@ -728,6 +773,78 @@ class _CampaignReportQueue extends StatelessWidget {
                           ? null
                           : () => onReview(report, 'ACTIONED'),
                       child: const Text('Take down'),
+                    ),
+                  ],
+          ),
+      ],
+    );
+  }
+}
+
+class _MediaTakedownQueue extends StatelessWidget {
+  const _MediaTakedownQueue({
+    required this.requests,
+    required this.status,
+    required this.actionKey,
+    required this.onStatusChanged,
+    required this.onReview,
+  });
+
+  final List<MediaTakedownRequest> requests;
+  final String status;
+  final String? actionKey;
+  final ValueChanged<String> onStatusChanged;
+  final void Function(MediaTakedownRequest, String) onReview;
+
+  @override
+  Widget build(BuildContext context) {
+    return _QueuePanel(
+      title: 'Beneficiary media takedowns',
+      subtitle: '${requests.length} request(s) in this privacy queue',
+      filters: const [
+        ('OPEN', 'Open'),
+        ('UNDER_REVIEW', 'Under review'),
+        ('REMOVED', 'Removed'),
+        ('DISMISSED', 'Dismissed'),
+      ],
+      selectedFilter: status,
+      onFilterChanged: onStatusChanged,
+      emptyText: 'No media takedown requests in this queue.',
+      children: [
+        for (final request in requests)
+          _ApprovalCard(
+            title: request.campaignTitle,
+            subtitle:
+                '${request.charityName} · ${request.attachmentType}${request.attachmentCaption.isEmpty ? '' : ' · ${request.attachmentCaption}'}',
+            details: [
+              request.reason,
+              'Requester: ${request.requesterEmail ?? 'Anonymous'}',
+              if (request.reviewerNote.isNotEmpty)
+                'Reviewer note: ${request.reviewerNote}',
+            ],
+            status: request.status,
+            icon: Icons.photo_library_outlined,
+            actions: request.isFinal
+                ? const []
+                : [
+                    if (request.status == 'OPEN')
+                      OutlinedButton(
+                        onPressed: actionKey == 'media-takedown-${request.id}'
+                            ? null
+                            : () => onReview(request, 'UNDER_REVIEW'),
+                        child: const Text('Start review'),
+                      ),
+                    OutlinedButton(
+                      onPressed: actionKey == 'media-takedown-${request.id}'
+                          ? null
+                          : () => onReview(request, 'DISMISSED'),
+                      child: const Text('Dismiss'),
+                    ),
+                    FilledButton(
+                      onPressed: actionKey == 'media-takedown-${request.id}'
+                          ? null
+                          : () => onReview(request, 'REMOVED'),
+                      child: const Text('Remove media'),
                     ),
                   ],
           ),

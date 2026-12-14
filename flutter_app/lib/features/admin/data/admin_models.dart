@@ -195,6 +195,57 @@ class CampaignContentReport {
   bool get isFinal => status == 'ACTIONED' || status == 'DISMISSED';
 }
 
+class MediaTakedownRequest {
+  const MediaTakedownRequest({
+    required this.id,
+    required this.attachmentId,
+    required this.attachmentType,
+    required this.attachmentCaption,
+    required this.campaignId,
+    required this.campaignTitle,
+    required this.charityName,
+    required this.requesterEmail,
+    required this.reason,
+    required this.status,
+    required this.reviewerNote,
+    required this.createdAt,
+  });
+
+  factory MediaTakedownRequest.fromJson(Map<String, dynamic> json) {
+    return MediaTakedownRequest(
+      id: _int(json['id']),
+      attachmentId: _int(json['attachment']),
+      attachmentType: _text(json['attachment_type'], fallback: 'PHOTO'),
+      attachmentCaption: _text(json['attachment_caption']),
+      campaignId: _int(json['campaign_id']),
+      campaignTitle: _text(json['campaign_title'], fallback: 'Campaign'),
+      charityName: _text(json['charity_name'], fallback: 'Charity'),
+      requesterEmail: _nullableText(
+        json['requester_email'] ?? json['requester_user_email'],
+      ),
+      reason: _text(json['reason'], fallback: 'No reason provided.'),
+      status: _text(json['status'], fallback: 'OPEN'),
+      reviewerNote: _text(json['reviewer_note']),
+      createdAt: _date(json['created_at']),
+    );
+  }
+
+  final int id;
+  final int attachmentId;
+  final String attachmentType;
+  final String attachmentCaption;
+  final int campaignId;
+  final String campaignTitle;
+  final String charityName;
+  final String? requesterEmail;
+  final String reason;
+  final String status;
+  final String reviewerNote;
+  final DateTime? createdAt;
+
+  bool get isFinal => status == 'REMOVED' || status == 'DISMISSED';
+}
+
 class CharityApprovalRecord {
   const CharityApprovalRecord({
     required this.id,

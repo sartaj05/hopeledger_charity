@@ -32,6 +32,7 @@ from .models import (
     CampaignUpdateSubscription,
     CharityOrganization,
     CharityVerificationDocument,
+    MediaTakedownRequest,
     SavedCharity,
 )
 from .serializers import (
@@ -43,6 +44,8 @@ from .serializers import (
     CampaignImpactAttachmentUploadSerializer,
     CampaignImpactUpdateSerializer,
     CampaignUpdateSubscriptionSerializer,
+    MediaTakedownRequestCreateSerializer,
+    MediaTakedownRequestSerializer,
     CharityDashboardSerializer,
     CharityOrganizationCreateSerializer,
     CharityOrganizationDetailSerializer,
@@ -1084,6 +1087,135 @@ class CampaignImpactAttachmentDownloadAPIView(APIView):
             f'inline; filename="{attachment.file.name.rsplit("/", 1)[-1]}"'
         )
         return response
+
+
+class PublicMediaTakedownRequestAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "support"
+
+    def post(self, request, pk):
+        attachment = generics.get_object_or_404(
+            CampaignImpactAttachment.objects.select_related(
+                "impact_update__campaign__charity"
+            ),
+            pk=pk,
+            is_public=True,
+            impact_update__is_published=True,
+            impact_update__campaign__is_public=True,
+            impact_update__campaign__charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            impact_update__campaign__charity__is_verified=True,
+            impact_update__campaign__charity__is_blocked=False,
+        )
+        serializer = MediaTakedownRequestCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        reporter = request.user if request.user.is_authenticated else None
+        requester_email = serializer.validated_data.get("requester_email", "")
+        if reporter and not requester_email:
+            requester_email = reporter.email
+        report = serializer.save(
+            attachment=attachment,
+            requested_by=reporter,
+            requester_email=requester_email,
+        )
+        create_audit_log(
+            request=request,
+            target=report,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"A media takedown request was submitted for attachment #{attachment.id}.",
+            metadata={
+                "takedown_request_id": report.id,
+                "attachment_id": attachment.id,
+                "campaign_id": attachment.impact_update.campaign_id,
+                "authenticated_requester": bool(reporter),
+            },
+        )
+        return Response(
+            {
+                "message": "Thank you. The media takedown request was submitted for review.",
+                "request_id": report.id,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class MediaTakedownRequestListAPIView(generics.ListAPIView):
+    serializer_class = MediaTakedownRequestSerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def get_queryset(self):
+        queryset = MediaTakedownRequest.objects.select_related(
+            "attachment",
+            "attachment__impact_update__campaign",
+            "attachment__impact_update__campaign__charity",
+            "requested_by",
+            "reviewed_by",
+        )
+        status_filter = self.request.query_params.get("status", "").strip().upper()
+        if status_filter:
+            valid_statuses = {value for value, _label in MediaTakedownRequest.Status.choices}
+            if status_filter not in valid_statuses:
+                raise ValidationError({"status": "Invalid media takedown status."})
+            queryset = queryset.filter(status=status_filter)
+        return queryset
+
+
+class MediaTakedownRequestReviewAPIView(APIView):
+    permission_classes = [IsAdminStepUp]
+
+    def patch(self, request, pk):
+        takedown = generics.get_object_or_404(
+            MediaTakedownRequest.objects.select_related(
+                "attachment",
+                "attachment__impact_update__campaign",
+                "attachment__impact_update__campaign__charity__user",
+            ),
+            pk=pk,
+        )
+        serializer = MediaTakedownRequestSerializer(
+            takedown,
+            data=request.data,
+            partial=True,
+        )
+        serializer.is_valid(raise_exception=True)
+        next_status = serializer.validated_data.get("status", takedown.status)
+        takedown = serializer.save(
+            reviewed_by=request.user,
+            reviewed_at=timezone.now(),
+        )
+        if next_status == MediaTakedownRequest.Status.REMOVED:
+            attachment = takedown.attachment
+            attachment.is_public = False
+            if attachment.attachment_type == CampaignImpactAttachment.AttachmentType.PHOTO:
+                attachment.consent_status = CampaignImpactAttachment.ConsentStatus.WITHDRAWN
+            attachment.save(update_fields=["is_public", "consent_status", "updated_at"])
+            create_notification(
+                recipient=attachment.impact_update.campaign.charity.user,
+                notification_type=Notification.NotificationType.GENERAL,
+                title="Impact media removed after review",
+                message=f"A public media attachment for '{attachment.impact_update.campaign.title}' was removed after a takedown review.",
+                target=attachment.impact_update.campaign,
+                target_url=f"/charity/campaigns/{attachment.impact_update.campaign_id}/impact-updates",
+                metadata={
+                    "campaign_id": attachment.impact_update.campaign_id,
+                    "attachment_id": attachment.id,
+                    "takedown_request_id": takedown.id,
+                },
+            )
+        create_audit_log(
+            request=request,
+            target=takedown,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Media takedown request #{takedown.id} was moderated as {takedown.status}.",
+            metadata={
+                "takedown_request_id": takedown.id,
+                "attachment_id": takedown.attachment_id,
+                "status": takedown.status,
+                "attachment_is_public": takedown.attachment.is_public,
+            },
+        )
+        return Response(MediaTakedownRequestSerializer(takedown).data)
 
 
 class PublicCampaignListAPIView(generics.ListAPIView):

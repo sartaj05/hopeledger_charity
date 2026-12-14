@@ -160,6 +160,35 @@ class AdminRepository {
     }
   }
 
+  Future<List<MediaTakedownRequest>> loadMediaTakedownRequests({
+    String? status,
+  }) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/charities/admin/media-takedowns/',
+        queryParameters: status == null ? null : {'status': status},
+      );
+      return _asList(response.data).map(MediaTakedownRequest.fromJson).toList();
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<void> reviewMediaTakedown(
+    int requestId, {
+    required String status,
+    String reviewerNote = '',
+  }) async {
+    try {
+      await _apiClient.dio.patch(
+        '/charities/admin/media-takedowns/$requestId/',
+        data: {'status': status, 'reviewer_note': reviewerNote.trim()},
+      );
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
   Future<List<HelpRequestApprovalRecord>> loadPendingHelpRequests() async {
     try {
       final response = await _apiClient.dio.get(

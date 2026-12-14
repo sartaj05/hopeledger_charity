@@ -92,6 +92,26 @@ void main() {
     expect(report.isFinal, isFalse);
   });
 
+  test('maps media takedown requests and final state', () {
+    final request = MediaTakedownRequest.fromJson({
+      'id': 12,
+      'attachment': 8,
+      'attachment_type': 'PHOTO',
+      'attachment_caption': 'Delivery photo',
+      'campaign_id': 4,
+      'campaign_title': 'School kits',
+      'charity_name': 'Hope Foundation',
+      'requester_email': 'beneficiary@example.com',
+      'reason': 'The beneficiary withdrew photo consent.',
+      'status': 'REMOVED',
+      'reviewer_note': 'Removed after verification.',
+    });
+
+    expect(request.attachmentId, 8);
+    expect(request.requesterEmail, 'beneficiary@example.com');
+    expect(request.isFinal, isTrue);
+  });
+
   test('maps analytics trends and grouped breakdowns', () {
     final data = AnalyticsData.fromJson({
       'overview': {

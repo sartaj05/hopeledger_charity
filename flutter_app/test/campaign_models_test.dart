@@ -109,6 +109,7 @@ void main() {
               'attachment_type': 'PHOTO',
               'caption': 'Site progress',
               'is_public': true,
+              'consent_status': 'CONFIRMED',
               'download_url': 'https://example.test/photo.jpg',
             },
           ],
@@ -120,6 +121,10 @@ void main() {
     expect(campaign.impactUpdates.single.amountSpent, 18000);
     expect(campaign.impactUpdates.single.attachments.single.isPhoto, isTrue);
     expect(campaign.impactUpdates.single.attachments.single.isPublic, isTrue);
+    expect(
+      campaign.impactUpdates.single.attachments.single.consentConfirmed,
+      isTrue,
+    );
     expect(campaign.shareUrl, 'https://hopeledger.example/campaigns/25');
   });
 

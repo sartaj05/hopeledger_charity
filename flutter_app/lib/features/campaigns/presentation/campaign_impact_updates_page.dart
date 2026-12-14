@@ -23,10 +23,12 @@ class _CampaignImpactUpdatesPageState
   final _percentController = TextEditingController(text: '0');
   final _amountController = TextEditingController();
   final _captionController = TextEditingController();
+  final _consentReferenceController = TextEditingController();
   List<CampaignImpactUpdate> _updates = const [];
   PlatformFile? _attachment;
   String _attachmentType = 'PHOTO';
-  bool _attachmentIsPublic = true;
+  String _attachmentConsentStatus = 'PENDING';
+  bool _attachmentIsPublic = false;
   String? _error;
   bool _loading = true;
   bool _saving = false;
@@ -45,6 +47,7 @@ class _CampaignImpactUpdatesPageState
     _percentController.dispose();
     _amountController.dispose();
     _captionController.dispose();
+    _consentReferenceController.dispose();
     super.dispose();
   }
 
@@ -115,6 +118,8 @@ class _CampaignImpactUpdatesPageState
             attachmentType: _attachmentType,
             attachmentCaption: _captionController.text,
             attachmentIsPublic: _attachmentIsPublic,
+            attachmentConsentStatus: _attachmentConsentStatus,
+            attachmentConsentReference: _consentReferenceController.text,
           );
       _titleController.clear();
       _descriptionController.clear();
@@ -122,6 +127,7 @@ class _CampaignImpactUpdatesPageState
       _percentController.text = '0';
       _amountController.clear();
       _captionController.clear();
+      _consentReferenceController.clear();
       setState(() => _attachment = null);
       await _loadUpdates();
     } on CampaignManagementFailure catch (error) {
@@ -252,8 +258,12 @@ class _CampaignImpactUpdatesPageState
                 if (value == null) return;
                 setState(() {
                   _attachmentType = value;
-                  _attachmentIsPublic = value == 'PHOTO';
+                  _attachmentConsentStatus = value == 'PHOTO'
+                      ? 'PENDING'
+                      : 'NOT_REQUIRED';
+                  _attachmentIsPublic = false;
                   _attachment = null;
+                  _consentReferenceController.clear();
                 });
               },
             ),
@@ -271,13 +281,46 @@ class _CampaignImpactUpdatesPageState
                   labelText: 'Attachment caption',
                 ),
               ),
-              CheckboxListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _attachmentIsPublic,
-                onChanged: (value) =>
-                    setState(() => _attachmentIsPublic = value ?? false),
-                title: const Text('Visible on the public campaign page'),
-              ),
+              if (_attachmentType == 'PHOTO') ...[
+                DropdownButtonFormField<String>(
+                  initialValue: _attachmentConsentStatus,
+                  decoration: const InputDecoration(
+                    labelText: 'Beneficiary media consent',
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'PENDING',
+                      child: Text('Consent pending · keep private'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'CONFIRMED',
+                      child: Text('Consent confirmed · publish photo'),
+                    ),
+                  ],
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _attachmentConsentStatus = value;
+                      _attachmentIsPublic = value == 'CONFIRMED';
+                    });
+                  },
+                ),
+                if (_attachmentConsentStatus == 'CONFIRMED') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _consentReferenceController,
+                    decoration: const InputDecoration(
+                      labelText: 'Consent reference or record',
+                      hintText:
+                          'For example: signed form or internal reference',
+                    ),
+                  ),
+                ],
+              ] else
+                Text(
+                  'Expense proofs remain private and do not require beneficiary media consent.',
+                  style: TextStyle(color: Colors.blueGrey.shade700),
+                ),
             ],
             if (_error != null) ...[
               const SizedBox(height: 8),

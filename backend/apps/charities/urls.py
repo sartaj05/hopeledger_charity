@@ -16,11 +16,14 @@ from .views import (
     PublicCampaignContentReportAPIView,
     CampaignContentReportListAPIView,
     CampaignContentReportReviewAPIView,
+    MediaTakedownRequestListAPIView,
+    MediaTakedownRequestReviewAPIView,
     CharityOrganizationListAPIView,
     CharityFCRAControlAPIView,
     CharityPaymentOnboardingAPIView,
     CampaignImpactAttachmentCreateAPIView,
     CampaignImpactAttachmentDownloadAPIView,
+    PublicMediaTakedownRequestAPIView,
     CampaignImpactUpdateDetailAPIView,
     CampaignImpactUpdateListCreateAPIView,
     CampaignUpdateSubscriptionDetailAPIView,
@@ -72,6 +75,11 @@ urlpatterns = [
         "impact-attachments/<int:pk>/download/",
         CampaignImpactAttachmentDownloadAPIView.as_view(),
         name="campaign_impact_attachment_download",
+    ),
+    path(
+        "impact-attachments/<int:pk>/takedown/",
+        PublicMediaTakedownRequestAPIView.as_view(),
+        name="media_takedown_request",
     ),
 
     # Charity user APIs
@@ -141,5 +149,15 @@ urlpatterns = [
         "admin/campaign-reports/<int:pk>/",
         CampaignContentReportReviewAPIView.as_view(),
         name="admin_campaign_content_report_review",
+    ),
+    path(
+        "admin/media-takedowns/",
+        MediaTakedownRequestListAPIView.as_view(),
+        name="admin_media_takedown_list",
+    ),
+    path(
+        "admin/media-takedowns/<int:pk>/",
+        MediaTakedownRequestReviewAPIView.as_view(),
+        name="admin_media_takedown_review",
     ),
 ]

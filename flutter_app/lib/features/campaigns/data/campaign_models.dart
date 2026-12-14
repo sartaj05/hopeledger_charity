@@ -4,6 +4,7 @@ class CampaignImpactAttachment {
     required this.attachmentType,
     required this.caption,
     required this.isPublic,
+    required this.consentStatus,
     required this.downloadUrl,
     required this.createdAt,
   });
@@ -14,6 +15,10 @@ class CampaignImpactAttachment {
       attachmentType: _asString(json['attachment_type'], fallback: 'PHOTO'),
       caption: _asString(json['caption']),
       isPublic: _asBool(json['is_public']),
+      consentStatus: _asString(
+        json['consent_status'],
+        fallback: 'NOT_REQUIRED',
+      ),
       downloadUrl: _nullableString(json['download_url']),
       createdAt: _asDateTime(json['created_at']),
     );
@@ -23,10 +28,12 @@ class CampaignImpactAttachment {
   final String attachmentType;
   final String caption;
   final bool isPublic;
+  final String consentStatus;
   final String? downloadUrl;
   final DateTime? createdAt;
 
   bool get isPhoto => attachmentType == 'PHOTO';
+  bool get consentConfirmed => consentStatus == 'CONFIRMED';
 }
 
 class CampaignImpactUpdate {
