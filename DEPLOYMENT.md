@@ -232,6 +232,24 @@ is not silently reopened by a later scheduled scan. Keep risk-profile and hold
 records in backups and review them under the same retention and audit policy as
 fraud alerts and settlement records.
 
+### Combined launch gate
+
+Run the same fail-closed gate in staging before promoting a release, then run
+it again against the production environment after real secrets and external
+services are provisioned:
+
+```powershell
+python manage.py check_launch_gate --profile staging --format json
+python manage.py check_launch_gate --profile production --format json
+```
+
+The report combines environment-template/deployment parity with database,
+migration, S3, backup-restore marker, HTTPS, SMTP, legal-contact, monitoring,
+MFA, email-verification, and payment-mode checks. It never prints secret
+values. A passing staging report with demo payments is not production
+approval; production must pass without demo mode and with real provider,
+storage, backup, email, and legal configuration.
+
 ### Structured error monitoring and alert routing
 
 Production should set `LOG_FORMAT=json` and keep `LOG_LEVEL=INFO` or a more

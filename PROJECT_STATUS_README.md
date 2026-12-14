@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `8ef0fe8 feat: add composite donor risk holds`
+Latest roadmap feature commit: `3d85306 feat: add combined launch gate`
 
 ## 1. Project purpose
 
@@ -299,6 +299,21 @@ separate verified feature commit and documentation commit.
 | 47 | Automated fraud-risk scoring | Done (`06e05f8`) |
 | 48 | Composite donor risk profiles and settlement holds | Done (`8ef0fe8`) |
 
+### Next ten roadmap updates
+
+| # | Feature | Status |
+|---:|---|---|
+| 49 | Production secrets and launch-gate completion | Done (`3d85306`) |
+| 50 | Real Razorpay settlement execution with fraud-hold enforcement | Planned |
+| 51 | Fraud-profile appeals and donor notifications | Planned |
+| 52 | Tax-receipt reconciliation, resend, and failure dashboard | Planned |
+| 53 | Public charity impact report export | Planned |
+| 54 | Advanced donor analytics exports and donor segments | Planned |
+| 55 | Charity financial transparency statements | Planned |
+| 56 | Notification fallback channels and preference matrix | Planned |
+| 57 | Saved admin filters and operational search presets | Planned |
+| 58 | Incident console with runbooks and escalation tracking | Planned |
+
 ## 5. Existing backend and web capabilities
 
 The existing Django/React platform already contains more functionality than the
@@ -561,6 +576,15 @@ Latest candidate #48 validation for commit `8ef0fe8`:
 - `flutter test --no-pub test/admin_fraud_risk_profiles_test.dart`: passed.
 - Flutter SuperAdmin risk profiles expose active settlement holds and require a
   reviewer action to release or confirm each hold.
+
+Latest roadmap #49 validation for commit `3d85306`:
+
+- `check_launch_gate --profile staging --format json` passed in the common
+  management-command test suite.
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- Production mode remains fail-closed until real deployment secrets and
+  external infrastructure checks are configured.
 
 ## 9. Commit and update workflow
 
