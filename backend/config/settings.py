@@ -289,10 +289,19 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_CLASSES": (
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
+        "rest_framework.throttling.ScopedRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/minute",
         "user": "300/minute",
+        "auth": "10/minute",
+        "password_reset": "5/hour",
+        "otp": "5/hour",
+        "payment": "30/minute",
+        "webhook": "240/minute",
+        "submission": "10/hour",
+        "upload": "20/hour",
+        "support": "10/hour",
     },
 }
 

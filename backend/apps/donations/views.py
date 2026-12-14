@@ -278,6 +278,7 @@ class FCRADonorVerificationReviewAPIView(APIView):
 
 class PaymentCapabilitiesAPIView(APIView):
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "payment"
 
     def get(self, request):
         return Response(payment_capabilities(), status=status.HTTP_200_OK)
@@ -286,6 +287,7 @@ class PaymentCapabilitiesAPIView(APIView):
 class DonationCreateAPIView(generics.CreateAPIView):
     serializer_class = DonationCreateSerializer
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "payment"
 
     def create(self, request, *args, **kwargs):
         if not settings.DEBUG:
@@ -1783,6 +1785,7 @@ class PublicLedgerDetailAPIView(generics.RetrieveAPIView):
         
         
 class RazorpayOrderCreateAPIView(generics.CreateAPIView):
+    throttle_scope = "payment"
     serializer_class = RazorpayOrderCreateSerializer
     permission_classes = [permissions.IsAuthenticated]
 
@@ -1933,6 +1936,7 @@ class DonationReminderPreferenceAPIView(generics.RetrieveUpdateAPIView):
 
 
 class RecurringDonationListCreateAPIView(APIView):
+    throttle_scope = "payment"
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):
@@ -2015,6 +2019,7 @@ class RecurringDonationListCreateAPIView(APIView):
 
 
 class RazorpayRecurringVerifyAPIView(APIView):
+    throttle_scope = "payment"
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
@@ -2076,6 +2081,7 @@ class RazorpayRecurringVerifyAPIView(APIView):
 
 
 class RecurringDonationActionAPIView(APIView):
+    throttle_scope = "payment"
     permission_classes = [permissions.IsAuthenticated]
     action = None
 
@@ -2145,6 +2151,7 @@ class RecurringDonationCancelAPIView(RecurringDonationActionAPIView):
 
 
 class RazorpayPaymentRetryAPIView(APIView):
+    throttle_scope = "payment"
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, pk):
@@ -2237,6 +2244,7 @@ class RazorpayPaymentRetryAPIView(APIView):
 
 
 class RazorpayPaymentReconcileAPIView(APIView):
+    throttle_scope = "payment"
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request, pk):
@@ -2293,6 +2301,7 @@ class RazorpayPaymentReconcileAPIView(APIView):
 
 
 class RazorpayPaymentVerifyAPIView(APIView):
+    throttle_scope = "payment"
     permission_classes = [permissions.IsAuthenticated]
 
     def post(self, request):
@@ -2568,6 +2577,7 @@ class RazorpayPaymentVerifyAPIView(APIView):
 
 
 class RazorpayWebhookAPIView(APIView):
+    throttle_scope = "webhook"
     permission_classes = [permissions.AllowAny]
 
     def post(self, request):

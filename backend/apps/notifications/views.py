@@ -220,6 +220,7 @@ class NotificationUnreadCountAPIView(APIView):
 
 
 class PushDeviceCollectionAPIView(APIView):
+    throttle_scope = "auth"
     permission_classes = [permissions.IsAuthenticated]
 
     def get(self, request):

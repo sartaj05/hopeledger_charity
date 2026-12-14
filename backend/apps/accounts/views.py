@@ -65,6 +65,7 @@ class RegisterAPIView(generics.CreateAPIView):
     queryset = User.objects.all()
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -146,6 +147,7 @@ class RegisterAPIView(generics.CreateAPIView):
 class LoginAPIView(generics.GenericAPIView):
     serializer_class = LoginSerializer
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
 
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(
@@ -197,6 +199,7 @@ class LoginAPIView(generics.GenericAPIView):
 class PasswordResetRequestAPIView(generics.GenericAPIView):
     serializer_class = PasswordResetRequestSerializer
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "password_reset"
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -268,6 +271,7 @@ class PasswordChangeAPIView(generics.GenericAPIView):
 class PasswordResetConfirmAPIView(generics.GenericAPIView):
     serializer_class = PasswordResetConfirmSerializer
     permission_classes = [permissions.AllowAny]
+    throttle_scope = "password_reset"
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -308,6 +312,7 @@ class PasswordResetConfirmAPIView(generics.GenericAPIView):
 class PhoneOtpRequestAPIView(generics.GenericAPIView):
     serializer_class = PhoneOtpRequestSerializer
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "otp"
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -363,6 +368,7 @@ class PhoneOtpRequestAPIView(generics.GenericAPIView):
 class PhoneOtpVerifyAPIView(generics.GenericAPIView):
     serializer_class = PhoneOtpVerifySerializer
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "otp"
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)

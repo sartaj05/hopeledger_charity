@@ -91,6 +91,7 @@ class SupportTicketReplySerializer(serializers.Serializer):
 class MySupportTicketListCreateAPIView(generics.ListCreateAPIView):
     serializer_class = SupportTicketSerializer
     permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "support"
 
     def get_queryset(self):
         return SupportTicket.objects.filter(requester=self.request.user).select_related(

@@ -1,8 +1,10 @@
 from unittest.mock import patch
 
+from django.core.cache import cache
 from django.db.utils import OperationalError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
+from rest_framework.throttling import ScopedRateThrottle
 
 
 class HealthCheckTests(TestCase):
@@ -46,3 +48,22 @@ class HealthCheckTests(TestCase):
                 "storage": "unavailable",
             },
         )
+
+    @patch.object(ScopedRateThrottle, "THROTTLE_RATES", {"auth": "1/minute"})
+    def test_login_has_a_dedicated_authentication_throttle_scope(self):
+        cache.clear()
+
+        first = self.client.post(
+            "/api/accounts/login/",
+            {"login": "missing@example.com", "password": "wrong"},
+            format="json",
+        )
+        second = self.client.post(
+            "/api/accounts/login/",
+            {"login": "missing@example.com", "password": "wrong"},
+            format="json",
+        )
+
+        self.assertEqual(first.status_code, 400)
+        self.assertEqual(second.status_code, 429)
+        self.assertIn("Retry-After", second.headers)
