@@ -124,6 +124,36 @@ class HelpRequestSummary {
   }
 }
 
+class HelpRequestPageData {
+  const HelpRequestPageData({
+    required this.requests,
+    required this.totalCount,
+    required this.hasNext,
+    required this.hasPrevious,
+  });
+
+  factory HelpRequestPageData.fromJson(Object? value) {
+    final data = _asMap(value);
+    final results = data['results'];
+    final requests = results is List
+        ? results
+              .map((item) => HelpRequestSummary.fromJson(_asMap(item)))
+              .toList()
+        : <HelpRequestSummary>[];
+    return HelpRequestPageData(
+      requests: requests,
+      totalCount: _asInt(data['count']),
+      hasNext: data['next'] != null,
+      hasPrevious: data['previous'] != null,
+    );
+  }
+
+  final List<HelpRequestSummary> requests;
+  final int totalCount;
+  final bool hasNext;
+  final bool hasPrevious;
+}
+
 class HelpRequestDocumentSummary {
   const HelpRequestDocumentSummary({
     required this.id,
@@ -318,3 +348,13 @@ bool _bool(Object? value) {
   if (value is bool) return value;
   return value?.toString().toLowerCase() == 'true';
 }
+
+Map<String, dynamic> _asMap(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) {
+    return value.map((key, item) => MapEntry('$key', item));
+  }
+  return <String, dynamic>{};
+}
+
+int _asInt(Object? value) => int.tryParse('$value') ?? 0;

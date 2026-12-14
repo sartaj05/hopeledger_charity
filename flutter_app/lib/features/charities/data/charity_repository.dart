@@ -13,16 +13,32 @@ class CharityRepository {
 
   final ApiClient _apiClient;
 
-  Future<List<CharitySummary>> loadCharities() async {
+  Future<CharityPageData> loadCharityPage({
+    int page = 1,
+    String search = '',
+    String state = '',
+    String ordering = 'newest',
+  }) async {
     try {
-      final response = await _apiClient.dio.get('/charities/');
-      return _asList(response.data)
-          .map(CharitySummary.fromJson)
-          .where((charity) => !charity.isBlocked)
-          .toList();
+      final response = await _apiClient.dio.get(
+        '/charities/',
+        queryParameters: {
+          'page': page,
+          'page_size': 10,
+          if (search.trim().isNotEmpty) 'search': search.trim(),
+          if (state.trim().isNotEmpty) 'state': state.trim(),
+          if (ordering.trim().isNotEmpty) 'ordering': ordering.trim(),
+        },
+      );
+      return CharityPageData.fromJson(response.data);
     } on DioException catch (error) {
       throw CharityFailure(_messageFromDio(error));
     }
+  }
+
+  Future<List<CharitySummary>> loadCharities() async {
+    final page = await loadCharityPage();
+    return page.charities.where((charity) => !charity.isBlocked).toList();
   }
 
   Future<CharitySummary> loadCharity(int charityId) async {

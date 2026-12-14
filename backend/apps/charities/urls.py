@@ -34,6 +34,7 @@ from .views import (
     PendingCampaignListAPIView,
     PendingCharityListAPIView,
     PublicCampaignListAPIView,
+    PublicCampaignDetailAPIView,
     RejectCampaignAPIView,
     RejectCharityAPIView,
     SuperAdminCampaignListAPIView,
@@ -60,6 +61,11 @@ urlpatterns = [
         "campaigns/public/",
         PublicCampaignListAPIView.as_view(),
         name="public_campaign_list",
+    ),
+    path(
+        "campaigns/public/<int:pk>/",
+        PublicCampaignDetailAPIView.as_view(),
+        name="public_campaign_detail",
     ),
     path(
         "campaigns/<int:pk>/share/",

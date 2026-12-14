@@ -198,6 +198,34 @@ class CampaignSummary {
       charityName.isEmpty ? 'Verified charity' : charityName;
 }
 
+class CampaignPageData {
+  const CampaignPageData({
+    required this.campaigns,
+    required this.totalCount,
+    required this.hasNext,
+    required this.hasPrevious,
+  });
+
+  factory CampaignPageData.fromJson(Object? value) {
+    final data = _asMap(value);
+    final results = data['results'];
+    final campaigns = results is List
+        ? results.map((item) => CampaignSummary.fromJson(_asMap(item))).toList()
+        : <CampaignSummary>[];
+    return CampaignPageData(
+      campaigns: campaigns,
+      totalCount: _asInt(data['count']),
+      hasNext: data['next'] != null,
+      hasPrevious: data['previous'] != null,
+    );
+  }
+
+  final List<CampaignSummary> campaigns;
+  final int totalCount;
+  final bool hasNext;
+  final bool hasPrevious;
+}
+
 List<Map<String, dynamic>> _asList(Object? value) {
   if (value is List) return value.map(_asMap).toList();
   return const [];

@@ -73,6 +73,34 @@ class CharitySummary {
   }
 }
 
+class CharityPageData {
+  const CharityPageData({
+    required this.charities,
+    required this.totalCount,
+    required this.hasNext,
+    required this.hasPrevious,
+  });
+
+  factory CharityPageData.fromJson(Object? value) {
+    final data = _asMap(value);
+    final results = data['results'];
+    final charities = results is List
+        ? results.map((item) => CharitySummary.fromJson(_asMap(item))).toList()
+        : <CharitySummary>[];
+    return CharityPageData(
+      charities: charities,
+      totalCount: _asInt(data['count']),
+      hasNext: data['next'] != null,
+      hasPrevious: data['previous'] != null,
+    );
+  }
+
+  final List<CharitySummary> charities;
+  final int totalCount;
+  final bool hasNext;
+  final bool hasPrevious;
+}
+
 class SavedCharity {
   const SavedCharity({
     required this.id,

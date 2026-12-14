@@ -14,9 +14,14 @@ class CampaignsPage extends ConsumerStatefulWidget {
 
 class _CampaignsPageState extends ConsumerState<CampaignsPage> {
   final _searchController = TextEditingController();
+  final _stateController = TextEditingController();
   List<CampaignSummary> _campaigns = const [];
   String? _error;
   bool _loading = true;
+  bool _hasNext = false;
+  bool _hasPrevious = false;
+  int _page = 1;
+  String _ordering = 'newest';
 
   @override
   void initState() {
@@ -27,19 +32,29 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
   @override
   void dispose() {
     _searchController.dispose();
+    _stateController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadCampaigns({bool showLoading = true}) async {
+  Future<void> _loadCampaigns({bool showLoading = true, int? page}) async {
     if (showLoading && mounted) setState(() => _loading = true);
 
     try {
-      final campaigns = await ref
+      final requestedPage = page ?? _page;
+      final data = await ref
           .read(campaignRepositoryProvider)
-          .loadPublicCampaigns();
+          .loadPublicCampaignPage(
+            page: requestedPage,
+            search: _searchController.text,
+            state: _stateController.text,
+            ordering: _ordering,
+          );
       if (!mounted) return;
       setState(() {
-        _campaigns = campaigns;
+        _campaigns = data.campaigns;
+        _page = requestedPage;
+        _hasNext = data.hasNext;
+        _hasPrevious = data.hasPrevious;
         _error = null;
         _loading = false;
       });
@@ -52,23 +67,14 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
     }
   }
 
-  List<CampaignSummary> get _filteredCampaigns {
-    final query = _searchController.text.trim().toLowerCase();
-    if (query.isEmpty) return _campaigns;
-
-    return _campaigns.where((campaign) {
-      final searchable = [
-        campaign.title,
-        campaign.description,
-        campaign.charityName,
-      ].join(' ').toLowerCase();
-      return searchable.contains(query);
-    }).toList();
+  Future<void> _applyFilters() async {
+    if (mounted) setState(() => _page = 1);
+    await _loadCampaigns(page: 1);
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filteredCampaigns;
+    final campaigns = _campaigns;
 
     return Scaffold(
       appBar: AppBar(
@@ -110,7 +116,7 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
                     const SizedBox(height: 20),
                     TextField(
                       controller: _searchController,
-                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _applyFilters(),
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
                         labelText: 'Search campaigns',
@@ -122,11 +128,59 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
                                 tooltip: 'Clear search',
                                 onPressed: () {
                                   _searchController.clear();
-                                  setState(() {});
+                                  _applyFilters();
                                 },
                                 icon: const Icon(Icons.clear),
                               ),
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _stateController,
+                            onSubmitted: (_) => _applyFilters(),
+                            decoration: const InputDecoration(
+                              labelText: 'Filter by state',
+                              hintText: 'For example, Uttar Pradesh',
+                              prefixIcon: Icon(Icons.location_on_outlined),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: DropdownButtonFormField<String>(
+                            value: _ordering,
+                            decoration: const InputDecoration(
+                              labelText: 'Sort campaigns',
+                            ),
+                            items: const [
+                              DropdownMenuItem(
+                                value: 'newest',
+                                child: Text('Newest'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'progress',
+                                child: Text('Most raised'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'goal',
+                                child: Text('Largest goal'),
+                              ),
+                              DropdownMenuItem(
+                                value: 'oldest',
+                                child: Text('Oldest'),
+                              ),
+                            ],
+                            onChanged: (value) {
+                              if (value == null) return;
+                              setState(() => _ordering = value);
+                              _applyFilters();
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 22),
                     if (_loading && _campaigns.isEmpty)
@@ -136,7 +190,7 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
                         message: _error!,
                         onRetry: () => _loadCampaigns(),
                       )
-                    else if (filtered.isEmpty)
+                    else if (campaigns.isEmpty)
                       const _EmptyState()
                     else
                       LayoutBuilder(
@@ -145,7 +199,7 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
                           return GridView.builder(
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
-                            itemCount: filtered.length,
+                            itemCount: campaigns.length,
                             gridDelegate:
                                 SliverGridDelegateWithFixedCrossAxisCount(
                                   crossAxisCount: columns,
@@ -154,15 +208,26 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
                                   mainAxisExtent: 390,
                                 ),
                             itemBuilder: (context, index) => _CampaignCard(
-                              campaign: filtered[index],
+                              campaign: campaigns[index],
                               onTap: () => context.push(
-                                '/campaigns/${filtered[index].id}',
-                                extra: filtered[index],
+                                '/campaigns/${campaigns[index].id}',
+                                extra: campaigns[index],
                               ),
                             ),
                           );
                         },
                       ),
+                    if (campaigns.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _CampaignPagination(
+                        page: _page,
+                        hasNext: _hasNext,
+                        hasPrevious: _hasPrevious,
+                        loading: _loading,
+                        onPrevious: () => _loadCampaigns(page: _page - 1),
+                        onNext: () => _loadCampaigns(page: _page + 1),
+                      ),
+                    ],
                     if (_error != null && _campaigns.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       Text(
@@ -178,6 +243,44 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CampaignPagination extends StatelessWidget {
+  const _CampaignPagination({
+    required this.page,
+    required this.hasNext,
+    required this.hasPrevious,
+    required this.loading,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int page;
+  final bool hasNext;
+  final bool hasPrevious;
+  final bool loading;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        IconButton(
+          tooltip: 'Previous page',
+          onPressed: !loading && hasPrevious ? onPrevious : null,
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Text('Page $page'),
+        IconButton(
+          tooltip: 'Next page',
+          onPressed: !loading && hasNext ? onNext : null,
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
     );
   }
 }

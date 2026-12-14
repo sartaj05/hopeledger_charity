@@ -13,29 +13,42 @@ class CampaignRepository {
 
   final ApiClient _apiClient;
 
-  Future<List<CampaignSummary>> loadPublicCampaigns() async {
+  Future<CampaignPageData> loadPublicCampaignPage({
+    int page = 1,
+    String search = '',
+    String state = '',
+    String ordering = 'newest',
+  }) async {
     try {
       final response = await _apiClient.dio.get(
         '/charities/campaigns/public/',
-        queryParameters: const {'page_size': 50},
+        queryParameters: {
+          'page': page,
+          'page_size': 10,
+          if (search.trim().isNotEmpty) 'search': search.trim(),
+          if (state.trim().isNotEmpty) 'state': state.trim(),
+          if (ordering.trim().isNotEmpty) 'ordering': ordering.trim(),
+        },
       );
-      return _asList(response.data)
-          .map(CampaignSummary.fromJson)
-          .where((campaign) => campaign.isActive)
-          .toList();
+      return CampaignPageData.fromJson(response.data);
     } on DioException catch (error) {
       throw CampaignFailure(_messageFromDio(error));
     }
   }
 
+  Future<List<CampaignSummary>> loadPublicCampaigns() async {
+    final page = await loadPublicCampaignPage();
+    return page.campaigns.where((campaign) => campaign.isActive).toList();
+  }
+
   Future<CampaignSummary> loadPublicCampaign(int campaignId) async {
-    final campaigns = await loadPublicCampaigns();
     try {
-      return campaigns.firstWhere((campaign) => campaign.id == campaignId);
-    } on StateError {
-      throw const CampaignFailure(
-        'This campaign is no longer available publicly.',
+      final response = await _apiClient.dio.get(
+        '/charities/campaigns/public/$campaignId/',
       );
+      return CampaignSummary.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw CampaignFailure(_messageFromDio(error));
     }
   }
 }
@@ -47,15 +60,6 @@ class CampaignFailure implements Exception {
 
   @override
   String toString() => message;
-}
-
-List<Map<String, dynamic>> _asList(Object? value) {
-  if (value is List) return value.map(_asMap).toList();
-  if (value is Map) {
-    final results = value['results'];
-    if (results is List) return results.map(_asMap).toList();
-  }
-  return const [];
 }
 
 Map<String, dynamic> _asMap(Object? value) {

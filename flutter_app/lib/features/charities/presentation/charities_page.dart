@@ -18,7 +18,11 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
   List<CharitySummary> _charities = const [];
   String? _error;
   bool _loading = true;
-  String _location = 'All locations';
+  String _state = '';
+  String _ordering = 'newest';
+  bool _hasNext = false;
+  bool _hasPrevious = false;
+  int _page = 1;
 
   @override
   void initState() {
@@ -32,16 +36,25 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
     super.dispose();
   }
 
-  Future<void> _loadCharities({bool showLoading = true}) async {
+  Future<void> _loadCharities({bool showLoading = true, int? page}) async {
     if (showLoading && mounted) setState(() => _loading = true);
 
     try {
-      final charities = await ref
+      final requestedPage = page ?? _page;
+      final data = await ref
           .read(charityRepositoryProvider)
-          .loadCharities();
+          .loadCharityPage(
+            page: requestedPage,
+            search: _searchController.text,
+            state: _state,
+            ordering: _ordering,
+          );
       if (!mounted) return;
       setState(() {
-        _charities = charities;
+        _charities = data.charities;
+        _page = requestedPage;
+        _hasNext = data.hasNext;
+        _hasPrevious = data.hasPrevious;
         _error = null;
         _loading = false;
       });
@@ -54,38 +67,25 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
     }
   }
 
+  Future<void> _applyFilters() async {
+    if (mounted) setState(() => _page = 1);
+    await _loadCharities(page: 1);
+  }
+
   List<String> get _locations {
     final values =
         _charities
-            .map((charity) => charity.locationLabel)
-            .where((value) => value != 'Location not provided')
+            .map((charity) => charity.state.trim())
+            .where((value) => value.isNotEmpty)
             .toSet()
             .toList()
           ..sort();
-    return ['All locations', ...values];
-  }
-
-  List<CharitySummary> get _filteredCharities {
-    final query = _searchController.text.trim().toLowerCase();
-    return _charities.where((charity) {
-      final matchesLocation =
-          _location == 'All locations' || charity.locationLabel == _location;
-      if (!matchesLocation) return false;
-      if (query.isEmpty) return true;
-      final searchable = [
-        charity.organizationName,
-        charity.mission,
-        charity.city,
-        charity.state,
-        charity.registrationNumber,
-      ].join(' ').toLowerCase();
-      return searchable.contains(query);
-    }).toList();
+    return ['', ...values];
   }
 
   @override
   Widget build(BuildContext context) {
-    final filtered = _filteredCharities;
+    final filtered = _charities;
     final canSave =
         ref.watch(authControllerProvider).user?.isNormalUser == true;
 
@@ -129,7 +129,7 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
                     const SizedBox(height: 20),
                     TextField(
                       controller: _searchController,
-                      onChanged: (_) => setState(() {}),
+                      onSubmitted: (_) => _applyFilters(),
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
                         labelText: 'Search charities',
@@ -141,7 +141,7 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
                                 tooltip: 'Clear search',
                                 onPressed: () {
                                   _searchController.clear();
-                                  setState(() {});
+                                  _applyFilters();
                                 },
                                 icon: const Icon(Icons.clear),
                               ),
@@ -156,15 +156,49 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
                               (location) => Padding(
                                 padding: const EdgeInsets.only(right: 8),
                                 child: ChoiceChip(
-                                  label: Text(location),
-                                  selected: _location == location,
-                                  onSelected: (_) =>
-                                      setState(() => _location = location),
+                                  label: Text(
+                                    location.isEmpty ? 'All states' : location,
+                                  ),
+                                  selected: _state == location,
+                                  onSelected: (_) {
+                                    setState(() => _state = location);
+                                    _applyFilters();
+                                  },
                                 ),
                               ),
                             )
                             .toList(),
                       ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<String>(
+                      value: _ordering,
+                      decoration: const InputDecoration(
+                        labelText: 'Sort charities',
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'newest',
+                          child: Text('Newest'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'name',
+                          child: Text('Name A-Z'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'received',
+                          child: Text('Most received'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'oldest',
+                          child: Text('Oldest'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _ordering = value);
+                        _applyFilters();
+                      },
                     ),
                     const SizedBox(height: 22),
                     if (_loading && _charities.isEmpty)
@@ -198,6 +232,17 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
                           );
                         },
                       ),
+                    if (filtered.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      _CharityPagination(
+                        page: _page,
+                        hasNext: _hasNext,
+                        hasPrevious: _hasPrevious,
+                        loading: _loading,
+                        onPrevious: () => _loadCharities(page: _page - 1),
+                        onNext: () => _loadCharities(page: _page + 1),
+                      ),
+                    ],
                     if (_error != null && _charities.isNotEmpty) ...[
                       const SizedBox(height: 14),
                       Text(
@@ -213,6 +258,44 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _CharityPagination extends StatelessWidget {
+  const _CharityPagination({
+    required this.page,
+    required this.hasNext,
+    required this.hasPrevious,
+    required this.loading,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int page;
+  final bool hasNext;
+  final bool hasPrevious;
+  final bool loading;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        IconButton(
+          tooltip: 'Previous page',
+          onPressed: !loading && hasPrevious ? onPrevious : null,
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Text('Page $page'),
+        IconButton(
+          tooltip: 'Next page',
+          onPressed: !loading && hasNext ? onNext : null,
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
     );
   }
 }

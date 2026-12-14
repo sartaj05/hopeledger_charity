@@ -46,6 +46,33 @@ class HelpRequestRepository {
     }
   }
 
+  Future<HelpRequestPageData> loadPublicRequestPage({
+    int page = 1,
+    String search = '',
+    String category = '',
+    String state = '',
+    bool? urgent,
+    String ordering = 'newest',
+  }) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/help-requests/public/',
+        queryParameters: {
+          'page': page,
+          'page_size': 10,
+          if (search.trim().isNotEmpty) 'search': search.trim(),
+          if (category.trim().isNotEmpty) 'category': category.trim(),
+          if (state.trim().isNotEmpty) 'state': state.trim(),
+          if (urgent != null) 'urgent': urgent,
+          if (ordering.trim().isNotEmpty) 'ordering': ordering.trim(),
+        },
+      );
+      return HelpRequestPageData.fromJson(response.data);
+    } on DioException catch (error) {
+      throw HelpRequestFailure(_messageFromDio(error));
+    }
+  }
+
   Future<HelpRequestSummary> loadPublicRequest(int requestId) async {
     try {
       final response = await _apiClient.dio.get(

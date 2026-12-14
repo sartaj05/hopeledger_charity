@@ -18,11 +18,16 @@ class PublicHelpRequestsPage extends ConsumerStatefulWidget {
 
 class _PublicHelpRequestsPageState
     extends ConsumerState<PublicHelpRequestsPage> {
+  final _searchController = TextEditingController();
   List<HelpRequestSummary> _requests = const [];
   HelpRequestSummary? _detail;
-  String _search = '';
+  String _category = '';
+  String _ordering = 'newest';
   String? _error;
   bool _loading = true;
+  bool _hasNext = false;
+  bool _hasPrevious = false;
+  int _page = 1;
 
   bool get _isDetail => widget.requestId != null;
 
@@ -32,7 +37,13 @@ class _PublicHelpRequestsPageState
     Future<void>.microtask(_load);
   }
 
-  Future<void> _load() async {
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load({int? page}) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -48,12 +59,21 @@ class _PublicHelpRequestsPageState
           _loading = false;
         });
       } else {
-        final requests = await ref
+        final requestedPage = page ?? _page;
+        final data = await ref
             .read(helpRequestRepositoryProvider)
-            .loadPublicRequests();
+            .loadPublicRequestPage(
+              page: requestedPage,
+              search: _searchController.text,
+              category: _category,
+              ordering: _ordering,
+            );
         if (!mounted) return;
         setState(() {
-          _requests = requests;
+          _requests = data.requests;
+          _page = requestedPage;
+          _hasNext = data.hasNext;
+          _hasPrevious = data.hasPrevious;
           _loading = false;
         });
       }
@@ -66,6 +86,11 @@ class _PublicHelpRequestsPageState
     }
   }
 
+  Future<void> _applyFilters() async {
+    if (mounted) setState(() => _page = 1);
+    await _load(page: 1);
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isDetail) return _buildDetail(context);
@@ -73,19 +98,6 @@ class _PublicHelpRequestsPageState
   }
 
   Widget _buildList(BuildContext context) {
-    final filtered = _requests.where((request) {
-      final query = _search.trim().toLowerCase();
-      if (query.isEmpty) return true;
-      return [
-        request.title,
-        request.fullName,
-        request.reason,
-        request.category,
-        request.city,
-        request.state,
-      ].whereType<String>().any((value) => value.toLowerCase().contains(query));
-    }).toList();
-
     return Scaffold(
       appBar: AppBar(
         title: const Text('Verified help requests'),
@@ -125,19 +137,105 @@ class _PublicHelpRequestsPageState
                           ),
                           const SizedBox(height: 18),
                           TextField(
-                            onChanged: (value) =>
-                                setState(() => _search = value),
+                            controller: _searchController,
+                            onSubmitted: (_) => _applyFilters(),
+                            textInputAction: TextInputAction.search,
                             decoration: const InputDecoration(
                               prefixIcon: Icon(Icons.search),
                               labelText: 'Search requests',
+                              hintText: 'Title, story, city, or state',
                             ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: DropdownButtonFormField<String>(
+                                  value: _category,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Category',
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(
+                                      value: '',
+                                      child: Text('All categories'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'FOOD',
+                                      child: Text('Food'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'MEDICAL',
+                                      child: Text('Medical'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'EDUCATION',
+                                      child: Text('Education'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'EMERGENCY',
+                                      child: Text('Emergency'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'SHELTER',
+                                      child: Text('Shelter'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'LIVELIHOOD',
+                                      child: Text('Livelihood'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'OTHER',
+                                      child: Text('Other'),
+                                    ),
+                                  ],
+                                  onChanged: (value) {
+                                    if (value == null) return;
+                                    setState(() => _category = value);
+                                    _applyFilters();
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: DropdownButtonFormField<String>(
+                                  value: _ordering,
+                                  decoration: const InputDecoration(
+                                    labelText: 'Sort requests',
+                                  ),
+                                  items: const [
+                                    DropdownMenuItem(
+                                      value: 'newest',
+                                      child: Text('Newest'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'urgent',
+                                      child: Text('Urgent first'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'amount',
+                                      child: Text('Largest need'),
+                                    ),
+                                    DropdownMenuItem(
+                                      value: 'oldest',
+                                      child: Text('Oldest'),
+                                    ),
+                                  ],
+                                  onChanged: (value) {
+                                    if (value == null) return;
+                                    setState(() => _ordering = value);
+                                    _applyFilters();
+                                  },
+                                ),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 20),
                           if (_error != null) ...[
                             _ErrorBanner(message: _error!),
                             const SizedBox(height: 18),
                           ],
-                          if (filtered.isEmpty)
+                          if (_requests.isEmpty)
                             const _EmptyRequests()
                           else
                             LayoutBuilder(
@@ -153,7 +251,7 @@ class _PublicHelpRequestsPageState
                                   spacing: 18,
                                   runSpacing: 18,
                                   children: [
-                                    for (final request in filtered)
+                                    for (final request in _requests)
                                       SizedBox(
                                         width: width,
                                         child: _RequestCard(request: request),
@@ -162,6 +260,17 @@ class _PublicHelpRequestsPageState
                                 );
                               },
                             ),
+                          if (_requests.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            _HelpRequestPagination(
+                              page: _page,
+                              hasNext: _hasNext,
+                              hasPrevious: _hasPrevious,
+                              loading: _loading,
+                              onPrevious: () => _load(page: _page - 1),
+                              onNext: () => _load(page: _page + 1),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -200,6 +309,44 @@ class _PublicHelpRequestsPageState
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _HelpRequestPagination extends StatelessWidget {
+  const _HelpRequestPagination({
+    required this.page,
+    required this.hasNext,
+    required this.hasPrevious,
+    required this.loading,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final int page;
+  final bool hasNext;
+  final bool hasPrevious;
+  final bool loading;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [
+        IconButton(
+          tooltip: 'Previous page',
+          onPressed: !loading && hasPrevious ? onPrevious : null,
+          icon: const Icon(Icons.chevron_left),
+        ),
+        Text('Page $page'),
+        IconButton(
+          tooltip: 'Next page',
+          onPressed: !loading && hasNext ? onNext : null,
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
     );
   }
 }

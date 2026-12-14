@@ -259,8 +259,11 @@ class PublicVerifiedHelpRequestListAPIView(generics.ListAPIView):
     def get_queryset(self):
         queryset = get_help_request_verified_queryset()
 
-        search = self.request.query_params.get("search", "").strip()
+        search = (self.request.query_params.get("search") or self.request.query_params.get("q") or "").strip()
         category = self.request.query_params.get("category", "").strip()
+        state = self.request.query_params.get("state", "").strip()
+        urgent = self.request.query_params.get("urgent", "").strip().lower()
+        ordering = self.request.query_params.get("ordering", "newest").strip().lower()
 
         if search:
             queryset = queryset.filter(
@@ -273,8 +276,20 @@ class PublicVerifiedHelpRequestListAPIView(generics.ListAPIView):
 
         if category:
             queryset = queryset.filter(category=category)
+        if state:
+            queryset = queryset.filter(state__iexact=state)
+        if urgent in {"true", "1", "yes"}:
+            queryset = queryset.filter(is_urgent=True)
+        elif urgent in {"false", "0", "no"}:
+            queryset = queryset.filter(is_urgent=False)
 
-        return queryset.order_by("-created_at")
+        ordering_map = {
+            "newest": "-created_at",
+            "oldest": "created_at",
+            "urgent": "-is_urgent",
+            "amount": "-required_amount",
+        }
+        return queryset.order_by(ordering_map.get(ordering, "-created_at"))
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)

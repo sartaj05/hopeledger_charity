@@ -108,11 +108,34 @@ class CharityOrganizationListAPIView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
 
     def get_queryset(self):
-        return CharityOrganization.objects.filter(
+        queryset = CharityOrganization.objects.filter(
             verification_status=CharityOrganization.VerificationStatus.APPROVED,
             is_verified=True,
             is_blocked=False,
         ).select_related("user")
+
+        search = (self.request.query_params.get("search") or self.request.query_params.get("q") or "").strip()
+        state = self.request.query_params.get("state", "").strip()
+        ordering = self.request.query_params.get("ordering", "newest").strip().lower()
+
+        if search:
+            queryset = queryset.filter(
+                Q(organization_name__icontains=search)
+                | Q(mission__icontains=search)
+                | Q(city__icontains=search)
+                | Q(state__icontains=search)
+                | Q(registration_number__icontains=search)
+            )
+        if state:
+            queryset = queryset.filter(state__iexact=state)
+
+        ordering_map = {
+            "newest": "-created_at",
+            "oldest": "created_at",
+            "name": "organization_name",
+            "received": "-total_received_amount",
+        }
+        return queryset.order_by(ordering_map.get(ordering, "-created_at"))
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
@@ -1223,13 +1246,40 @@ class PublicCampaignListAPIView(generics.ListAPIView):
     permission_classes = [permissions.AllowAny]
 
     def get_queryset(self):
-        return CharityCampaign.objects.filter(
+        queryset = CharityCampaign.objects.filter(
             status=CharityCampaign.CampaignStatus.ACTIVE,
             is_public=True,
             charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
             charity__is_verified=True,
             charity__is_blocked=False,
-        ).select_related("charity").order_by("-created_at")
+        ).select_related("charity")
+
+        search = (self.request.query_params.get("search") or self.request.query_params.get("q") or "").strip()
+        state = self.request.query_params.get("state", "").strip()
+        charity_id = self.request.query_params.get("charity_id", "").strip()
+        ordering = self.request.query_params.get("ordering", "newest").strip().lower()
+
+        if search:
+            queryset = queryset.filter(
+                Q(title__icontains=search)
+                | Q(description__icontains=search)
+                | Q(charity__organization_name__icontains=search)
+            )
+        if state:
+            queryset = queryset.filter(charity__state__iexact=state)
+        if charity_id:
+            try:
+                queryset = queryset.filter(charity_id=int(charity_id))
+            except (TypeError, ValueError):
+                raise ValidationError({"charity_id": "charity_id must be a number."})
+
+        ordering_map = {
+            "newest": "-created_at",
+            "oldest": "created_at",
+            "progress": "-collected_amount",
+            "goal": "-goal_amount",
+        }
+        return queryset.order_by(ordering_map.get(ordering, "-created_at"))
 
     def list(self, request, *args, **kwargs):
         response = super().list(request, *args, **kwargs)
@@ -1241,6 +1291,33 @@ class PublicCampaignListAPIView(generics.ListAPIView):
             target_display="Public campaign list",
             message="Public campaign list was viewed.",
             metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
+        )
+        return response
+
+
+class PublicCampaignDetailAPIView(generics.RetrieveAPIView):
+    serializer_class = CharityCampaignSerializer
+    permission_classes = [permissions.AllowAny]
+
+    def get_queryset(self):
+        return CharityCampaign.objects.filter(
+            status=CharityCampaign.CampaignStatus.ACTIVE,
+            is_public=True,
+            charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            charity__is_verified=True,
+            charity__is_blocked=False,
+        ).select_related("charity")
+
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        campaign = self.get_object()
+        create_audit_log(
+            request=request,
+            target=campaign,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.LOW,
+            message=f"Public campaign '{campaign.title}' was viewed.",
+            metadata={"campaign_id": campaign.id, "public_view": True},
         )
         return response
 
