@@ -1,0 +1,74 @@
+name: Authenticated staging smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter_authenticated_smoke:
+    runs-on: ubuntu-latest
+    environment: staging
+    defaults:
+      run:
+        working-directory: flutter_app
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Require staging smoke credentials
+        env:
+          API_BASE_URL: ${{ secrets.HOPELEDGER_STAGING_API_BASE_URL }}
+          E2E_LOGIN: ${{ secrets.HOPELEDGER_STAGING_E2E_LOGIN }}
+          E2E_PASSWORD: ${{ secrets.HOPELEDGER_STAGING_E2E_PASSWORD }}
+        shell: bash
+        run: |
+          test -n "$API_BASE_URL"
+          test -n "$E2E_LOGIN"
+          test -n "$E2E_PASSWORD"
+          case "$API_BASE_URL" in
+            https://*) ;;
+            *) echo "Staging API base URL must use HTTPS"; exit 1 ;;
+          esac
+
+      - name: Probe staging API health
+        env:
+          API_BASE_URL: ${{ secrets.HOPELEDGER_STAGING_API_BASE_URL }}
+        run: |
+          curl --fail --silent --show-error --retry 3 "$API_BASE_URL/health/"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Install ChromeDriver
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y chromium-driver
+
+      - name: Start ChromeDriver
+        run: |
+          chromedriver --port=4444 > /tmp/hopeledger-staging-chromedriver.log 2>&1 &
+          sleep 2
+
+      - name: Run authenticated Flutter staging smoke
+        env:
+          API_BASE_URL: ${{ secrets.HOPELEDGER_STAGING_API_BASE_URL }}
+          E2E_LOGIN: ${{ secrets.HOPELEDGER_STAGING_E2E_LOGIN }}
+          E2E_PASSWORD: ${{ secrets.HOPELEDGER_STAGING_E2E_PASSWORD }}
+          EXPECTED_ROLE: ${{ vars.HOPELEDGER_STAGING_E2E_ROLE || 'NORMAL_USER' }}
+        run: >-
+          flutter drive --driver=test_driver/integration_test.dart
+          --target=integration_test/authenticated_smoke_test.dart -d chrome
+          --no-pub
+          --dart-define=API_BASE_URL=$API_BASE_URL
+          --dart-define=E2E_LOGIN=$E2E_LOGIN
+          --dart-define=E2E_PASSWORD=$E2E_PASSWORD
+          --dart-define=E2E_EXPECTED_ROLE=$EXPECTED_ROLE

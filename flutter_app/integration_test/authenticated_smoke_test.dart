@@ -6,6 +6,10 @@ import 'package:hopeledger_app/app.dart';
 
 const _e2eLogin = String.fromEnvironment('E2E_LOGIN');
 const _e2ePassword = String.fromEnvironment('E2E_PASSWORD');
+const _expectedRole = String.fromEnvironment(
+  'E2E_EXPECTED_ROLE',
+  defaultValue: 'NORMAL_USER',
+);
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -33,5 +37,12 @@ void main() {
     await tester.pumpAndSettle(const Duration(seconds: 12));
 
     expect(find.byIcon(Icons.logout), findsOneWidget);
+    expect(find.text('Workspace modules'), findsOneWidget);
+    final expectedWorkspace = switch (_expectedRole) {
+      'CHARITY' => 'Charity workspace',
+      'SUPERADMIN' || 'VERIFICATION_OFFICER' => 'Administration workspace',
+      _ => 'Donor workspace',
+    };
+    expect(find.text(expectedWorkspace), findsOneWidget);
   });
 }

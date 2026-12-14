@@ -1,6 +1,23 @@
 name: CI
 
 on:
+  workflow_dispatch:
+    inputs:
+      run_authenticated_e2e:
+        description: "Run the authenticated staging smoke job"
+        required: false
+        default: false
+        type: boolean
+      expected_role:
+        description: "Role assigned to the staging smoke account"
+        required: false
+        default: NORMAL_USER
+        type: choice
+        options:
+          - NORMAL_USER
+          - CHARITY
+          - VERIFICATION_OFFICER
+          - SUPERADMIN
   push:
     branches: [main, master]
   pull_request:
@@ -182,6 +199,7 @@ jobs:
         run: flutter build web --no-pub
 
   flutter_authenticated_e2e:
+    if: github.event_name != 'workflow_dispatch' || inputs.run_authenticated_e2e == true
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -206,10 +224,14 @@ jobs:
           API_BASE_URL: ${{ secrets.HOPELEDGER_E2E_API_BASE_URL }}
           E2E_LOGIN: ${{ secrets.HOPELEDGER_E2E_LOGIN }}
           E2E_PASSWORD: ${{ secrets.HOPELEDGER_E2E_PASSWORD }}
+          EXPECTED_ROLE: ${{ inputs.expected_role || 'NORMAL_USER' }}
         shell: bash
         run: |
           if [[ -n "$API_BASE_URL" && -n "$E2E_LOGIN" && -n "$E2E_PASSWORD" ]]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" && "${{ inputs.run_authenticated_e2e }}" == "true" ]]; then
+            echo "Authenticated E2E was explicitly requested but staging credentials are missing."
+            exit 1
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
           fi
@@ -232,6 +254,7 @@ jobs:
           API_BASE_URL: ${{ secrets.HOPELEDGER_E2E_API_BASE_URL }}
           E2E_LOGIN: ${{ secrets.HOPELEDGER_E2E_LOGIN }}
           E2E_PASSWORD: ${{ secrets.HOPELEDGER_E2E_PASSWORD }}
+          EXPECTED_ROLE: ${{ inputs.expected_role || 'NORMAL_USER' }}
         run: >-
           flutter drive --driver=test_driver/integration_test.dart
           --target=integration_test/authenticated_smoke_test.dart -d chrome
@@ -239,3 +262,25 @@ jobs:
           --dart-define=API_BASE_URL=$API_BASE_URL
           --dart-define=E2E_LOGIN=$E2E_LOGIN
           --dart-define=E2E_PASSWORD=$E2E_PASSWORD
+          --dart-define=E2E_EXPECTED_ROLE=$EXPECTED_ROLE
+
+  authenticated_release_smoke_gate:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_authenticated_e2e == true
+    needs: [backend, frontend, flutter, security, flutter_authenticated_e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every manual release smoke dependency to pass
+        env:
+          BACKEND_RESULT: ${{ needs.backend.result }}
+          FRONTEND_RESULT: ${{ needs.frontend.result }}
+          FLUTTER_RESULT: ${{ needs.flutter.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          E2E_RESULT: ${{ needs.flutter_authenticated_e2e.result }}
+        run: |
+          for result in "$BACKEND_RESULT" "$FRONTEND_RESULT" "$FLUTTER_RESULT" "$SECURITY_RESULT" "$E2E_RESULT"; do
+            if [ "$result" != "success" ]; then
+              echo "Authenticated release smoke gate failed: $result"
+              exit 1
+            fi
+          done
+          echo "Authenticated release smoke gate passed."
