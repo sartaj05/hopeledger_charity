@@ -108,7 +108,7 @@ class _AdminApprovalsPageState extends ConsumerState<AdminApprovalsPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 DropdownButtonFormField<String>(
-                  value: selectedStatus,
+                  initialValue: selectedStatus,
                   decoration: const InputDecoration(labelText: 'FCRA status'),
                   items: const [
                     DropdownMenuItem(

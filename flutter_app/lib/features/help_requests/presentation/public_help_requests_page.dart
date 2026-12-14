@@ -153,7 +153,7 @@ class _PublicHelpRequestsPageState
                             children: [
                               Expanded(
                                 child: DropdownButtonFormField<String>(
-                                  value: _category,
+                                  initialValue: _category,
                                   decoration: InputDecoration(
                                     labelText: l10n.t('category'),
                                   ),
@@ -201,7 +201,7 @@ class _PublicHelpRequestsPageState
                               const SizedBox(width: 12),
                               Expanded(
                                 child: DropdownButtonFormField<String>(
-                                  value: _ordering,
+                                  initialValue: _ordering,
                                   decoration: InputDecoration(
                                     labelText: l10n.t('sort_requests'),
                                   ),

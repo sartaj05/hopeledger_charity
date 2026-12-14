@@ -438,7 +438,7 @@ class _CampaignDonationPageState extends ConsumerState<CampaignDonationPage> {
                   ),
                   const SizedBox(height: 16),
                   DropdownButtonFormField<String>(
-                    value: _donorCountryCode,
+                    initialValue: _donorCountryCode,
                     decoration: const InputDecoration(
                       labelText: 'Donor source country',
                     ),

@@ -155,7 +155,7 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: DropdownButtonFormField<String>(
-                            value: _ordering,
+                            initialValue: _ordering,
                             decoration: InputDecoration(
                               labelText: l10n.t('sort_campaigns'),
                             ),

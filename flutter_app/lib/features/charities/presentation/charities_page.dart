@@ -176,7 +176,7 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      value: _ordering,
+                      initialValue: _ordering,
                       decoration: InputDecoration(
                         labelText: l10n.t('sort_charities'),
                       ),

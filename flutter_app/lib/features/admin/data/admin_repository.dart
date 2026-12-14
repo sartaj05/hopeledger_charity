@@ -533,9 +533,12 @@ class AdminRepository {
   }) async {
     try {
       final query = <String, dynamic>{'report': report};
-      if (dateFrom != null && dateFrom.isNotEmpty)
+      if (dateFrom != null && dateFrom.isNotEmpty) {
         query['date_from'] = dateFrom;
-      if (dateTo != null && dateTo.isNotEmpty) query['date_to'] = dateTo;
+      }
+      if (dateTo != null && dateTo.isNotEmpty) {
+        query['date_to'] = dateTo;
+      }
       final response = await _apiClient.dio.get(
         '/dashboard/reports/',
         queryParameters: query,
@@ -554,17 +557,21 @@ class AdminRepository {
   }) async {
     try {
       final query = <String, dynamic>{'report': report, 'download': format};
-      if (dateFrom != null && dateFrom.isNotEmpty)
+      if (dateFrom != null && dateFrom.isNotEmpty) {
         query['date_from'] = dateFrom;
-      if (dateTo != null && dateTo.isNotEmpty) query['date_to'] = dateTo;
+      }
+      if (dateTo != null && dateTo.isNotEmpty) {
+        query['date_to'] = dateTo;
+      }
       final response = await _apiClient.dio.get<List<int>>(
         '/dashboard/reports/',
         queryParameters: query,
         options: Options(responseType: ResponseType.bytes),
       );
       final bytes = Uint8List.fromList(response.data ?? const <int>[]);
-      if (bytes.isEmpty)
+      if (bytes.isEmpty) {
         throw const AdminFailure('Downloaded report is empty.');
+      }
       return FileSaver.instance.saveFile(
         name: 'hopeledger-${report.toLowerCase()}-report',
         bytes: bytes,

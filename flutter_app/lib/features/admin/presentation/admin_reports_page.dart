@@ -132,7 +132,7 @@ class _AdminReportsPageState extends ConsumerState<AdminReportsPage> {
                             SizedBox(
                               width: 230,
                               child: DropdownButtonFormField<String>(
-                                value: _reportType,
+                                initialValue: _reportType,
                                 decoration: const InputDecoration(
                                   labelText: 'Report',
                                 ),

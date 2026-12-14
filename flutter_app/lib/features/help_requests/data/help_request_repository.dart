@@ -63,7 +63,7 @@ class HelpRequestRepository {
           if (search.trim().isNotEmpty) 'search': search.trim(),
           if (category.trim().isNotEmpty) 'category': category.trim(),
           if (state.trim().isNotEmpty) 'state': state.trim(),
-          if (urgent != null) 'urgent': urgent,
+          ...?(urgent == null ? null : {'urgent': urgent}),
           if (ordering.trim().isNotEmpty) 'ordering': ordering.trim(),
         },
       );
