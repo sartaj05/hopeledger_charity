@@ -174,6 +174,16 @@ SMS preferences are configuration only until the corresponding SMTP or
 provider worker is enabled. When push is disabled or unavailable, the durable
 in-app notification remains available.
 
+### Saved admin filters and operational presets
+
+SuperAdmins can manage personal presets at
+`/api/audit/saved-filters/` and filter them by `scope`. Supported scopes are
+audit logs, review queue, donations, fraud alerts, receipt delivery, and
+charities. The API stores only a bounded JSON filter object, isolates records
+by owner, and records create/update/delete actions in the audit log. Clients
+should apply the returned preset values to the corresponding server-side
+search endpoint rather than implementing an unbounded client-side query.
+
 ### Campaign impact updates and proofs
 
 Charity owners can publish milestone updates against active or completed

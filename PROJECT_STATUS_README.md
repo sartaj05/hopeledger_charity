@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `c702314 feat: add notification channel preferences`
+Latest roadmap feature commit: `eeaacca feat: add admin saved filters`
 
 ## 1. Project purpose
 
@@ -311,7 +311,7 @@ separate verified feature commit and documentation commit.
 | 54 | Advanced donor analytics exports and donor segments | Done (`d9ee77f`) |
 | 55 | Charity financial transparency statements | Done (`3f95d73`) |
 | 56 | Notification fallback channels and preference matrix | Done (`c702314`) |
-| 57 | Saved admin filters and operational search presets | Planned |
+| 57 | Saved admin filters and operational search presets | Done (`eeaacca`) |
 | 58 | Incident console with runbooks and escalation tracking | Planned |
 
 ## 5. Existing backend and web capabilities
@@ -655,6 +655,15 @@ Latest roadmap #53 validation for commit `7b6f68e`:
   and `apps.charities.tests_discovery`: passed, 6 tests.
 - The public CSV includes aggregate donation, campaign, milestone, spend, and
   consented-photo metrics only; private expense-proof files are excluded.
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+
+Latest roadmap #57 validation for commit `eeaacca`:
+
+- `apps.audit.tests_saved_filters` and `apps.audit.tests`: passed, 7 tests.
+- `python manage.py migrate`: applied `audit.0006_adminsavedfilter`.
+- Presets are scoped to the authenticated SuperAdmin, support operational
+  scopes, and cap filter keys to keep stored search payloads bounded.
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
 
