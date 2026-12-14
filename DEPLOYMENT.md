@@ -177,6 +177,27 @@ notifications. Keep notes and appeal responses free of unnecessary sensitive
 personal data, and include these records in database backups and retention
 reviews.
 
+### Structured error monitoring and alert routing
+
+Production should set `LOG_FORMAT=json` and keep `LOG_LEVEL=INFO` or a more
+restrictive level. Each request receives an `X-Request-ID` response header,
+and the same correlation ID is included in structured application and request
+logs. Sensitive values matching passwords, secrets, tokens, authorization
+headers, and API keys are redacted before logging.
+
+Set `ERROR_ALERT_WEBHOOK_URL` to an operator-controlled incident or alerting
+webhook. `ERROR_ALERT_WEBHOOK_AUTH_TOKEN` is optional and is sent as a Bearer
+token when provided. Only `ERROR` and higher events are routed, with a local
+fingerprint cooldown controlled by `ERROR_ALERT_COOLDOWN_SECONDS`; failed alert
+delivery never breaks the user request. Configure timeout and traceback policy
+with `ERROR_ALERT_TIMEOUT_SECONDS` and
+`ERROR_MONITORING_INCLUDE_TRACEBACK`.
+
+The production readiness gate requires JSON logs, a webhook URL, and valid
+timeout/cooldown values. It does not send a live test alert or claim that the
+third-party endpoint is reachable, so staging must include a controlled error
+test and evidence that the alert was received before launch.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 
