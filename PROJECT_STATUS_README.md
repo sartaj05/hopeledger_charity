@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `c8ef9ee feat: add settlement hold appeals`
+Latest roadmap feature commit: `dfe707b feat: add tax receipt reconciliation dashboard`
 
 ## 1. Project purpose
 
@@ -306,7 +306,7 @@ separate verified feature commit and documentation commit.
 | 49 | Production secrets and launch-gate completion | Done (`3d85306`) |
 | 50 | Real Razorpay settlement execution with fraud-hold enforcement | Done (`4d11053`) |
 | 51 | Fraud-profile appeals and donor notifications | Done (`c8ef9ee`) |
-| 52 | Tax-receipt reconciliation, resend, and failure dashboard | Planned |
+| 52 | Tax-receipt reconciliation, resend, and failure dashboard | Done (`dfe707b`) |
 | 53 | Public charity impact report export | Planned |
 | 54 | Advanced donor analytics exports and donor segments | Planned |
 | 55 | Charity financial transparency statements | Planned |
@@ -605,6 +605,17 @@ Latest roadmap #51 validation for commit `c8ef9ee`:
 - `python manage.py makemigrations --check --dry-run`: passed.
 - Hold appeals notify the donor and SuperAdmins, preserve an audit trail, and
   never release a settlement hold without an explicit reviewer decision.
+
+Latest roadmap #52 validation for commit `dfe707b`:
+
+- `apps.donations.tests_tax_receipt_reconciliation`,
+  `apps.donations.tests_receipt_delivery`, and
+  `apps.donations.tests_tax_receipt_backfill`: passed, 5 tests.
+- `python manage.py reconcile_tax_receipts --format json`: passed.
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- Receipt resend remains queued through the existing donor/admin retry
+  endpoints and is still delivered only by the configured SMTP worker.
 
 ## 9. Commit and update workflow
 

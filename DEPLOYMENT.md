@@ -118,6 +118,19 @@ Use `--financial-year 2026-27` when reconciling a single Indian financial year.
 Only successful donations received by an 80G-eligible charity with a tax
 approval number are selected; existing receipt numbers are never replaced.
 
+The admin receipt-delivery endpoint exposes a failure dashboard with issued,
+pending, sent, failed, missing-number, and sent-without-timestamp counts.
+Operators can review the same data without the API through:
+
+```powershell
+python manage.py reconcile_tax_receipts --format json
+```
+
+Donors can request a resend at `/api/donations/my/<id>/receipt-delivery/retry/`;
+SuperAdmins can queue one at `/api/donations/admin/receipt-delivery/<id>/retry/`.
+These actions only reset the durable queue state. They do not send mail inline;
+the scheduled SMTP dispatcher performs delivery and records each failure.
+
 After the first deployment, run migrations from the service's deployment
 command or a one-off administrative environment before creating demo data.
 
