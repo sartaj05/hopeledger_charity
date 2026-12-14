@@ -7,7 +7,7 @@ from django.utils import timezone
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.donations.models import Donation, FCRADonorVerification, RefundRequest
-from apps.fraud.models import FraudAlert, FraudRule
+from apps.fraud.models import FraudAlert, FraudRiskProfile, FraudRule, SettlementHold
 
 
 LARGE_DONATION_LIMIT = Decimal("50000.00")
@@ -18,6 +18,9 @@ LOOKBACK_HOURS = 24
 DUPLICATE_LOOKBACK_MINUTES = 10
 UNUSUAL_REFUND_COUNT_LIMIT = 2
 UNUSUAL_REFUND_AMOUNT = Decimal("25000.00")
+RISK_PROFILE_MONITOR_THRESHOLD = 30
+RISK_PROFILE_REVIEW_THRESHOLD = 60
+SETTLEMENT_HOLD_RISK_THRESHOLD = 80
 
 
 DEFAULT_FRAUD_RULES = {
@@ -190,6 +193,103 @@ def create_alert_once(
         },
     )
     return alert, True
+
+
+def refresh_donor_risk_profile(donor, *, donation=None):
+    """Recompute a donor's composite score from active reviewer signals."""
+    if not donor:
+        return None
+
+    alerts = list(
+        FraudAlert.objects.filter(
+            user=donor,
+            status__in=[FraudAlert.Status.OPEN, FraudAlert.Status.REVIEWED],
+        )
+        .select_related("donation")
+        .order_by("-risk_score", "-created_at")[:50]
+    )
+    signal_types = {alert.alert_type for alert in alerts}
+    highest_score = max((alert.risk_score for alert in alerts), default=0)
+    composite_score = min(
+        100,
+        highest_score + min(20, max(len(signal_types) - 1, 0) * 5),
+    )
+    if composite_score >= SETTLEMENT_HOLD_RISK_THRESHOLD:
+        profile_status = FraudRiskProfile.Status.HOLD
+    elif composite_score >= RISK_PROFILE_REVIEW_THRESHOLD:
+        profile_status = FraudRiskProfile.Status.REVIEW
+    elif composite_score >= RISK_PROFILE_MONITOR_THRESHOLD:
+        profile_status = FraudRiskProfile.Status.MONITOR
+    else:
+        profile_status = FraudRiskProfile.Status.CLEAR
+
+    signal_summary = [
+        {
+            "alert_id": alert.id,
+            "alert_type": alert.alert_type,
+            "severity": alert.severity,
+            "risk_score": alert.risk_score,
+            "status": alert.status,
+            "donation_id": alert.donation_id,
+            "transaction_id": (
+                alert.donation.transaction_id if alert.donation_id else None
+            ),
+            "title": alert.title,
+            "created_at": alert.created_at.isoformat() if alert.created_at else None,
+        }
+        for alert in alerts[:20]
+    ]
+    profile, _created = FraudRiskProfile.objects.update_or_create(
+        donor=donor,
+        defaults={
+            "risk_score": composite_score,
+            "status": profile_status,
+            "active_signal_count": len(alerts),
+            "signal_summary": signal_summary,
+            "last_scanned_at": timezone.now(),
+        },
+    )
+
+    if (
+        donation
+        and donation.status == Donation.DonationStatus.SUCCESS
+        and composite_score >= SETTLEMENT_HOLD_RISK_THRESHOLD
+    ):
+        hold, created = SettlementHold.objects.get_or_create(
+            donation=donation,
+            defaults={
+                "donor": donor,
+                "risk_profile": profile,
+                "risk_score": composite_score,
+                "reason": (
+                    "Settlement paused because the donor's composite risk score "
+                    f"is {composite_score}/100."
+                ),
+                "signals": signal_summary,
+            },
+        )
+        if not created and hold.is_blocking_settlement:
+            hold.risk_profile = profile
+            hold.risk_score = composite_score
+            hold.signals = signal_summary
+            hold.save(
+                update_fields=["risk_profile", "risk_score", "signals", "updated_at"]
+            )
+        if created:
+            create_audit_log(
+                target=hold,
+                action_type=AuditLog.ActionType.OTHER,
+                severity=AuditLog.Severity.HIGH,
+                message=f"Settlement hold #{hold.id} was created automatically.",
+                metadata={
+                    "hold_id": hold.id,
+                    "donation_id": donation.id,
+                    "donor_id": donor.id,
+                    "risk_score": composite_score,
+                    "source": "composite_donor_risk_profile",
+                },
+            )
+    return profile
 
 
 def scan_donation_for_fraud(donation):
@@ -419,6 +519,8 @@ def scan_donation_for_fraud(donation):
             if created:
                 created_alerts.append(alert)
 
+    if user:
+        refresh_donor_risk_profile(user, donation=donation)
     return created_alerts
 
 
@@ -461,6 +563,11 @@ def scan_refund_for_fraud(refund_request):
             "amount_threshold": str(refund_amount_threshold),
         },
     )
+    if refund_request.requester:
+        refresh_donor_risk_profile(
+            refund_request.requester,
+            donation=refund_request.donation,
+        )
     return [alert] if created else []
 
 
@@ -531,5 +638,14 @@ def get_fraud_summary():
         "high_alerts": FraudAlert.objects.filter(
             severity__in=[FraudAlert.Severity.HIGH, FraudAlert.Severity.CRITICAL],
             status__in=[FraudAlert.Status.OPEN, FraudAlert.Status.REVIEWED],
+        ).count(),
+        "high_risk_profiles": FraudRiskProfile.objects.filter(
+            status__in=[
+                FraudRiskProfile.Status.REVIEW,
+                FraudRiskProfile.Status.HOLD,
+            ]
+        ).count(),
+        "active_settlement_holds": SettlementHold.objects.filter(
+            status__in=[SettlementHold.Status.ACTIVE, SettlementHold.Status.CONFIRMED]
         ).count(),
     }

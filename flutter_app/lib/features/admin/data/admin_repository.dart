@@ -356,6 +356,49 @@ class AdminRepository {
     }
   }
 
+  Future<FraudRiskProfileListData> loadFraudRiskProfiles({
+    String? search,
+    String? status,
+    int? minScore,
+  }) async {
+    try {
+      final query = <String, dynamic>{};
+      if (search != null && search.trim().isNotEmpty) {
+        query['search'] = search.trim();
+      }
+      if (status != null && status.isNotEmpty) query['status'] = status;
+      if (minScore != null) query['min_score'] = minScore;
+      final response = await _apiClient.dio.get(
+        '/fraud/risk-profiles/',
+        queryParameters: query.isEmpty ? null : query,
+      );
+      return FraudRiskProfileListData.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<SettlementHoldRecord> reviewSettlementHold(
+    int holdId, {
+    required String action,
+    String reviewNote = '',
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/fraud/settlement-holds/$holdId/review/',
+        data: {
+          'action': action,
+          'review_note': reviewNote.trim(),
+        },
+      );
+      return SettlementHoldRecord.fromJson(
+        _asMap(_asMap(response.data)['hold']),
+      );
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
   Future<int> runFraudScan() async {
     try {
       final response = await _apiClient.dio.post('/fraud/scan/');

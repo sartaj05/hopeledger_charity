@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -8,7 +9,14 @@ from rest_framework.views import APIView
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.common.permissions import IsAdminStepUp, IsSuperAdmin
-from apps.fraud.models import FraudAlert, FraudAppeal, FraudCaseNote, FraudRule
+from apps.fraud.models import (
+    FraudAlert,
+    FraudAppeal,
+    FraudCaseNote,
+    FraudRiskProfile,
+    FraudRule,
+    SettlementHold,
+)
 from apps.fraud.serializers import (
     FraudAlertDetailSerializer,
     FraudAlertListSerializer,
@@ -17,7 +25,10 @@ from apps.fraud.serializers import (
     FraudCaseNoteCreateSerializer,
     FraudCaseNoteSerializer,
     FraudResolveSerializer,
+    FraudRiskProfileSerializer,
     FraudRuleSerializer,
+    SettlementHoldReviewSerializer,
+    SettlementHoldSerializer,
 )
 from apps.fraud.services import (
     ensure_default_fraud_rules,
@@ -282,6 +293,121 @@ class FraudSummaryAPIView(APIView):
             message="Fraud summary was viewed.",
         )
         return Response(get_fraud_summary(), status=status.HTTP_200_OK)
+
+
+class FraudRiskProfileListAPIView(generics.ListAPIView):
+    serializer_class = FraudRiskProfileSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    pagination_class = None
+
+    def get_queryset(self):
+        queryset = FraudRiskProfile.objects.select_related("donor").prefetch_related(
+            "settlement_holds__donor",
+            "settlement_holds__donation",
+        )
+        status_filter = self.request.query_params.get("status", "").strip()
+        search = self.request.query_params.get("search", "").strip()
+        min_score = self.request.query_params.get("min_score", "").strip()
+
+        if status_filter:
+            queryset = queryset.filter(status=status_filter)
+        if search:
+            queryset = queryset.filter(
+                Q(donor__email__icontains=search)
+                | Q(donor__username__icontains=search)
+            )
+        if min_score:
+            try:
+                queryset = queryset.filter(risk_score__gte=max(0, int(min_score)))
+            except ValueError:
+                pass
+        return queryset
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.get_queryset()
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.FRAUD_SUMMARY_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="FraudRiskProfile",
+            target_display="Composite donor risk profiles",
+            message="Composite donor risk profiles were viewed.",
+            metadata={"result_count": queryset.count()},
+        )
+        return Response(
+            {
+                "message": "Composite donor risk profiles loaded successfully.",
+                "results": self.get_serializer(queryset, many=True).data,
+                "current_list_count": queryset.count(),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class FraudRiskProfileDetailAPIView(generics.RetrieveAPIView):
+    serializer_class = FraudRiskProfileSerializer
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    queryset = FraudRiskProfile.objects.select_related("donor").prefetch_related(
+        "settlement_holds__donor",
+        "settlement_holds__donation",
+    )
+
+
+class SettlementHoldReviewAPIView(APIView):
+    permission_classes = [IsSuperAdmin, IsAdminStepUp]
+
+    def post(self, request, pk):
+        hold = generics.get_object_or_404(
+            SettlementHold.objects.select_related("donor", "donation", "risk_profile"),
+            pk=pk,
+        )
+        serializer = SettlementHoldReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        action = serializer.validated_data["action"]
+        review_note = serializer.validated_data.get("review_note", "").strip()
+        action_verb = "released" if action == "RELEASE" else "confirmed"
+
+        with transaction.atomic():
+            hold.status = (
+                SettlementHold.Status.RELEASED
+                if action == "RELEASE"
+                else SettlementHold.Status.CONFIRMED
+            )
+            hold.reviewed_by = request.user
+            hold.reviewed_at = timezone.now()
+            hold.review_note = review_note
+            hold.save(
+                update_fields=[
+                    "status",
+                    "reviewed_by",
+                    "reviewed_at",
+                    "review_note",
+                    "updated_at",
+                ]
+            )
+            create_audit_log(
+                request=request,
+                action_type=AuditLog.ActionType.OTHER,
+                severity=AuditLog.Severity.HIGH,
+                target=hold,
+                message=f"Settlement hold #{hold.id} was {action_verb} by a reviewer.",
+                metadata={
+                    "hold_id": hold.id,
+                    "donation_id": hold.donation_id,
+                    "risk_score": hold.risk_score,
+                    "action": action,
+                    "review_note": review_note,
+                    "reviewed_by": request.user.email,
+                },
+            )
+
+        return Response(
+            {
+                "message": f"Settlement hold {action_verb} successfully.",
+                "hold": SettlementHoldSerializer(hold).data,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class FraudRuleListAPIView(generics.ListAPIView):

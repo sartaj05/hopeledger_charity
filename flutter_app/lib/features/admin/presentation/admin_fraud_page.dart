@@ -331,6 +331,11 @@ class _AdminFraudPageState extends ConsumerState<AdminFraudPage> {
             icon: const Icon(Icons.refresh),
           ),
           IconButton(
+            tooltip: 'Donor risk profiles',
+            onPressed: () => context.push('/superadmin/fraud-risk-profiles'),
+            icon: const Icon(Icons.shield_outlined),
+          ),
+          IconButton(
             tooltip: 'Fraud rule settings',
             onPressed: () => context.push('/superadmin/fraud-rules'),
             icon: const Icon(Icons.tune_outlined),
@@ -489,6 +494,18 @@ class _FraudSummaryRow extends StatelessWidget {
         summary.resolvedAlerts,
         Icons.check_circle_outline,
         Colors.green,
+      ),
+      (
+        'Risk profiles',
+        summary.highRiskProfiles,
+        Icons.shield_outlined,
+        Colors.deepOrange,
+      ),
+      (
+        'Settlement holds',
+        summary.activeSettlementHolds,
+        Icons.pause_circle_outline,
+        Colors.purple,
       ),
     ];
     return LayoutBuilder(

@@ -3,6 +3,8 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.db.models import Q
 
+from apps.fraud.models import SettlementHold
+
 from .models import Donation
 from .reconciliation import _gateway_payment, _merchant_for_donation, _refund_record, _transfer_records
 
@@ -58,13 +60,30 @@ def build_charity_payout_ledger(*, charity, limit=200):
         platform_fee = (gross * fee_percent / Decimal("100")).quantize(Decimal("0.01"))
         refund_amount = _paise_to_money(refund.get("amount", 0)) if refund else "0.00"
         transfer_amount = sum(
-            _decimal(transfer.get("amount", 0)) / Decimal("100")
-            for transfer in transfers
-            if isinstance(transfer, dict)
+            (
+                _decimal(transfer.get("amount", 0)) / Decimal("100")
+                for transfer in transfers
+                if isinstance(transfer, dict)
+            ),
+            Decimal("0.00"),
         ).quantize(Decimal("0.01"))
+
+        settlement_hold = (
+            SettlementHold.objects.filter(
+                donation=donation,
+                status__in=[
+                    SettlementHold.Status.ACTIVE,
+                    SettlementHold.Status.CONFIRMED,
+                ],
+            )
+            .order_by("-created_at")
+            .first()
+        )
 
         if donation.status == Donation.DonationStatus.REFUNDED:
             settlement_status = "REFUNDED"
+        elif settlement_hold:
+            settlement_status = "FRAUD_HOLD"
         elif not transaction or not transaction.gateway_payment_id:
             settlement_status = "PAYMENT_PENDING"
         elif not merchant_ready:
@@ -93,6 +112,16 @@ def build_charity_payout_ledger(*, charity, limit=200):
                 "refund_id": refund.get("id") or (transaction.refund_reference if transaction else None),
                 "transfer_count": len(transfers),
                 "settlement_status": settlement_status,
+                "settlement_hold": (
+                    {
+                        "id": settlement_hold.id,
+                        "status": settlement_hold.status,
+                        "risk_score": settlement_hold.risk_score,
+                        "reason": settlement_hold.reason,
+                    }
+                    if settlement_hold
+                    else None
+                ),
             }
         )
 

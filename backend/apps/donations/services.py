@@ -631,6 +631,11 @@ def mark_donation_successful_after_payment(
             },
         )
 
+    # Score immediately after payment confirmation so settlement can never rely
+    # solely on the next scheduled fraud scan.
+    from apps.fraud.services import scan_donation_for_fraud
+
+    scan_donation_for_fraud(donation)
     return donation
 
 

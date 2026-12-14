@@ -10,8 +10,11 @@ from .views import (
     FraudResolveAPIView,
     FraudRuleDetailAPIView,
     FraudRuleListAPIView,
+    FraudRiskProfileDetailAPIView,
+    FraudRiskProfileListAPIView,
     FraudScanAPIView,
     FraudSummaryAPIView,
+    SettlementHoldReviewAPIView,
 )
 
 
@@ -36,6 +39,21 @@ urlpatterns = [
     ),
     path("scan/", FraudScanAPIView.as_view(), name="fraud_scan"),
     path("summary/", FraudSummaryAPIView.as_view(), name="fraud_summary"),
+    path(
+        "risk-profiles/",
+        FraudRiskProfileListAPIView.as_view(),
+        name="fraud_risk_profile_list",
+    ),
+    path(
+        "risk-profiles/<int:pk>/",
+        FraudRiskProfileDetailAPIView.as_view(),
+        name="fraud_risk_profile_detail",
+    ),
+    path(
+        "settlement-holds/<int:pk>/review/",
+        SettlementHoldReviewAPIView.as_view(),
+        name="settlement_hold_review",
+    ),
     path("rules/", FraudRuleListAPIView.as_view(), name="fraud_rule_list"),
     path(
         "rules/<int:pk>/",

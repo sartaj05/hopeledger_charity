@@ -1,6 +1,13 @@
 from rest_framework import serializers
 
-from apps.fraud.models import FraudAlert, FraudAppeal, FraudCaseNote, FraudRule
+from apps.fraud.models import (
+    FraudAlert,
+    FraudAppeal,
+    FraudCaseNote,
+    FraudRiskProfile,
+    FraudRule,
+    SettlementHold,
+)
 
 
 class FraudCaseNoteSerializer(serializers.ModelSerializer):
@@ -189,3 +196,73 @@ class FraudResolveSerializer(serializers.Serializer):
         max_length=1000,
     )
     false_positive = serializers.BooleanField(default=False)
+
+
+class SettlementHoldSerializer(serializers.ModelSerializer):
+    donor_email = serializers.EmailField(source="donor.email", read_only=True)
+    transaction_id = serializers.CharField(
+        source="donation.transaction_id",
+        read_only=True,
+    )
+
+    class Meta:
+        model = SettlementHold
+        fields = (
+            "id",
+            "donation",
+            "transaction_id",
+            "donor",
+            "donor_email",
+            "risk_profile",
+            "risk_score",
+            "reason",
+            "signals",
+            "status",
+            "reviewed_by",
+            "reviewed_at",
+            "review_note",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+
+class FraudRiskProfileSerializer(serializers.ModelSerializer):
+    donor_email = serializers.EmailField(source="donor.email", read_only=True)
+    username = serializers.CharField(source="donor.username", read_only=True)
+    risk_band = serializers.CharField(read_only=True)
+    active_holds = serializers.SerializerMethodField()
+
+    class Meta:
+        model = FraudRiskProfile
+        fields = (
+            "id",
+            "donor",
+            "donor_email",
+            "username",
+            "risk_score",
+            "risk_band",
+            "status",
+            "active_signal_count",
+            "signal_summary",
+            "last_scanned_at",
+            "active_holds",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = fields
+
+    def get_active_holds(self, obj):
+        holds = obj.settlement_holds.filter(
+            status__in=[SettlementHold.Status.ACTIVE, SettlementHold.Status.CONFIRMED]
+        )
+        return SettlementHoldSerializer(holds, many=True).data
+
+
+class SettlementHoldReviewSerializer(serializers.Serializer):
+    action = serializers.ChoiceField(choices=("RELEASE", "CONFIRM"))
+    review_note = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=2000,
+    )

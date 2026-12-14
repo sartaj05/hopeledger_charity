@@ -594,6 +594,8 @@ class FraudSummary {
     required this.resolvedAlerts,
     required this.falsePositiveAlerts,
     required this.highAlerts,
+    this.highRiskProfiles = 0,
+    this.activeSettlementHolds = 0,
   });
 
   factory FraudSummary.fromJson(Map<String, dynamic> json) {
@@ -604,6 +606,8 @@ class FraudSummary {
       resolvedAlerts: _int(json['resolved_alerts']),
       falsePositiveAlerts: _int(json['false_positive_alerts']),
       highAlerts: _int(json['high_alerts']),
+      highRiskProfiles: _int(json['high_risk_profiles']),
+      activeSettlementHolds: _int(json['active_settlement_holds']),
     );
   }
 
@@ -613,6 +617,121 @@ class FraudSummary {
   final int resolvedAlerts;
   final int falsePositiveAlerts;
   final int highAlerts;
+  final int highRiskProfiles;
+  final int activeSettlementHolds;
+}
+
+class SettlementHoldRecord {
+  const SettlementHoldRecord({
+    required this.id,
+    required this.donationId,
+    required this.transactionId,
+    required this.donorEmail,
+    required this.riskProfileId,
+    required this.riskScore,
+    required this.reason,
+    required this.status,
+    required this.reviewNote,
+    required this.reviewedAt,
+    required this.createdAt,
+  });
+
+  factory SettlementHoldRecord.fromJson(Map<String, dynamic> json) {
+    return SettlementHoldRecord(
+      id: _int(json['id']),
+      donationId: _int(json['donation']),
+      transactionId: _nullableText(json['transaction_id']),
+      donorEmail: _nullableText(json['donor_email']),
+      riskProfileId: _int(json['risk_profile']),
+      riskScore: _int(json['risk_score']),
+      reason: _text(json['reason'], fallback: 'Settlement requires review.'),
+      status: _text(json['status'], fallback: 'ACTIVE'),
+      reviewNote: _text(json['review_note']),
+      reviewedAt: _date(json['reviewed_at']),
+      createdAt: _date(json['created_at']),
+    );
+  }
+
+  final int id;
+  final int donationId;
+  final String? transactionId;
+  final String? donorEmail;
+  final int riskProfileId;
+  final int riskScore;
+  final String reason;
+  final String status;
+  final String reviewNote;
+  final DateTime? reviewedAt;
+  final DateTime? createdAt;
+
+  bool get isBlocking => status == 'ACTIVE' || status == 'CONFIRMED';
+}
+
+class FraudRiskProfileRecord {
+  const FraudRiskProfileRecord({
+    required this.id,
+    required this.donorId,
+    required this.donorEmail,
+    required this.username,
+    required this.riskScore,
+    required this.riskBand,
+    required this.status,
+    required this.activeSignalCount,
+    required this.signalSummary,
+    required this.lastScannedAt,
+    required this.activeHolds,
+  });
+
+  factory FraudRiskProfileRecord.fromJson(Map<String, dynamic> json) {
+    return FraudRiskProfileRecord(
+      id: _int(json['id']),
+      donorId: _int(json['donor']),
+      donorEmail: _nullableText(json['donor_email']),
+      username: _nullableText(json['username']),
+      riskScore: _int(json['risk_score']),
+      riskBand: _text(json['risk_band'], fallback: 'LOW'),
+      status: _text(json['status'], fallback: 'CLEAR'),
+      activeSignalCount: _int(json['active_signal_count']),
+      signalSummary: _asList(json['signal_summary']),
+      lastScannedAt: _date(json['last_scanned_at']),
+      activeHolds: _asList(
+        json['active_holds'],
+      ).map(SettlementHoldRecord.fromJson).toList(),
+    );
+  }
+
+  final int id;
+  final int donorId;
+  final String? donorEmail;
+  final String? username;
+  final int riskScore;
+  final String riskBand;
+  final String status;
+  final int activeSignalCount;
+  final List<Map<String, dynamic>> signalSummary;
+  final DateTime? lastScannedAt;
+  final List<SettlementHoldRecord> activeHolds;
+
+  bool get requiresReview => status == 'REVIEW' || status == 'HOLD';
+}
+
+class FraudRiskProfileListData {
+  const FraudRiskProfileListData({
+    required this.profiles,
+    required this.currentListCount,
+  });
+
+  factory FraudRiskProfileListData.fromJson(Map<String, dynamic> json) {
+    return FraudRiskProfileListData(
+      profiles: _asList(
+        json['results'],
+      ).map(FraudRiskProfileRecord.fromJson).toList(),
+      currentListCount: _int(json['current_list_count']),
+    );
+  }
+
+  final List<FraudRiskProfileRecord> profiles;
+  final int currentListCount;
 }
 
 class FraudAlertRecord {

@@ -259,3 +259,110 @@ class FraudAppeal(TimeStampedModel):
 
     def __str__(self):
         return f"Appeal for fraud alert #{self.alert_id}"
+
+
+class FraudRiskProfile(TimeStampedModel):
+    """The current explainable composite risk state for a donor."""
+
+    class Status(models.TextChoices):
+        CLEAR = "CLEAR", "Clear"
+        MONITOR = "MONITOR", "Monitor"
+        REVIEW = "REVIEW", "Review required"
+        HOLD = "HOLD", "Settlement hold"
+
+    donor = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="fraud_risk_profile",
+    )
+    risk_score = models.PositiveSmallIntegerField(default=0)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.CLEAR,
+        db_index=True,
+    )
+    active_signal_count = models.PositiveIntegerField(default=0)
+    signal_summary = models.JSONField(default=list, blank=True)
+    last_scanned_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ["-risk_score", "-updated_at"]
+        indexes = [
+            models.Index(fields=["status", "risk_score"]),
+            models.Index(fields=["last_scanned_at"]),
+        ]
+
+    @property
+    def risk_band(self):
+        if self.risk_score >= 80:
+            return "CRITICAL"
+        if self.risk_score >= 60:
+            return "HIGH"
+        if self.risk_score >= 30:
+            return "MEDIUM"
+        return "LOW"
+
+    def __str__(self):
+        return f"Risk profile for {self.donor_id}: {self.risk_score}"
+
+
+class SettlementHold(TimeStampedModel):
+    """A durable reviewer-controlled block on charity settlement."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "ACTIVE", "Active"
+        RELEASED = "RELEASED", "Released"
+        CONFIRMED = "CONFIRMED", "Confirmed hold"
+
+    donation = models.OneToOneField(
+        "donations.Donation",
+        on_delete=models.PROTECT,
+        related_name="settlement_hold",
+    )
+    donor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="settlement_holds",
+        null=True,
+        blank=True,
+    )
+    risk_profile = models.ForeignKey(
+        FraudRiskProfile,
+        on_delete=models.SET_NULL,
+        related_name="settlement_holds",
+        null=True,
+        blank=True,
+    )
+    risk_score = models.PositiveSmallIntegerField(default=0)
+    reason = models.TextField()
+    signals = models.JSONField(default=list, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.ACTIVE,
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_settlement_holds",
+        null=True,
+        blank=True,
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "risk_score"]),
+            models.Index(fields=["donor", "status"]),
+        ]
+
+    @property
+    def is_blocking_settlement(self):
+        return self.status in {self.Status.ACTIVE, self.Status.CONFIRMED}
+
+    def __str__(self):
+        return f"Settlement hold for donation {self.donation_id}: {self.status}"
