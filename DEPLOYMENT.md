@@ -198,6 +198,18 @@ timeout/cooldown values. It does not send a live test alert or claim that the
 third-party endpoint is reachable, so staging must include a controlled error
 test and evidence that the alert was received before launch.
 
+### API rate limits and abuse protection
+
+The API keeps the global anonymous and authenticated limits and adds scoped
+DRF throttles for high-risk workflows. Authentication is limited to 10
+requests per minute, password reset and OTP workflows to 5 per hour, payment
+operations to 30 per minute, webhooks to 240 per minute, help-request
+submissions to 10 per hour, document uploads to 20 per hour, and support
+ticket creation to 10 per hour. Throttled responses return HTTP 429 with a
+`Retry-After` header. Keep these limits under review using provider traffic
+metrics and adjust the deployment settings only after testing legitimate
+payment/webhook bursts.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 
