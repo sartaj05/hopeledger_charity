@@ -52,6 +52,11 @@ class RoleHomePage extends ConsumerWidget {
                     label: l10n.t('campaigns'),
                     icon: Icons.campaign_outlined,
                   ),
+                  WorkspaceMenuEntry(
+                    value: '/charity/impact-dashboard',
+                    label: l10n.t('charity_impact_dashboard'),
+                    icon: Icons.insights_outlined,
+                  ),
                   const WorkspaceMenuEntry(
                     value: '/charity/payouts',
                     label: 'Payout ledger',
@@ -133,6 +138,12 @@ class RoleHomePage extends ConsumerWidget {
                 tooltip: l10n.t('campaigns'),
                 onPressed: () => context.go('/charity/campaigns'),
                 icon: const Icon(Icons.campaign_outlined),
+              ),
+            if (role == 'CHARITY')
+              IconButton(
+                tooltip: l10n.t('charity_impact_dashboard'),
+                onPressed: () => context.go('/charity/impact-dashboard'),
+                icon: const Icon(Icons.insights_outlined),
               ),
             if (role == 'CHARITY')
               IconButton(
@@ -256,6 +267,10 @@ class RoleHomePage extends ConsumerWidget {
               l10n.t('organization_profile'),
             ),
             _ModuleItem(Icons.campaign_outlined, l10n.t('campaigns')),
+            _ModuleItem(
+              Icons.insights_outlined,
+              l10n.t('charity_impact_dashboard'),
+            ),
             const _ModuleItem(
               Icons.account_balance_wallet_outlined,
               'Payout ledger',

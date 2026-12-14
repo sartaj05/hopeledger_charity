@@ -27,6 +27,7 @@ import '../features/payments/presentation/campaign_donation_page.dart';
 import '../features/payments/presentation/direct_donation_page.dart';
 import '../features/charities/presentation/charities_page.dart';
 import '../features/charities/presentation/charity_detail_page.dart';
+import '../features/charities/presentation/charity_impact_dashboard_page.dart';
 import '../features/charities/presentation/charity_payout_page.dart';
 import '../features/charities/presentation/charity_profile_page.dart';
 import '../features/charities/presentation/charity_verification_documents_page.dart';
@@ -309,6 +310,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/charity/payouts',
         builder: (context, state) => const CharityPayoutPage(),
+      ),
+      GoRoute(
+        path: '/charity/impact-dashboard',
+        builder: (context, state) => const CharityImpactDashboardPage(),
       ),
       GoRoute(
         path: '/charity/campaigns/create',

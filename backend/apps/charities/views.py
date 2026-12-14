@@ -1,7 +1,7 @@
 import mimetypes
 
 from django.conf import settings
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.http import FileResponse
 from django.http import HttpResponse
 from django.utils import timezone
@@ -23,6 +23,7 @@ from apps.common.permissions import (
 )
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
+from apps.donations.models import Donation
 
 from .models import (
     CampaignContentReport,
@@ -67,6 +68,74 @@ def get_user_charity_profile(user):
         return user.charity_profile
     except CharityOrganization.DoesNotExist:
         return None
+
+
+def build_charity_impact_dashboard(charity):
+    successful_donations = Donation.objects.filter(
+        status=Donation.DonationStatus.SUCCESS,
+    ).filter(Q(charity=charity) | Q(campaign__charity=charity))
+    donation_totals = successful_donations.aggregate(
+        amount=Sum("amount"),
+        count=Count("id"),
+    )
+
+    campaign_rows = []
+    reported_spend = 0
+    published_updates = 0
+    milestones_completed = 0
+    for campaign in charity.campaigns.all().order_by("-created_at"):
+        campaign_donations = Donation.objects.filter(
+            campaign=campaign,
+            status=Donation.DonationStatus.SUCCESS,
+        )
+        updates = campaign.impact_updates.filter(is_published=True)
+        spend = updates.aggregate(total=Sum("amount_spent"))["total"] or 0
+        update_count = updates.count()
+        completed_milestones = updates.filter(milestone_percent__gte=100).count()
+        reported_spend += spend
+        published_updates += update_count
+        milestones_completed += completed_milestones
+        goal = campaign.goal_amount or 0
+        collected = campaign.collected_amount or 0
+        campaign_rows.append(
+            {
+                "id": campaign.id,
+                "title": campaign.title,
+                "status": campaign.status,
+                "goal_amount": str(goal),
+                "collected_amount": str(collected),
+                "progress_percentage": round(float(collected / goal * 100), 2)
+                if goal
+                else 0,
+                "successful_donations": campaign_donations.count(),
+                "unique_donors": campaign_donations.values("donor_id").distinct().count(),
+                "published_updates": update_count,
+                "milestones_completed": completed_milestones,
+                "reported_spend": str(spend),
+            }
+        )
+
+    attachments = CampaignImpactAttachment.objects.filter(
+        impact_update__campaign__charity=charity,
+        impact_update__is_published=True,
+    )
+    return {
+        "successful_donations": donation_totals["count"] or 0,
+        "unique_donors": successful_donations.values("donor_id").distinct().count(),
+        "total_received_amount": str(donation_totals["amount"] or 0),
+        "reported_spend": str(reported_spend),
+        "published_updates": published_updates,
+        "milestones_completed": milestones_completed,
+        "public_photos": attachments.filter(
+            attachment_type=CampaignImpactAttachment.AttachmentType.PHOTO,
+            is_public=True,
+            consent_status=CampaignImpactAttachment.ConsentStatus.CONFIRMED,
+        ).count(),
+        "expense_proofs": attachments.filter(
+            attachment_type=CampaignImpactAttachment.AttachmentType.EXPENSE_PROOF,
+        ).count(),
+        "campaigns": campaign_rows,
+    }
 
 
 class CharityOrganizationCreateAPIView(generics.CreateAPIView):
@@ -779,6 +848,7 @@ class CharityDashboardAPIView(APIView):
                 "message": "Charity dashboard loaded successfully.",
                 "has_charity_profile": True,
                 "dashboard": CharityDashboardSerializer(charity).data,
+                "impact_dashboard": build_charity_impact_dashboard(charity),
             },
             status=status.HTTP_200_OK,
         )

@@ -87,6 +87,8 @@ class AppLocalizations {
       'donor_analytics_description':
           'Understand your giving trends, consistency, destinations, and receipt delivery in one private view.',
       'no_analytics_data': 'No analytics data yet.',
+      'charity_impact_dashboard': 'Charity impact dashboard',
+      'refresh_charity_impact_dashboard': 'Refresh charity impact dashboard',
       'recurring_donations': 'Recurring donations',
       'public_ledger': 'Public ledger',
       'sign_out': 'Sign out',
@@ -261,6 +263,8 @@ class AppLocalizations {
       'donor_analytics_description':
           'एक निजी दृश्य में अपने दान की प्रवृत्ति, निरंतरता, गंतव्य और रसीद वितरण को समझें।',
       'no_analytics_data': 'अभी तक कोई विश्लेषण डेटा नहीं है।',
+      'charity_impact_dashboard': 'संस्था प्रभाव डैशबोर्ड',
+      'refresh_charity_impact_dashboard': 'संस्था प्रभाव डैशबोर्ड रीफ्रेश करें',
       'recurring_donations': 'नियमित दान',
       'public_ledger': 'सार्वजनिक लेजर',
       'sign_out': 'साइन आउट',
