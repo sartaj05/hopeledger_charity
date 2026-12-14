@@ -102,8 +102,11 @@ These milestones are complete in `flutter_app/`:
 - Search public charities by name, mission, city, state, or registration number.
 - Filter the public charity directory by location.
 - Open a public charity profile with verification status, location, mission, registration number, website, and received amount.
+- Open a protected charity donation checkout with demo-mode recording or live Razorpay order creation, backend signature verification, and checkout idempotency.
 - Browse active public campaigns with search, funding progress, dates, charity context, and detail views.
 - Create a campaign donation order, open native Android/iOS Razorpay checkout, and verify the payment signature through Django.
+- Browse verified public help requests, open funding-progress detail pages, and launch the matching protected donation checkout.
+- Record development charity/help-request donations through the backend mock contract; live production capabilities remain controlled by the payment operating mode.
 - View authenticated donation history with totals, statuses, transaction details, and receipt availability.
 - Save successful or refunded donation receipts as PDF files through the protected receipt endpoint.
 - Browse the public donation ledger with server-side search, type/date filters, pagination, and read-only transaction details.
@@ -194,11 +197,11 @@ flutter_app/
       donor/        dashboard and shared dashboard models
       profile/      profile loading and updates
       notifications/  in-app center, device registration, and push delivery
-      help_requests/
+      help_requests/  owner flows, public verified requests, and donation entry points
       charities/    public directory, owner registration/profile, and private verification documents
       campaigns/    public directory/detail views and charity campaign management
       admin/        protected overview, approval queues, fraud, audit, and analytics screens
-      payments/     Razorpay order creation, checkout adapter, and verification
+      payments/     direct/campaign Razorpay order creation, checkout adapter, and verification
       donations/    history, receipts, and recurring subscriptions
       ledger/       public ledger search, pagination, and detail views
       impact/       public aggregate impact reporting and trend summaries
@@ -267,7 +270,7 @@ separate verified feature commit and documentation commit.
 | 30 | Email verification and account-recovery hardening | Done (`c1c6ea1`) |
 | 31 | Donation idempotency and checkout replay protection | Done (`32cad76`) |
 | 32 | Payment reconciliation dashboard and anomaly alerts | Done (`2331253`) |
-| 33 | Flutter parity for charity and help-request donations | Planned |
+| 33 | Flutter parity for charity and help-request donations | Done (`feefa21`) |
 | 34 | Flutter payment retry, refund, and dispute self-service | Planned |
 | 35 | Flutter charity payout and settlement dashboard | Planned |
 | 36 | Campaign moderation and public content reporting | Planned |
@@ -550,7 +553,7 @@ SMTP delivery test, or backup restoration evidence described in
 ## 12. Handoff instruction for the next update
 
 When this file is provided in a future request, start by reading the latest
-**Flutter feature status** and **Next feature sequence** sections. The requested
-roadmap is complete; unless the user changes direction, work on release
-hardening or a newly requested feature and keep implementation/docs commits
-separate.
+**Flutter feature status** and **Next feature sequence** sections. The current
+next-20 roadmap remains active. Continue from the first Planned row in the
+sequence unless the user changes direction, and keep implementation/docs
+commits separate.

@@ -403,6 +403,29 @@ ID and order ID together in the client checkout state, and continue using the
 existing order/payment matching and webhook idempotency checks during payment
 verification.
 
+### Flutter charity and help-request donation parity
+
+The Flutter client now covers the public and protected direct-donation paths:
+
+- `/charities/` and `/charities/<id>/` expose approved charity discovery and a
+  protected charity checkout at `/charities/<id>/donate`.
+- `/help-requests` and `/help-requests/<id>` expose verified public requests,
+  funding progress, and a protected checkout at `/help-requests/<id>/donate`.
+- The client reads `/api/donations/payment-capabilities/` before showing a
+  payment action. Development mock recording uses `/api/donations/create/` and
+  is available only when the backend reports `mock_enabled=true`.
+- Native Android/iOS live checkout uses the existing Razorpay order and verify
+  endpoints. Flutter web does not open native Razorpay checkout; use the web
+  client for browser live payments.
+
+The backend remains the settlement policy boundary. In the current production
+payment modes, live charity and campaign donations are supported, while
+help-request donations remain disabled because HopeLedger does not receive
+funds for individuals. Do not treat a development mock donation as launch
+evidence. Test a live charity payment, signature verification, webhook
+reconciliation, and receipt delivery in staging before enabling production
+traffic.
+
 ## Production checklist
 
 - `DEBUG=False`
