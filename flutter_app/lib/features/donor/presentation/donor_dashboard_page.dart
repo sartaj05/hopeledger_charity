@@ -62,6 +62,11 @@ class DonorDashboardPage extends ConsumerWidget {
                   icon: Icons.receipt_long_outlined,
                 ),
                 WorkspaceMenuEntry(
+                  value: '/user/analytics',
+                  label: l10n.t('donor_analytics'),
+                  icon: Icons.insights_outlined,
+                ),
+                WorkspaceMenuEntry(
                   value: '/user/recurring-donations',
                   label: l10n.t('recurring_donations'),
                   icon: Icons.autorenew_outlined,
@@ -139,6 +144,11 @@ class DonorDashboardPage extends ConsumerWidget {
               tooltip: l10n.t('donation_history'),
               onPressed: () => context.go('/user/donations'),
               icon: const Icon(Icons.receipt_long_outlined),
+            ),
+            IconButton(
+              tooltip: l10n.t('donor_analytics'),
+              onPressed: () => context.go('/user/analytics'),
+              icon: const Icon(Icons.insights_outlined),
             ),
             IconButton(
               tooltip: l10n.t('recurring_donations'),
@@ -302,6 +312,15 @@ class _DashboardContent extends StatelessWidget {
                           onPressed: () => context.go('/user/donations'),
                           icon: const Icon(Icons.receipt_long_outlined),
                           label: Text(l10n.t('view_history_receipts')),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () => context.go('/user/analytics'),
+                          icon: const Icon(Icons.insights_outlined),
+                          label: Text(l10n.t('donor_analytics')),
                         ),
                       ),
                       const SizedBox(height: 10),

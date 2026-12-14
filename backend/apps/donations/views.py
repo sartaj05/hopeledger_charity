@@ -2,11 +2,12 @@ import json
 import csv
 import hashlib
 import hmac
-from datetime import date
+from datetime import date, timedelta
 from io import BytesIO
 
 from django.db import IntegrityError, transaction
-from django.db.models import Q, Sum
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import TruncMonth
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.html import escape
@@ -487,6 +488,189 @@ class MyDonationHistoryAPIView(generics.ListAPIView):
             metadata={"result_count": len(response.data.get("results", [])) if isinstance(response.data, dict) else len(response.data)},
         )
         return response
+
+
+class DonorAnalyticsAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+
+    def get(self, request):
+        try:
+            period_days = int(request.query_params.get("days", 365))
+        except (TypeError, ValueError):
+            period_days = 365
+
+        if period_days not in {30, 90, 365}:
+            period_days = 365
+
+        now = timezone.now()
+        period_start = now - timedelta(days=period_days - 1)
+        donations = Donation.objects.filter(
+            donor=request.user,
+            donated_at__gte=period_start,
+        ).select_related("charity", "campaign", "help_request")
+        successful = donations.filter(status=Donation.DonationStatus.SUCCESS)
+
+        successful_summary = successful.aggregate(
+            count=Count("id"),
+            amount=Sum("amount"),
+        )
+        refunded_summary = donations.filter(
+            status=Donation.DonationStatus.REFUNDED,
+        ).aggregate(amount=Sum("amount"))
+
+        type_labels = dict(Donation.DonationType.choices)
+        donation_mix = [
+            {
+                "type": row["donation_type"],
+                "label": type_labels.get(row["donation_type"], row["donation_type"]),
+                "count": row["count"],
+                "amount": str(row["amount"] or 0),
+            }
+            for row in successful.values("donation_type")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("-amount", "donation_type")
+        ]
+
+        monthly_trend = []
+        for row in (
+            successful.annotate(month=TruncMonth("donated_at"))
+            .values("month")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("month")
+        ):
+            month = row["month"]
+            monthly_trend.append(
+                {
+                    "month": month.date().isoformat() if month else None,
+                    "label": month.strftime("%b %Y") if month else "Unknown",
+                    "count": row["count"],
+                    "amount": str(row["amount"] or 0),
+                }
+            )
+
+        destination_totals = {}
+        for donation in successful:
+            if donation.campaign_id and donation.campaign:
+                key = f"campaign:{donation.campaign_id}"
+                destination = {
+                    "type": "CAMPAIGN",
+                    "id": donation.campaign_id,
+                    "name": donation.campaign.title,
+                }
+            elif donation.charity_id and donation.charity:
+                key = f"charity:{donation.charity_id}"
+                destination = {
+                    "type": "CHARITY",
+                    "id": donation.charity_id,
+                    "name": donation.charity.organization_name,
+                }
+            elif donation.help_request_id and donation.help_request:
+                key = f"help_request:{donation.help_request_id}"
+                destination = {
+                    "type": "HELP_REQUEST",
+                    "id": donation.help_request_id,
+                    "name": donation.help_request.title,
+                }
+            else:
+                key = "platform"
+                destination = {"type": "OTHER", "id": None, "name": "HopeLedger"}
+
+            item = destination_totals.setdefault(
+                key,
+                {**destination, "count": 0, "amount": 0},
+            )
+            item["count"] += 1
+            item["amount"] += donation.amount
+
+        top_destinations = sorted(
+            destination_totals.values(),
+            key=lambda item: (item["amount"], item["count"]),
+            reverse=True,
+        )[:5]
+        for item in top_destinations:
+            item["amount"] = str(item["amount"])
+
+        giving_months = {
+            (month.year, month.month)
+            for month in successful.values_list("donated_at", flat=True)
+            if month
+        }
+        current_month = (now.year, now.month)
+        current_streak = 0
+        cursor = current_month
+        while cursor in giving_months:
+            current_streak += 1
+            year, month = cursor
+            cursor = (year - 1, 12) if month == 1 else (year, month - 1)
+
+        sorted_months = sorted(giving_months)
+        best_streak = 0
+        run = 0
+        previous = None
+        for year, month in sorted_months:
+            if previous is not None:
+                previous_year, previous_month = previous
+                is_next = (year == previous_year and month == previous_month + 1) or (
+                    previous_month == 12 and year == previous_year + 1 and month == 1
+                )
+                if not is_next:
+                    run = 0
+            run += 1
+            best_streak = max(best_streak, run)
+            previous = (year, month)
+
+        successful_count = successful.count()
+        receipt_queryset = successful.filter(tax_receipt_number__isnull=False)
+        receipt_summary = {
+            "issued": receipt_queryset.count(),
+            "sent": receipt_queryset.filter(
+                tax_receipt_delivery_status=Donation.TaxReceiptDeliveryStatus.SENT,
+            ).count(),
+            "pending": receipt_queryset.filter(
+                tax_receipt_delivery_status=Donation.TaxReceiptDeliveryStatus.PENDING,
+            ).count(),
+            "failed": receipt_queryset.filter(
+                tax_receipt_delivery_status=Donation.TaxReceiptDeliveryStatus.FAILED,
+            ).count(),
+        }
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_HISTORY_VIEWED,
+            severity=AuditLog.Severity.LOW,
+            target_model="DonorAnalytics",
+            target_display="Donor giving analytics",
+            message="A donor viewed their giving analytics.",
+            metadata={"period_days": period_days},
+        )
+
+        return Response(
+            {
+                "message": "Donor analytics loaded successfully.",
+                "period_days": period_days,
+                "period_start": period_start.date().isoformat(),
+                "overview": {
+                    "successful_count": successful_count,
+                    "successful_amount": str(successful_summary["amount"] or 0),
+                    "average_amount": str(
+                        (successful_summary["amount"] or 0) / successful_count
+                        if successful_count
+                        else 0
+                    ),
+                    "refunded_amount": str(refunded_summary["amount"] or 0),
+                },
+                "monthly_trend": monthly_trend,
+                "donation_mix": donation_mix,
+                "top_destinations": top_destinations,
+                "giving_streak": {
+                    "current_months": current_streak,
+                    "best_months": best_streak,
+                    "active_months": len(giving_months),
+                },
+                "receipt_summary": receipt_summary,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class MyDonationExportAPIView(APIView):

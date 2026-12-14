@@ -82,6 +82,11 @@ class AppLocalizations {
       'my_help_requests': 'My help requests',
       'public_campaigns': 'Public campaigns',
       'donation_history': 'Donation history',
+      'donor_analytics': 'Giving analytics',
+      'refresh_analytics': 'Refresh giving analytics',
+      'donor_analytics_description':
+          'Understand your giving trends, consistency, destinations, and receipt delivery in one private view.',
+      'no_analytics_data': 'No analytics data yet.',
       'recurring_donations': 'Recurring donations',
       'public_ledger': 'Public ledger',
       'sign_out': 'Sign out',
@@ -251,6 +256,11 @@ class AppLocalizations {
       'my_help_requests': 'मेरी सहायता अर्ज़ियाँ',
       'public_campaigns': 'सार्वजनिक अभियान',
       'donation_history': 'दान इतिहास',
+      'donor_analytics': 'दान विश्लेषण',
+      'refresh_analytics': 'दान विश्लेषण रीफ्रेश करें',
+      'donor_analytics_description':
+          'एक निजी दृश्य में अपने दान की प्रवृत्ति, निरंतरता, गंतव्य और रसीद वितरण को समझें।',
+      'no_analytics_data': 'अभी तक कोई विश्लेषण डेटा नहीं है।',
       'recurring_donations': 'नियमित दान',
       'public_ledger': 'सार्वजनिक लेजर',
       'sign_out': 'साइन आउट',
