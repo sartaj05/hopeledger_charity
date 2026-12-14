@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `a2ac307 feat: add authenticated staging smoke gates`
+Latest roadmap feature commit: `95b4acd feat: add donor giving analytics`
 
 ## 1. Project purpose
 
@@ -289,6 +289,15 @@ separate verified feature commit and documentation commit.
 | 42 | Accessibility and language-coverage audit improvements | Done (`277427c`) |
 | 43 | Authenticated staging E2E tests and release smoke gates | Done (`a2ac307`) |
 
+### Candidate enhancement sequence
+
+| # | Candidate feature | Status |
+|---:|---|---|
+| 44 | Advanced donor analytics | Done (`95b4acd`) |
+| 45 | Expanded tax-receipt automation | Planned |
+| 46 | Charity impact dashboards | Planned |
+| 47 | Automated fraud-risk scoring | Planned |
+
 ## 5. Existing backend and web capabilities
 
 The existing Django/React platform already contains more functionality than the
@@ -508,6 +517,14 @@ Latest completed update validation for roadmap #43 with verification commits
 - `python manage.py check_production_readiness --allow-demo` remains
   intentionally failing until real S3, backup, HTTPS, SMTP, legal-contact,
   monitoring, MFA, and email-verification settings are supplied.
+
+Latest candidate #44 validation for commit `95b4acd`:
+
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- `python manage.py test apps.donations.tests_donor_analytics`: passed, 2 tests.
+- `flutter analyze --no-pub`: passed with no issues.
+- `flutter test --no-pub test/donor_analytics_models_test.dart`: passed.
 
 ## 9. Commit and update workflow
 
