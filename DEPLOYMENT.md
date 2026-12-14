@@ -226,6 +226,20 @@ Email delivery must be tested in staging; local development may leave the
 setting disabled, but the production readiness gate fails closed when it is
 off.
 
+### Email verification and recovery hardening
+
+Set `EMAIL_VERIFICATION_REQUIRED=True` in staging and production. Normal-user
+registration creates an active but unverified account and sends a signed
+verification link through `/api/accounts/email-verification/request/`; the
+client confirms it through `/api/accounts/email-verification/confirm/` before
+the user can log in. Responses remain generic for resend requests so account
+existence is not disclosed.
+
+Password-reset links remain single-use through Django's password token
+invalidating behavior, and password changes or resets blacklist all existing
+refresh tokens. Keep SMTP delivery configured and test both verification and
+recovery flows in staging before launch.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 
