@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `3f95d73 feat: add charity financial statements`
+Latest roadmap feature commit: `c702314 feat: add notification channel preferences`
 
 ## 1. Project purpose
 
@@ -310,7 +310,7 @@ separate verified feature commit and documentation commit.
 | 53 | Public charity impact report export | Done (`7b6f68e`) |
 | 54 | Advanced donor analytics exports and donor segments | Done (`d9ee77f`) |
 | 55 | Charity financial transparency statements | Done (`3f95d73`) |
-| 56 | Notification fallback channels and preference matrix | Planned |
+| 56 | Notification fallback channels and preference matrix | Done (`c702314`) |
 | 57 | Saved admin filters and operational search presets | Planned |
 | 58 | Incident console with runbooks and escalation tracking | Planned |
 
@@ -512,6 +512,17 @@ flutter build web
 Latest completed update validation for roadmap #43 with verification commits
 `21291b2` and `be432d0`:
 
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+
+Latest roadmap #56 validation for commit `c702314`:
+
+- `apps.notifications.tests_preferences`, `apps.notifications.tests`, and
+  `apps.notifications.tests_donor_center`: passed, 14 tests.
+- `python manage.py migrate`: applied `notifications.0007_notificationchannelpreference`.
+- In-app delivery is mandatory; push opt-outs are honored and fall back to the
+  in-app record. Email/SMS preferences are stored but require their external
+  providers and workers before they can deliver.
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
 

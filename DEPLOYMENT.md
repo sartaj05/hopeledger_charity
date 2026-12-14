@@ -164,6 +164,16 @@ narrative fields only after the charity passes the approved/verified/unblocked
 eligibility checks. Apply the charity financial-statement migration before
 using these endpoints in a deployed environment.
 
+### Notification fallback channels and preferences
+
+Users manage the matrix at `GET/PUT /api/notifications/preferences/`. Each
+notification type can have in-app, push, email, and SMS enabled state plus a
+fallback priority. In-app safety notifications cannot be disabled. Push
+delivery still requires a registered device and Firebase readiness; email and
+SMS preferences are configuration only until the corresponding SMTP or
+provider worker is enabled. When push is disabled or unavailable, the durable
+in-app notification remains available.
+
 ### Campaign impact updates and proofs
 
 Charity owners can publish milestone updates against active or completed
