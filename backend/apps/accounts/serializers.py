@@ -347,6 +347,14 @@ class PhoneOtpVerifySerializer(serializers.Serializer):
     code = serializers.RegexField(regex=r"^\d{6}$")
 
 
+class AdminMFARequestSerializer(serializers.Serializer):
+    purpose = serializers.CharField(required=False, max_length=80, allow_blank=True)
+
+
+class AdminMFAVerifySerializer(serializers.Serializer):
+    code = serializers.RegexField(regex=r"^\d{6}$")
+
+
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

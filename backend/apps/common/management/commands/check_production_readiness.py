@@ -52,6 +52,7 @@ class Command(BaseCommand):
         self._check_email(failures)
         self._check_contacts(failures)
         self._check_monitoring(failures)
+        self._check_admin_security(failures)
         self._check_payment_mode(failures, allow_demo=options["allow_demo"])
 
         self._report["ready"] = not failures
@@ -235,6 +236,16 @@ class Command(BaseCommand):
         else:
             self._record("monitoring", True, "structured logs and alert routing configured")
             self._write(self.style.SUCCESS("monitoring: structured logs and alert routing configured"))
+
+    def _check_admin_security(self, failures):
+        ready = bool(getattr(settings, "ADMIN_STEP_UP_REQUIRED", False))
+        message = "admin step-up MFA required" if ready else "admin step-up MFA is disabled"
+        self._record("admin_security", ready, message)
+        if not ready:
+            failures.append("admin step-up MFA is disabled")
+            self._write(self.style.ERROR("admin security: step-up MFA disabled"))
+        else:
+            self._write(self.style.SUCCESS("admin security: step-up MFA required"))
 
     def _check_payment_mode(self, failures, *, allow_demo):
         payment_failures = []

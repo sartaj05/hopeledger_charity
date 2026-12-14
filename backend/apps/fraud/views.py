@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
-from apps.common.permissions import IsSuperAdmin
+from apps.common.permissions import IsAdminStepUp, IsSuperAdmin
 from apps.fraud.models import FraudAlert, FraudAppeal, FraudCaseNote, FraudRule
 from apps.fraud.serializers import (
     FraudAlertDetailSerializer,
@@ -296,7 +296,7 @@ class FraudRuleListAPIView(generics.ListAPIView):
 
 class FraudRuleDetailAPIView(generics.RetrieveUpdateAPIView):
     serializer_class = FraudRuleSerializer
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [IsSuperAdmin, IsAdminStepUp]
     queryset = FraudRule.objects.select_related("updated_by").all()
 
     def perform_update(self, serializer):

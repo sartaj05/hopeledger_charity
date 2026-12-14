@@ -16,6 +16,7 @@ from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.common.permissions import (
     IsCharityUser,
+    IsAdminStepUp,
     IsNormalUser,
     IsSuperAdmin,
     IsVerificationOfficerOrSuperAdmin,
@@ -543,7 +544,7 @@ class CharityFCRAControlAPIView(APIView):
 
 
 class ApproveCharityAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    permission_classes = [IsAdminStepUp]
 
     def post(self, request, pk):
         serializer = CharityApprovalSerializer(data=request.data)
@@ -623,7 +624,7 @@ class ApproveCharityAPIView(APIView):
 
 
 class RejectCharityAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    permission_classes = [IsAdminStepUp]
 
     def post(self, request, pk):
         serializer = CharityRejectionSerializer(data=request.data)
@@ -1220,7 +1221,7 @@ class PendingCampaignListAPIView(generics.ListAPIView):
 
 
 class ApproveCampaignAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    permission_classes = [IsAdminStepUp]
 
     def post(self, request, pk):
         campaign = generics.get_object_or_404(
@@ -1286,7 +1287,7 @@ class ApproveCampaignAPIView(APIView):
 
 
 class RejectCampaignAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    permission_classes = [IsAdminStepUp]
 
     def post(self, request, pk):
         campaign = generics.get_object_or_404(

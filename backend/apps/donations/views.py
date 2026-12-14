@@ -21,7 +21,7 @@ from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory, force_authenticate
 from rest_framework.views import APIView
 
-from apps.common.permissions import IsCharityUser, IsNormalUser, IsSuperAdmin
+from apps.common.permissions import IsAdminStepUp, IsCharityUser, IsNormalUser, IsSuperAdmin
 from apps.common.pagination import PlatformPageNumberPagination
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
@@ -1188,7 +1188,7 @@ class AdminRefundRequestListAPIView(APIView):
 
 
 class AdminRefundRequestDecisionAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [IsSuperAdmin, IsAdminStepUp]
 
     def post(self, request, pk):
         refund_request = generics.get_object_or_404(

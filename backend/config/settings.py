@@ -302,6 +302,7 @@ REST_FRAMEWORK = {
         "submission": "10/hour",
         "upload": "20/hour",
         "support": "10/hour",
+        "admin_mfa": "3/minute",
     },
 }
 
@@ -435,6 +436,10 @@ PAYMENT_OPERATING_MODE = config(
     "PAYMENT_OPERATING_MODE",
     default=PAYMENT_MODE_CHARITY_MERCHANT if DEBUG else PAYMENT_MODE_DEMO_ONLY,
 ).strip().upper()
+ADMIN_STEP_UP_REQUIRED = env_bool(
+    "ADMIN_STEP_UP_REQUIRED",
+    default=not DEBUG,
+)
 if PAYMENT_OPERATING_MODE not in PAYMENT_OPERATING_MODES:
     raise ImproperlyConfigured(
         "PAYMENT_OPERATING_MODE must be one of: "

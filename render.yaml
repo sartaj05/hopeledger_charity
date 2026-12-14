@@ -54,6 +54,8 @@ services:
         sync: false
       - key: PAYMENT_AGGREGATOR_AUTHORIZATION_REFERENCE
         sync: false
+      - key: ADMIN_STEP_UP_REQUIRED
+        value: "True"
       - key: PUSH_NOTIFICATIONS_ENABLED
         sync: false
       - key: FCM_PROJECT_ID
@@ -173,6 +175,8 @@ services:
         sync: false
       - key: PAYMENT_AGGREGATOR_AUTHORIZATION_REFERENCE
         sync: false
+      - key: ADMIN_STEP_UP_REQUIRED
+        value: "True"
       - key: PUSH_NOTIFICATIONS_ENABLED
         sync: false
       - key: FCM_PROJECT_ID

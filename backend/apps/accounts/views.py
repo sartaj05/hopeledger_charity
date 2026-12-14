@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.contrib.auth.hashers import check_password, make_password
 from django.conf import settings
 import secrets
+import hashlib
 
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
@@ -24,11 +25,18 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
-from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
+from apps.common.permissions import IsAdminStepUp, IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
 from apps.notifications.models import Notification
 from apps.notifications.services import create_notification, notify_superadmins
 
-from .models import DataRightsRequest, LegalDocument, PhoneVerificationCode, User
+from .models import (
+    AdminMFAChallenge,
+    AdminStepUpToken,
+    DataRightsRequest,
+    LegalDocument,
+    PhoneVerificationCode,
+    User,
+)
 from .retention import build_retention_report, run_retention_cleanup
 from .serializers import (
     LoginSerializer,
@@ -38,6 +46,8 @@ from .serializers import (
     PhoneOtpRequestSerializer,
     PhoneOtpVerifySerializer,
     RegisterSerializer,
+    AdminMFARequestSerializer,
+    AdminMFAVerifySerializer,
     SuperAdminUserDetailSerializer,
     SuperAdminUserListSerializer,
     CharityRegistrationTrackSerializer,
@@ -392,6 +402,110 @@ class PhoneOtpVerifyAPIView(generics.GenericAPIView):
         request.user.phone_verified = True
         request.user.save(update_fields=["phone_verified", "updated_at"])
         return Response({"message": "Mobile number verified successfully."}, status=status.HTTP_200_OK)
+
+
+class AdminMFARequestAPIView(generics.GenericAPIView):
+    serializer_class = AdminMFARequestSerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    throttle_scope = "admin_mfa"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        AdminMFAChallenge.objects.filter(
+            user=request.user,
+            verified_at__isnull=True,
+        ).update(expires_at=timezone.now())
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        challenge = AdminMFAChallenge.objects.create(
+            user=request.user,
+            code_hash=make_password(code),
+            expires_at=timezone.now() + timedelta(minutes=10),
+        )
+        try:
+            send_mail(
+                subject="HopeLedger admin verification code",
+                message=(
+                    "Your HopeLedger admin verification code is "
+                    f"{code}. It expires in 10 minutes."
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[request.user.email],
+                fail_silently=False,
+            )
+        except Exception:
+            challenge.delete()
+            return Response(
+                {"detail": "The admin verification code could not be delivered."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        create_audit_log(
+            request=request,
+            actor=request.user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message="An admin MFA step-up code was requested.",
+            metadata={
+                "event": "ADMIN_MFA_REQUESTED",
+                "purpose": serializer.validated_data.get("purpose", ""),
+            },
+        )
+        response = {
+            "message": "A verification code has been sent to the admin email address.",
+            "expires_in": 600,
+        }
+        if settings.DEBUG:
+            response["debug_code"] = code
+        return Response(response, status=status.HTTP_200_OK)
+
+
+class AdminMFAVerifyAPIView(generics.GenericAPIView):
+    serializer_class = AdminMFAVerifySerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    throttle_scope = "admin_mfa"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        challenge = AdminMFAChallenge.objects.filter(
+            user=request.user,
+            verified_at__isnull=True,
+        ).first()
+        if not challenge or challenge.expires_at <= timezone.now() or challenge.attempts >= 5:
+            raise serializers.ValidationError({"code": "This admin verification code is expired or invalid."})
+
+        if not check_password(serializer.validated_data["code"], challenge.code_hash):
+            challenge.attempts += 1
+            challenge.save(update_fields=["attempts"])
+            raise serializers.ValidationError({"code": "The admin verification code is incorrect."})
+
+        now = timezone.now()
+        challenge.verified_at = now
+        challenge.save(update_fields=["verified_at"])
+        raw_token = secrets.token_urlsafe(32)
+        AdminStepUpToken.objects.create(
+            user=request.user,
+            token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            expires_at=now + timedelta(minutes=15),
+        )
+        create_audit_log(
+            request=request,
+            actor=request.user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message="Admin MFA step-up verification succeeded.",
+            metadata={"event": "ADMIN_MFA_VERIFIED"},
+        )
+        return Response(
+            {
+                "message": "Admin verification succeeded.",
+                "step_up_token": raw_token,
+                "expires_in": 900,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class LogoutAPIView(APIView):
@@ -812,7 +926,7 @@ class PendingCharityAccountsAPIView(APIView):
 
 
 class ApproveCharityAccountAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    permission_classes = [IsAdminStepUp]
 
     def post(self, request, user_id):
         from apps.charities.models import CharityOrganization
@@ -928,7 +1042,7 @@ class ApproveCharityAccountAPIView(APIView):
 
 
 class RejectCharityAccountAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    permission_classes = [IsAdminStepUp]
 
     def post(self, request, user_id):
         from apps.charities.models import CharityOrganization
@@ -1266,7 +1380,7 @@ class SuperAdminUserDetailAPIView(generics.RetrieveAPIView):
 
 
 class SuperAdminBlockUserAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [IsSuperAdmin, IsAdminStepUp]
 
     def post(self, request, pk):
         user = get_object_or_404(User, pk=pk)
@@ -1336,7 +1450,7 @@ class SuperAdminBlockUserAPIView(APIView):
 
 
 class SuperAdminUnblockUserAPIView(APIView):
-    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+    permission_classes = [IsSuperAdmin, IsAdminStepUp]
 
     def post(self, request, pk):
         user = get_object_or_404(User, pk=pk)
