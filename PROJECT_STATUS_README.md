@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `7b6f68e feat: add public impact report export`
+Latest roadmap feature commit: `d9ee77f feat: add donor analytics exports and segments`
 
 ## 1. Project purpose
 
@@ -308,7 +308,7 @@ separate verified feature commit and documentation commit.
 | 51 | Fraud-profile appeals and donor notifications | Done (`c8ef9ee`) |
 | 52 | Tax-receipt reconciliation, resend, and failure dashboard | Done (`dfe707b`) |
 | 53 | Public charity impact report export | Done (`7b6f68e`) |
-| 54 | Advanced donor analytics exports and donor segments | Planned |
+| 54 | Advanced donor analytics exports and donor segments | Done (`d9ee77f`) |
 | 55 | Charity financial transparency statements | Planned |
 | 56 | Notification fallback channels and preference matrix | Planned |
 | 57 | Saved admin filters and operational search presets | Planned |
@@ -512,6 +512,16 @@ flutter build web
 Latest completed update validation for roadmap #43 with verification commits
 `21291b2` and `be432d0`:
 
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+
+Latest roadmap #54 validation for commit `d9ee77f`:
+
+- `apps.donations.tests_donor_analytics`: passed, 3 tests.
+- `GET /api/donations/my/analytics/` now includes explainable donor segments;
+  `GET /api/donations/my/analytics/export.csv` exports the selected period.
+- Export access remains restricted to the authenticated normal user owning the
+  donation history.
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
 - `python manage.py migrate`: applied the six pending local migrations.

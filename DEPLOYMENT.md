@@ -144,6 +144,15 @@ donor identities, private expense-proof files, or unapproved charity data.
 Keep the endpoint behind the same public charity eligibility checks when adding
 new clients or caching layers.
 
+### Donor analytics segments and exports
+
+Authenticated normal users can view their analytics at
+`GET /api/donations/my/analytics/` and export a selected 30-, 90-, or 365-day
+period at `GET /api/donations/my/analytics/export.csv?days=365`. The response
+includes explainable segments such as new, repeat, high-value, recurring, and
+recently active donor status. The export contains aggregate, monthly,
+destination, and segment rows and never accepts another user's donor ID.
+
 ### Campaign impact updates and proofs
 
 Charity owners can publish milestone updates against active or completed
