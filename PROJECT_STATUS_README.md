@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `d9ee77f feat: add donor analytics exports and segments`
+Latest roadmap feature commit: `3f95d73 feat: add charity financial statements`
 
 ## 1. Project purpose
 
@@ -309,7 +309,7 @@ separate verified feature commit and documentation commit.
 | 52 | Tax-receipt reconciliation, resend, and failure dashboard | Done (`dfe707b`) |
 | 53 | Public charity impact report export | Done (`7b6f68e`) |
 | 54 | Advanced donor analytics exports and donor segments | Done (`d9ee77f`) |
-| 55 | Charity financial transparency statements | Planned |
+| 55 | Charity financial transparency statements | Done (`3f95d73`) |
 | 56 | Notification fallback channels and preference matrix | Planned |
 | 57 | Saved admin filters and operational search presets | Planned |
 | 58 | Incident console with runbooks and escalation tracking | Planned |
@@ -522,6 +522,17 @@ Latest roadmap #54 validation for commit `d9ee77f`:
   `GET /api/donations/my/analytics/export.csv` exports the selected period.
 - Export access remains restricted to the authenticated normal user owning the
   donation history.
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+
+Latest roadmap #55 validation for commit `3f95d73`:
+
+- `apps.charities.tests_financial_statements`,
+  `apps.charities.tests_impact_export`, and
+  `apps.charities.tests_impact_dashboard`: passed, 5 tests.
+- `python manage.py migrate`: applied `charities.0014_charityfinancialstatement`.
+- Public responses include only published aggregate amounts and narrative; the
+  endpoint is restricted to approved, verified, unblocked charities.
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
 - `python manage.py migrate`: applied the six pending local migrations.

@@ -153,6 +153,17 @@ includes explainable segments such as new, repeat, high-value, recurring, and
 recently active donor status. The export contains aggregate, monthly,
 destination, and segment rows and never accepts another user's donor ID.
 
+### Charity financial transparency statements
+
+Charity users create and manage statements at
+`/api/charities/financial-statements/` and publish one explicitly at
+`/api/charities/financial-statements/<id>/publish/`. Public readers can list
+published statements at `/api/charities/<id>/financial-statements/`; the API
+returns aggregate received, spent, closing-balance, financial-year, and
+narrative fields only after the charity passes the approved/verified/unblocked
+eligibility checks. Apply the charity financial-statement migration before
+using these endpoints in a deployed environment.
+
 ### Campaign impact updates and proofs
 
 Charity owners can publish milestone updates against active or completed
