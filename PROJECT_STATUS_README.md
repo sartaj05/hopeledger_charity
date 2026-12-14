@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `06e05f8 feat: automate fraud risk scans`
+Latest roadmap feature commit: `8ef0fe8 feat: add composite donor risk holds`
 
 ## 1. Project purpose
 
@@ -297,6 +297,7 @@ separate verified feature commit and documentation commit.
 | 45 | Expanded tax-receipt automation | Done (`2c96a3e`) |
 | 46 | Charity impact dashboards | Done (`2e91867`) |
 | 47 | Automated fraud-risk scoring | Done (`06e05f8`) |
+| 48 | Composite donor risk profiles and settlement holds | Done (`8ef0fe8`) |
 
 ## 5. Existing backend and web capabilities
 
@@ -549,6 +550,17 @@ Latest candidate #47 validation for commit `06e05f8`:
 - Automated fraud, existing risk-scoring, and scheduler tests: passed, 5 tests.
 - `scan_fraud_risk` is bounded to 500 records and a 720-hour lookback, supports
   `--dry-run`, and is idempotent for open/reviewed alerts.
+
+Latest candidate #48 validation for commit `8ef0fe8`:
+
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- Composite risk, payment-confirmation, payout-hold, fraud-control, and payout
+  tests: passed, 11 tests.
+- `flutter analyze --no-pub`: passed with no issues.
+- `flutter test --no-pub test/admin_fraud_risk_profiles_test.dart`: passed.
+- Flutter SuperAdmin risk profiles expose active settlement holds and require a
+  reviewer action to release or confirm each hold.
 
 ## 9. Commit and update workflow
 

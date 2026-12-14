@@ -217,6 +217,21 @@ monitor the resulting fraud alert queue for reviewer action. Manual
 `POST /api/fraud/scan/` remains available for SuperAdmins and uses the same
 idempotent scanner logic.
 
+Every confirmed successful payment is also scored immediately before the
+payment flow returns. Active/reviewed alert signals are combined into a durable
+donor profile; scores of 80 or higher create a settlement hold for the affected
+donation. The protected SuperAdmin endpoints are:
+
+- `GET /api/fraud/risk-profiles/` for searchable/filterable composite profiles.
+- `GET /api/fraud/risk-profiles/<id>/` for one donor profile.
+- `POST /api/fraud/settlement-holds/<id>/review/` with `RELEASE` or `CONFIRM`
+  and a reviewer note. This action requires the configured admin MFA step-up.
+
+The charity payout ledger reports blocked rows as `FRAUD_HOLD`; a released hold
+is not silently reopened by a later scheduled scan. Keep risk-profile and hold
+records in backups and review them under the same retention and audit policy as
+fraud alerts and settlement records.
+
 ### Structured error monitoring and alert routing
 
 Production should set `LOG_FORMAT=json` and keep `LOG_LEVEL=INFO` or a more
