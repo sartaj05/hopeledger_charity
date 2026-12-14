@@ -1,5 +1,7 @@
 import hmac
 import hashlib
+import json
+import re
 import uuid
 from datetime import timedelta
 
@@ -21,6 +23,39 @@ from .models import (
     RecurringDonation,
 )
 from .tax_compliance import ensure_tax_compliance_record
+
+
+IDEMPOTENCY_KEY_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
+
+
+def checkout_idempotency_data(request):
+    raw_key = str(request.headers.get("Idempotency-Key", "")).strip()
+    if not raw_key:
+        return None
+    if not IDEMPOTENCY_KEY_PATTERN.fullmatch(raw_key):
+        raise ValueError("Idempotency-Key must contain 8 to 128 safe characters.")
+
+    request_data = request.data
+    if hasattr(request_data, "lists"):
+        payload = {
+            key: values if len(values) > 1 else values[0]
+            for key, values in request_data.lists()
+        }
+    else:
+        payload = dict(request_data)
+    fingerprint = hashlib.sha256(
+        json.dumps(
+            payload,
+            sort_keys=True,
+            separators=(",", ":"),
+            default=str,
+        ).encode("utf-8")
+    ).hexdigest()
+    return {
+        "raw_key": raw_key,
+        "key_hash": hashlib.sha256(raw_key.encode("utf-8")).hexdigest(),
+        "fingerprint": fingerprint,
+    }
 
 
 def get_razorpay_client():

@@ -9,6 +9,7 @@ from apps.accounts.models import User
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.help_requests.models import HelpRequest
 from .services import (
+    checkout_idempotency_data,
     create_pending_donation,
     create_pending_recurring_donation,
     issue_tax_receipt_if_eligible,
@@ -512,6 +513,10 @@ class RazorpayOrderCreateSerializer(DonationCreateSerializer):
     def create(self, validated_data):
         request = self.context["request"]
         fcra_declaration = validated_data.pop("fcra_declaration", "").strip()
+        idempotency = checkout_idempotency_data(request)
+        if idempotency:
+            validated_data["checkout_idempotency_key_hash"] = idempotency["key_hash"]
+            validated_data["checkout_request_fingerprint"] = idempotency["fingerprint"]
 
         donation = create_pending_donation(
             user=request.user,

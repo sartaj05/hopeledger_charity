@@ -5,7 +5,7 @@ import hmac
 from datetime import date
 from io import BytesIO
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
 from django.http import HttpResponse
 from django.utils import timezone
@@ -85,6 +85,7 @@ from .serializers import (
 
 from .services import (
     amount_to_paise,
+    checkout_idempotency_data,
     create_razorpay_order_for_donation,
     create_razorpay_subscription_for_recurring,
     mark_donation_failed_after_payment,
@@ -105,22 +106,24 @@ from .reconciliation import build_settlement_reconciliation
 from .payouts import build_charity_payout_ledger
 
 
-def razorpay_order_response(*, message, order, donation, response_status):
-    return Response(
-        {
-            "message": message,
-            "key_id": settings.RAZORPAY_KEY_ID,
-            "order": {
-                "id": order.get("id"),
-                "amount": order.get("amount"),
-                "currency": order.get("currency"),
-                "receipt": order.get("receipt"),
-                "status": order.get("status"),
-            },
-            "donation": DonationRecordSerializer(donation).data,
+def razorpay_order_response(
+    *, message, order, donation, response_status, idempotency_key=None
+):
+    payload = {
+        "message": message,
+        "key_id": settings.RAZORPAY_KEY_ID,
+        "order": {
+            "id": order.get("id"),
+            "amount": order.get("amount"),
+            "currency": order.get("currency"),
+            "receipt": order.get("receipt"),
+            "status": order.get("status"),
         },
-        status=response_status,
-    )
+        "donation": DonationRecordSerializer(donation).data,
+    }
+    if idempotency_key:
+        payload["idempotency_key"] = idempotency_key
+    return Response(payload, status=response_status)
 
 
 def fcra_verification_queryset_for(request):
@@ -1789,7 +1792,48 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
     serializer_class = RazorpayOrderCreateSerializer
     permission_classes = [permissions.IsAuthenticated]
 
+    def _replay_existing_checkout(self, request, existing, idempotency):
+        if existing.checkout_request_fingerprint != idempotency["fingerprint"]:
+            return Response(
+                {"message": "This Idempotency-Key was already used with different checkout data."},
+                status=status.HTTP_409_CONFLICT,
+            )
+
+        transaction_obj = getattr(existing, "transaction", None)
+        if transaction_obj and transaction_obj.gateway_order_id:
+            return razorpay_order_response(
+                message="The existing Razorpay order was returned for this checkout retry.",
+                order=transaction_obj.raw_response or {
+                    "id": transaction_obj.gateway_order_id,
+                    "status": "created",
+                },
+                donation=existing,
+                response_status=status.HTTP_200_OK,
+                idempotency_key=idempotency["raw_key"],
+            )
+
+        return Response(
+            {
+                "message": "The previous checkout attempt did not create a reusable payment order. Use a new Idempotency-Key.",
+                "donation": DonationRecordSerializer(existing).data,
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+
     def create(self, request, *args, **kwargs):
+        try:
+            idempotency = checkout_idempotency_data(request)
+        except ValueError as error:
+            return Response({"message": str(error)}, status=status.HTTP_400_BAD_REQUEST)
+
+        if idempotency:
+            existing = Donation.objects.filter(
+                donor=request.user,
+                checkout_idempotency_key_hash=idempotency["key_hash"],
+            ).first()
+            if existing:
+                return self._replay_existing_checkout(request, existing, idempotency)
+
         capabilities = payment_capabilities()
         donation_type = request.data.get("donation_type", "")
         if donation_type not in capabilities["supported_one_time_types"]:
@@ -1816,7 +1860,17 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
             )
             raise
 
-        donation = serializer.save()
+        try:
+            donation = serializer.save()
+        except IntegrityError:
+            if idempotency:
+                existing = Donation.objects.filter(
+                    donor=request.user,
+                    checkout_idempotency_key_hash=idempotency["key_hash"],
+                ).first()
+                if existing:
+                    return self._replay_existing_checkout(request, existing, idempotency)
+            raise
         if donation.donor_source_classification == Donation.SourceClassification.FOREIGN:
             create_audit_log(
                 request=request,
@@ -1905,6 +1959,7 @@ class RazorpayOrderCreateAPIView(generics.CreateAPIView):
             order=order,
             donation=donation,
             response_status=status.HTTP_201_CREATED,
+            idempotency_key=idempotency["raw_key"] if idempotency else None,
         )
 
 

@@ -106,6 +106,19 @@ class Donation(TimeStampedModel):
         editable=False,
     )
 
+    checkout_idempotency_key_hash = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        editable=False,
+    )
+    checkout_request_fingerprint = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        editable=False,
+    )
+
     status = models.CharField(
         max_length=20,
         choices=DonationStatus.choices,
@@ -135,6 +148,13 @@ class Donation(TimeStampedModel):
             models.Index(fields=["donor", "created_at"]),
             models.Index(fields=["charity", "created_at"]),
             models.Index(fields=["campaign", "created_at"]),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["donor", "checkout_idempotency_key_hash"],
+                condition=models.Q(checkout_idempotency_key_hash__gt=""),
+                name="unique_donor_checkout_idempotency_key",
+            ),
         ]
 
     def __str__(self):
