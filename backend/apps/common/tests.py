@@ -6,6 +6,14 @@ from django.test import TestCase, override_settings
 
 
 class OperationalReadinessTests(TestCase):
+    @override_settings(PAYMENT_OPERATING_MODE="DEMO_ONLY")
+    def test_demo_readiness_checks_database_migrations_and_payment_mode(self):
+        output = StringIO()
+
+        call_command("check_demo_readiness", stdout=output)
+
+        self.assertIn("Demo readiness checks passed.", output.getvalue())
+
     @override_settings(DEBUG=False, USE_S3=True)
     @patch(
         "apps.common.management.commands.check_operational_readiness.default_storage.exists",
