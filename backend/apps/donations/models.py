@@ -616,6 +616,76 @@ class RazorpayWebhookEvent(TimeStampedModel):
         return f"{self.event_name} - {self.event_id}"
 
 
+class PaymentReconciliationAlert(TimeStampedModel):
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        ACKNOWLEDGED = "ACKNOWLEDGED", "Acknowledged"
+        RESOLVED = "RESOLVED", "Resolved"
+
+    class Severity(models.TextChoices):
+        LOW = "LOW", "Low"
+        MEDIUM = "MEDIUM", "Medium"
+        HIGH = "HIGH", "High"
+        CRITICAL = "CRITICAL", "Critical"
+
+    donation_transaction = models.ForeignKey(
+        DonationTransaction,
+        on_delete=models.PROTECT,
+        related_name="reconciliation_alerts",
+        null=True,
+        blank=True,
+    )
+    donation = models.ForeignKey(
+        Donation,
+        on_delete=models.PROTECT,
+        related_name="reconciliation_alerts",
+    )
+    alert_key = models.CharField(max_length=180, unique=True)
+    issue_code = models.CharField(max_length=80, db_index=True)
+    severity = models.CharField(
+        max_length=20,
+        choices=Severity.choices,
+        default=Severity.MEDIUM,
+        db_index=True,
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+        db_index=True,
+    )
+    details = models.JSONField(default=dict, blank=True)
+    review_note = models.TextField(blank=True, default="")
+    first_seen_at = models.DateTimeField(default=timezone.now)
+    last_seen_at = models.DateTimeField(default=timezone.now, db_index=True)
+    acknowledged_at = models.DateTimeField(null=True, blank=True)
+    acknowledged_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reconciliation_alerts_acknowledged",
+    )
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reconciliation_alerts_resolved",
+    )
+
+    class Meta:
+        ordering = ["-last_seen_at", "-created_at"]
+        indexes = [
+            models.Index(fields=["status", "severity", "last_seen_at"]),
+            models.Index(fields=["donation_transaction", "issue_code"]),
+        ]
+
+    def __str__(self):
+        return f"{self.issue_code} for {self.donation.transaction_id}"
+
+
 class PublicLedgerEntry(TimeStampedModel):
     donation = models.OneToOneField(
         Donation,

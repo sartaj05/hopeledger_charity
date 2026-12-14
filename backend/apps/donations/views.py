@@ -38,6 +38,7 @@ from .models import (
     RecurringDonation,
     TaxComplianceRecord,
     FCRADonorVerification,
+    PaymentReconciliationAlert,
 )
 from .serializers import (
     DonationCreateSerializer,
@@ -1575,6 +1576,128 @@ class SettlementReconciliationAPIView(APIView):
             metadata={"record_count": report["summary"]["records"], "exceptions": report["summary"]["exceptions"]},
         )
         return Response(report, status=status.HTTP_200_OK)
+
+
+def payment_reconciliation_alert_data(alert):
+    return {
+        "id": alert.id,
+        "alert_key": alert.alert_key,
+        "issue_code": alert.issue_code,
+        "severity": alert.severity,
+        "status": alert.status,
+        "details": alert.details,
+        "review_note": alert.review_note,
+        "donation_id": alert.donation_id,
+        "transaction_id": alert.donation.transaction_id,
+        "first_seen_at": alert.first_seen_at,
+        "last_seen_at": alert.last_seen_at,
+        "acknowledged_at": alert.acknowledged_at,
+        "acknowledged_by": alert.acknowledged_by_id,
+        "resolved_at": alert.resolved_at,
+        "resolved_by": alert.resolved_by_id,
+    }
+
+
+class PaymentReconciliationAlertListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        try:
+            limit = max(1, min(int(request.query_params.get("limit", 100)), 200))
+        except (TypeError, ValueError):
+            limit = 100
+        alerts = PaymentReconciliationAlert.objects.select_related(
+            "donation",
+            "donation_transaction",
+            "acknowledged_by",
+            "resolved_by",
+        )
+        status_filter = request.query_params.get("status", "").strip().upper()
+        issue_code = request.query_params.get("issue_code", "").strip()
+        if status_filter:
+            alerts = alerts.filter(status=status_filter)
+        if issue_code:
+            alerts = alerts.filter(issue_code=issue_code)
+        alerts = list(alerts[:limit])
+        summary = {
+            "open": PaymentReconciliationAlert.objects.filter(
+                status=PaymentReconciliationAlert.Status.OPEN
+            ).count(),
+            "acknowledged": PaymentReconciliationAlert.objects.filter(
+                status=PaymentReconciliationAlert.Status.ACKNOWLEDGED
+            ).count(),
+            "resolved": PaymentReconciliationAlert.objects.filter(
+                status=PaymentReconciliationAlert.Status.RESOLVED
+            ).count(),
+            "critical_open": PaymentReconciliationAlert.objects.filter(
+                status=PaymentReconciliationAlert.Status.OPEN,
+                severity=PaymentReconciliationAlert.Severity.CRITICAL,
+            ).count(),
+        }
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            target_model="PaymentReconciliationAlert",
+            target_display="Payment reconciliation alerts",
+            message="Payment reconciliation alerts were viewed.",
+            metadata={"record_count": len(alerts), "status": status_filter, "issue_code": issue_code},
+        )
+        return Response(
+            {
+                "summary": summary,
+                "results": [payment_reconciliation_alert_data(alert) for alert in alerts],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class PaymentReconciliationAlertUpdateAPIView(APIView):
+    permission_classes = [IsSuperAdmin, IsAdminStepUp]
+
+    def patch(self, request, pk):
+        alert = generics.get_object_or_404(PaymentReconciliationAlert, pk=pk)
+        next_status = str(request.data.get("status", "")).strip().upper()
+        if next_status not in {
+            PaymentReconciliationAlert.Status.OPEN,
+            PaymentReconciliationAlert.Status.ACKNOWLEDGED,
+            PaymentReconciliationAlert.Status.RESOLVED,
+        }:
+            return Response(
+                {"detail": "status must be OPEN, ACKNOWLEDGED, or RESOLVED."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        now = timezone.now()
+        alert.status = next_status
+        alert.review_note = str(request.data.get("review_note", alert.review_note)).strip()
+        update_fields = ["status", "review_note", "updated_at"]
+        if next_status == PaymentReconciliationAlert.Status.ACKNOWLEDGED:
+            alert.acknowledged_at = now
+            alert.acknowledged_by = request.user
+            update_fields.extend(["acknowledged_at", "acknowledged_by"])
+        elif next_status == PaymentReconciliationAlert.Status.RESOLVED:
+            alert.resolved_at = now
+            alert.resolved_by = request.user
+            update_fields.extend(["resolved_at", "resolved_by"])
+        else:
+            alert.acknowledged_at = None
+            alert.acknowledged_by = None
+            alert.resolved_at = None
+            alert.resolved_by = None
+            update_fields.extend(
+                ["acknowledged_at", "acknowledged_by", "resolved_at", "resolved_by"]
+            )
+        alert.save(update_fields=update_fields)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            target=alert,
+            message=f"Payment reconciliation alert {alert.id} was marked {next_status}.",
+            metadata={"alert_id": alert.id, "status": next_status},
+        )
+        return Response(payment_reconciliation_alert_data(alert), status=status.HTTP_200_OK)
 
 
 class SuperAdminDonationExportAPIView(APIView):
