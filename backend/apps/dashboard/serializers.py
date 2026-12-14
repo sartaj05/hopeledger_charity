@@ -1,5 +1,98 @@
 from rest_framework import serializers
 
+from .models import Incident, IncidentEscalation
+
+
+class IncidentSerializer(serializers.ModelSerializer):
+    owner_email = serializers.EmailField(source="owner.email", read_only=True)
+    severity_label = serializers.CharField(source="get_severity_display", read_only=True)
+    status_label = serializers.CharField(source="get_status_display", read_only=True)
+    escalation_count = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Incident
+        fields = (
+            "id",
+            "incident_key",
+            "title",
+            "summary",
+            "severity",
+            "severity_label",
+            "status",
+            "status_label",
+            "runbook_url",
+            "runbook_steps",
+            "owner",
+            "owner_email",
+            "detected_at",
+            "acknowledged_at",
+            "resolved_at",
+            "resolution_note",
+            "escalation_count",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "owner",
+            "owner_email",
+            "severity_label",
+            "status_label",
+            "detected_at",
+            "acknowledged_at",
+            "resolved_at",
+            "escalation_count",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_escalation_count(self, obj):
+        return obj.escalations.count()
+
+    def validate_runbook_steps(self, value):
+        if not isinstance(value, list) or len(value) > 20:
+            raise serializers.ValidationError("Runbook steps must be a list of at most 20 items.")
+        if any(not isinstance(step, str) or len(step) > 500 for step in value):
+            raise serializers.ValidationError("Each runbook step must be a short string.")
+        return value
+
+
+class IncidentEscalationSerializer(serializers.ModelSerializer):
+    escalated_by_email = serializers.EmailField(
+        source="escalated_by.email", read_only=True
+    )
+    channel_label = serializers.CharField(source="get_channel_display", read_only=True)
+
+    class Meta:
+        model = IncidentEscalation
+        fields = (
+            "id",
+            "incident",
+            "level",
+            "channel",
+            "channel_label",
+            "target",
+            "note",
+            "escalated_by",
+            "escalated_by_email",
+            "escalated_at",
+            "created_at",
+        )
+        read_only_fields = (
+            "id",
+            "incident",
+            "escalated_by",
+            "escalated_by_email",
+            "channel_label",
+            "escalated_at",
+            "created_at",
+        )
+
+    def validate_level(self, value):
+        if not 1 <= value <= 5:
+            raise serializers.ValidationError("Escalation level must be between 1 and 5.")
+        return value
+
 
 class DashboardOverviewSerializer(serializers.Serializer):
     total_users = serializers.IntegerField()

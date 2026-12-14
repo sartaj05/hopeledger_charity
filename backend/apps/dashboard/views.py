@@ -11,7 +11,7 @@ from django.core.management.base import CommandError
 from django.db.models.functions import TruncDate, TruncMonth
 from django.utils import timezone
 
-from rest_framework import permissions, status
+from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -26,6 +26,8 @@ from apps.donations.models import Donation
 from apps.help_requests.models import HelpRequest
 from apps.notifications.models import PushDelivery
 from apps.notifications.push import get_push_configuration_errors
+from .models import Incident, IncidentEscalation
+from .serializers import IncidentEscalationSerializer, IncidentSerializer
 from .reporting import (
     REPORT_TYPES,
     build_advanced_report,
@@ -1235,5 +1237,86 @@ class OperationalHealthAPIView(APIView):
                 "alerts": alerts,
             },
             status=status.HTTP_200_OK,
+        )
+
+
+class IncidentListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = IncidentSerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def get_queryset(self):
+        queryset = Incident.objects.select_related("owner")
+        incident_status = self.request.query_params.get("status", "").strip()
+        severity = self.request.query_params.get("severity", "").strip()
+        if incident_status:
+            queryset = queryset.filter(status=incident_status)
+        if severity:
+            queryset = queryset.filter(severity=severity)
+        return queryset
+
+    def perform_create(self, serializer):
+        incident = serializer.save(owner=self.request.user)
+        create_audit_log(
+            request=self.request,
+            target=incident,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Incident {incident.incident_key} was opened.",
+            metadata={
+                "incident_id": incident.id,
+                "incident_key": incident.incident_key,
+                "severity": incident.severity,
+            },
+        )
+
+
+class IncidentDetailAPIView(generics.RetrieveUpdateAPIView):
+    serializer_class = IncidentSerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    queryset = Incident.objects.select_related("owner")
+
+    def perform_update(self, serializer):
+        incident = serializer.save()
+        create_audit_log(
+            request=self.request,
+            target=incident,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Incident {incident.incident_key} was updated.",
+            metadata={
+                "incident_id": incident.id,
+                "status": incident.status,
+                "severity": incident.severity,
+            },
+        )
+
+
+class IncidentEscalationListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = IncidentEscalationSerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def get_incident(self):
+        return generics.get_object_or_404(Incident, pk=self.kwargs["incident_id"])
+
+    def get_queryset(self):
+        return IncidentEscalation.objects.filter(
+            incident_id=self.kwargs["incident_id"]
+        ).select_related("escalated_by")
+
+    def perform_create(self, serializer):
+        incident = self.get_incident()
+        escalation = serializer.save(incident=incident, escalated_by=self.request.user)
+        create_audit_log(
+            request=self.request,
+            target=escalation,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Incident {incident.incident_key} was escalated to level {escalation.level}.",
+            metadata={
+                "incident_id": incident.id,
+                "escalation_id": escalation.id,
+                "level": escalation.level,
+                "channel": escalation.channel,
+            },
         )
 
