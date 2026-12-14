@@ -8,6 +8,8 @@ from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.donations.models import Donation, FCRADonorVerification, RefundRequest
 from apps.fraud.models import FraudAlert, FraudRiskProfile, FraudRule, SettlementHold
+from apps.notifications.models import Notification
+from apps.notifications.services import create_notification
 
 
 LARGE_DONATION_LIMIT = Decimal("50000.00")
@@ -287,6 +289,23 @@ def refresh_donor_risk_profile(donor, *, donation=None):
                     "donor_id": donor.id,
                     "risk_score": composite_score,
                     "source": "composite_donor_risk_profile",
+                },
+            )
+            create_notification(
+                recipient=donor,
+                notification_type=Notification.NotificationType.FRAUD_ALERT_CREATED,
+                title="Donation settlement paused for review",
+                message=(
+                    "Your donation settlement is temporarily paused while our team "
+                    "reviews a risk signal. You can submit an appeal from your "
+                    "donation support area."
+                ),
+                target=hold,
+                target_url="/donations",
+                metadata={
+                    "hold_id": hold.id,
+                    "donation_id": donation.id,
+                    "risk_score": composite_score,
                 },
             )
     return profile

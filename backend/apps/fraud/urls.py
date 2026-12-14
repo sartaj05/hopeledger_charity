@@ -15,6 +15,8 @@ from .views import (
     FraudScanAPIView,
     FraudSummaryAPIView,
     SettlementHoldReviewAPIView,
+    SettlementHoldAppealDetailAPIView,
+    SettlementHoldAppealListCreateAPIView,
 )
 
 
@@ -53,6 +55,16 @@ urlpatterns = [
         "settlement-holds/<int:pk>/review/",
         SettlementHoldReviewAPIView.as_view(),
         name="settlement_hold_review",
+    ),
+    path(
+        "settlement-holds/<int:hold_id>/appeals/",
+        SettlementHoldAppealListCreateAPIView.as_view(),
+        name="settlement_hold_appeals",
+    ),
+    path(
+        "settlement-hold-appeals/<int:pk>/",
+        SettlementHoldAppealDetailAPIView.as_view(),
+        name="settlement_hold_appeal_detail",
     ),
     path("rules/", FraudRuleListAPIView.as_view(), name="fraud_rule_list"),
     path(

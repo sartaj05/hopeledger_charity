@@ -10,6 +10,7 @@ from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.donations.models import Donation, DonationTransaction
 from apps.donations.payouts import build_charity_payout_ledger
 from apps.donations.services import mark_donation_successful_after_payment
+from apps.notifications.models import Notification
 
 from .models import FraudAlert, FraudRiskProfile, SettlementHold
 from .services import scan_donation_for_fraud
@@ -72,6 +73,13 @@ class CompositeRiskProfileTests(TestCase):
         self.assertGreaterEqual(profile.active_signal_count, 2)
         self.assertTrue(hold.is_blocking_settlement)
         self.assertEqual(hold.risk_profile_id, profile.id)
+        self.assertTrue(
+            Notification.objects.filter(
+                recipient=self.user,
+                notification_type=Notification.NotificationType.FRAUD_ALERT_CREATED,
+                target_id=str(hold.id),
+            ).exists()
+        )
 
         ledger = build_charity_payout_ledger(charity=self.charity)
         self.assertEqual(ledger["results"][0]["settlement_status"], "FRAUD_HOLD")

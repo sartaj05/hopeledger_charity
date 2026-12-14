@@ -7,6 +7,7 @@ from apps.fraud.models import (
     FraudRiskProfile,
     FraudRule,
     SettlementHold,
+    SettlementHoldAppeal,
 )
 
 
@@ -266,3 +267,56 @@ class SettlementHoldReviewSerializer(serializers.Serializer):
         allow_blank=True,
         max_length=2000,
     )
+
+
+class SettlementHoldAppealSerializer(serializers.ModelSerializer):
+    submitted_by_email = serializers.EmailField(
+        source="submitted_by.email", read_only=True
+    )
+    reviewed_by_email = serializers.EmailField(
+        source="reviewed_by.email", read_only=True
+    )
+    donation_id = serializers.IntegerField(source="hold.donation_id", read_only=True)
+
+    class Meta:
+        model = SettlementHoldAppeal
+        fields = (
+            "id",
+            "hold",
+            "donation_id",
+            "submitted_by",
+            "submitted_by_email",
+            "reason",
+            "status",
+            "reviewed_by",
+            "reviewed_by_email",
+            "reviewed_at",
+            "response",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "hold",
+            "donation_id",
+            "submitted_by",
+            "submitted_by_email",
+            "status",
+            "reviewed_by",
+            "reviewed_by_email",
+            "reviewed_at",
+            "response",
+            "created_at",
+            "updated_at",
+        )
+
+
+class SettlementHoldAppealReviewSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=(
+            SettlementHoldAppeal.Status.UNDER_REVIEW,
+            SettlementHoldAppeal.Status.UPHELD,
+            SettlementHoldAppeal.Status.DISMISSED,
+        )
+    )
+    response = serializers.CharField(required=False, allow_blank=True, max_length=2000)

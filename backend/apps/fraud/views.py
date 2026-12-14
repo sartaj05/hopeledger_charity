@@ -16,6 +16,7 @@ from apps.fraud.models import (
     FraudRiskProfile,
     FraudRule,
     SettlementHold,
+    SettlementHoldAppeal,
 )
 from apps.fraud.serializers import (
     FraudAlertDetailSerializer,
@@ -29,6 +30,8 @@ from apps.fraud.serializers import (
     FraudRuleSerializer,
     SettlementHoldReviewSerializer,
     SettlementHoldSerializer,
+    SettlementHoldAppealReviewSerializer,
+    SettlementHoldAppealSerializer,
 )
 from apps.fraud.services import (
     ensure_default_fraud_rules,
@@ -408,6 +411,122 @@ class SettlementHoldReviewAPIView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class SettlementHoldAppealListCreateAPIView(generics.ListCreateAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = SettlementHoldAppealSerializer
+
+    def get_hold(self):
+        return generics.get_object_or_404(
+            SettlementHold.objects.select_related("donor", "donation"),
+            pk=self.kwargs["hold_id"],
+        )
+
+    def get_queryset(self):
+        queryset = SettlementHoldAppeal.objects.filter(
+            hold_id=self.kwargs["hold_id"]
+        ).select_related("hold", "submitted_by", "reviewed_by")
+        if getattr(self.request.user, "role", None) == "SUPERADMIN":
+            return queryset
+        return queryset.filter(submitted_by=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        hold = self.get_hold()
+        is_superadmin = getattr(request.user, "role", None) == "SUPERADMIN"
+        if not is_superadmin and hold.donor_id != request.user.id:
+            return Response(
+                {"message": "Only the donor can appeal this settlement hold."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        appeal = serializer.save(hold=hold, submitted_by=request.user)
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            target=appeal,
+            message=f"An appeal was submitted for settlement hold #{hold.id}.",
+            metadata={"hold_id": hold.id, "appeal_id": appeal.id},
+        )
+        notify_superadmins(
+            notification_type=Notification.NotificationType.GENERAL,
+            title="Settlement hold appeal submitted",
+            message=f"A donor submitted an appeal for settlement hold #{hold.id}.",
+            target=appeal,
+            target_url="/superadmin/fraud",
+            metadata={"hold_id": hold.id, "appeal_id": appeal.id},
+        )
+        return Response(
+            self.get_serializer(appeal).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class SettlementHoldAppealDetailAPIView(generics.RetrieveUpdateAPIView):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = SettlementHoldAppealSerializer
+    queryset = SettlementHoldAppeal.objects.select_related(
+        "hold", "submitted_by", "reviewed_by"
+    )
+
+    def retrieve(self, request, *args, **kwargs):
+        appeal = self.get_object()
+        if (
+            getattr(request.user, "role", None) != "SUPERADMIN"
+            and appeal.submitted_by_id != request.user.id
+        ):
+            return Response({"message": "You cannot view this appeal."}, status=403)
+        return Response(self.get_serializer(appeal).data)
+
+    def update(self, request, *args, **kwargs):
+        if getattr(request.user, "role", None) != "SUPERADMIN":
+            return Response(
+                {"message": "Only SuperAdmin reviewers can update appeals."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        appeal = self.get_object()
+        serializer = SettlementHoldAppealReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        appeal.status = serializer.validated_data["status"]
+        appeal.response = serializer.validated_data.get("response", "")
+        appeal.reviewed_by = request.user
+        appeal.reviewed_at = timezone.now()
+        appeal.save(
+            update_fields=[
+                "status",
+                "response",
+                "reviewed_by",
+                "reviewed_at",
+                "updated_at",
+            ]
+        )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            target=appeal,
+            message=f"Settlement hold appeal #{appeal.id} was reviewed.",
+            metadata={"hold_id": appeal.hold_id, "appeal_id": appeal.id, "status": appeal.status},
+        )
+        if appeal.submitted_by:
+            from apps.notifications.services import create_notification
+
+            create_notification(
+                recipient=appeal.submitted_by,
+                notification_type=Notification.NotificationType.GENERAL,
+                title="Settlement hold appeal updated",
+                message=(
+                    f"Your settlement hold appeal is now "
+                    f"{appeal.get_status_display()}."
+                ),
+                target=appeal,
+                target_url="/notifications",
+                metadata={"hold_id": appeal.hold_id, "appeal_id": appeal.id},
+            )
+        return Response(self.get_serializer(appeal).data)
 
 
 class FraudRuleListAPIView(generics.ListAPIView):
