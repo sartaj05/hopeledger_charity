@@ -197,6 +197,26 @@ notifications. Keep notes and appeal responses free of unnecessary sensitive
 personal data, and include these records in database backups and retention
 reviews.
 
+### Automated fraud-risk scoring
+
+The scheduled dispatcher runs `scan_fraud_risk` after tax-receipt backfill. It
+scans recent successful donations and completed refunds against the persisted
+fraud rules, creates idempotent alerts, and records the configured risk score
+and signal metadata for reviewer queues. The scanner is bounded to 500 records
+per activity type and a 720-hour maximum lookback:
+
+```powershell
+python manage.py scan_fraud_risk --limit 100 --lookback-hours 24
+python manage.py scan_fraud_risk --limit 100 --lookback-hours 24 --dry-run
+```
+
+Use the dry run before changing scheduler limits or replaying a time window; it
+reports donation/refund candidates without creating alerts. Keep this command
+in the same cron or worker schedule as `dispatch_scheduled_notifications`, and
+monitor the resulting fraud alert queue for reviewer action. Manual
+`POST /api/fraud/scan/` remains available for SuperAdmins and uses the same
+idempotent scanner logic.
+
 ### Structured error monitoring and alert routing
 
 Production should set `LOG_FORMAT=json` and keep `LOG_LEVEL=INFO` or a more
