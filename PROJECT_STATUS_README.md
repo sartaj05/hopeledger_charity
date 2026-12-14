@@ -484,21 +484,24 @@ flutter test
 flutter build web
 ```
 
-Latest completed update validation for commit `e72d532`:
+Latest completed update validation for roadmap #43 with verification commits
+`21291b2` and `be432d0`:
 
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
-- `python manage.py test`: passed, 66 tests.
-- `flutter pub get`: passed.
-- `flutter analyze --no-pub`: passed.
-- `flutter test --no-pub`: passed, 31 tests.
-- `flutter build web --no-pub`: passed.
+- `python manage.py test`: passed, 164 tests; Razorpay tests are isolated from
+  the local demo-only `.env` profile.
+- `flutter analyze`: passed with no issues.
+- `flutter test`: passed, 51 tests.
+- CI workflow YAML validation: passed for `ci.yml`, `release.yml`, and
+  `staging-smoke.yml`.
 - Android debug APK compilation remains blocked by the existing
   `android_file_picker`/`file_saver` Kotlin incremental-cache failure when the
   project is on `D:` and the Pub cache is on `C:`.
 - The authenticated Flutter smoke harness is wired into CI and installs
-  ChromeDriver when staging credentials are configured; local execution still
-  requires a running ChromeDriver and staging credentials.
+  ChromeDriver when staging credentials are configured. Local Flutter Web
+  integration execution remains unavailable in this environment, so the
+  staging workflow is the executable smoke path.
 
 ## 9. Commit and update workflow
 
