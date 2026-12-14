@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `93218d4 feat: validate environment profile parity`
+Latest roadmap feature commit: `8168602 feat: validate backup restore markers`
 
 ## 1. Project purpose
 
@@ -254,7 +254,7 @@ separate verified feature commit and documentation commit.
 |---:|---|---|
 | 24 | Machine-readable production readiness reports | Done (`c53e2cd`) |
 | 25 | Environment profile validation and deployment-config parity | Done (`93218d4`) |
-| 26 | Automated backup restore verification and retention drill | Planned |
+| 26 | Automated backup restore verification and retention drill | Done (`8168602`) |
 | 27 | Structured error monitoring and alert routing | Planned |
 | 28 | API rate limits and abuse protection | Planned |
 | 29 | Admin MFA and step-up authentication | Planned |

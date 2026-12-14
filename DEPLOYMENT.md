@@ -199,6 +199,33 @@ named by `BACKUP_VERIFICATION_OBJECT`. The command fails if the database,
 storage backend, or backup marker is unavailable, making it suitable for an
 alerting check without exposing secrets.
 
+The marker is evidence of a completed restore drill, not a backup trigger. It
+must be a JSON object with these fields:
+
+```json
+{
+  "backup_id": "provider-backup-id",
+  "source_database": "hopeledger-production",
+  "restored_at": "2026-12-14T08:00:00+00:00",
+  "verified_at": "2026-12-14T08:30:00+00:00",
+  "verified_by": "ops@example.com"
+}
+```
+
+Both timestamps must include a timezone, `restored_at` cannot be later than
+`verified_at`, and the default freshness window is seven days. Validate the
+marker directly with:
+
+```powershell
+python manage.py check_backup_restore --max-age-days 7
+```
+
+Upload or replace the marker only after restoring a recent backup into an
+isolated database, checking migrations and representative reads, and recording
+the outcome in the operations log. The production launch gate and the
+operational readiness command use the same validation rules, so an old or
+malformed marker cannot satisfy either check.
+
 ### Production launch gate and live payment proof
 
 For a local or internal demo environment, validate only the demo prerequisites
