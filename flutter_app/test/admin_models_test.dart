@@ -234,4 +234,42 @@ void main() {
     expect(rule.amountThreshold, 50000);
     expect(rule.riskScore, 80);
   });
+
+  test('maps operational health checks, metrics, thresholds, and alerts', () {
+    final health = OperationalHealthData.fromJson({
+      'checked_at': '2026-12-14T10:00:00Z',
+      'overall': 'DEGRADED',
+      'checks': [
+        {
+          'key': 'database',
+          'label': 'Database',
+          'status': 'PASS',
+          'detail': 'Database query succeeded.',
+        },
+        {
+          'key': 'storage',
+          'label': 'Object storage',
+          'status': 'FAIL',
+          'detail': 'Healthcheck object is missing.',
+        },
+      ],
+      'metrics': {'pending_approvals': 4},
+      'thresholds': {'pending_approvals': 3},
+      'alerts': [
+        {
+          'code': 'PENDING_APPROVALS_BACKLOG',
+          'title': 'Approval backlog is above threshold.',
+          'severity': 'MEDIUM',
+          'metric': 'pending_approvals',
+          'value': 4,
+          'threshold': 3,
+        },
+      ],
+    });
+
+    expect(health.overall, 'DEGRADED');
+    expect(health.checks.where((check) => check.isFail), hasLength(1));
+    expect(health.metric('pending_approvals'), 4);
+    expect(health.alerts.single.severity, 'MEDIUM');
+  });
 }

@@ -571,6 +571,21 @@ ERROR_MONITORING_INCLUDE_TRACEBACK = env_bool(
     "ERROR_MONITORING_INCLUDE_TRACEBACK",
     default=False,
 )
+OPERATIONS_ALERT_PENDING_APPROVALS = config(
+    "OPERATIONS_ALERT_PENDING_APPROVALS",
+    default=25,
+    cast=int,
+)
+OPERATIONS_ALERT_FAILED_DONATIONS = config(
+    "OPERATIONS_ALERT_FAILED_DONATIONS",
+    default=10,
+    cast=int,
+)
+OPERATIONS_ALERT_QUEUED_PUSH_DELIVERIES = config(
+    "OPERATIONS_ALERT_QUEUED_PUSH_DELIVERIES",
+    default=50,
+    cast=int,
+)
 
 selected_formatter = "structured_json" if LOG_FORMAT == "json" else "production"
 LOGGING = {

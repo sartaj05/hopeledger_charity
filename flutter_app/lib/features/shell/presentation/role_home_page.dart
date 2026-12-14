@@ -70,6 +70,11 @@ class RoleHomePage extends ConsumerWidget {
                     icon: Icons.verified_outlined,
                   ),
                   const WorkspaceMenuEntry(
+                    value: '/superadmin/health',
+                    label: 'Operational health',
+                    icon: Icons.monitor_heart_outlined,
+                  ),
+                  const WorkspaceMenuEntry(
                     value: '/superadmin/fcra-verifications',
                     label: 'FCRA donor reviews',
                     icon: Icons.public_outlined,

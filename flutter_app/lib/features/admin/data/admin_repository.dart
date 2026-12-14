@@ -27,6 +27,17 @@ class AdminRepository {
     }
   }
 
+  Future<OperationalHealthData> loadOperationalHealth() async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/dashboard/operational-health/',
+      );
+      return OperationalHealthData.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw AdminFailure(_messageFromDio(error));
+    }
+  }
+
   Future<PendingApprovals> loadPendingApprovals() async {
     try {
       final response = await _apiClient.dio.get(

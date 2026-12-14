@@ -9,6 +9,7 @@ from .views import (
     SuperAdminAnalyticsAPIView,
     AdvancedReportingAPIView,
     ProductionReadinessAPIView,
+    OperationalHealthAPIView,
     UserStatsAPIView,
 )
 
@@ -19,6 +20,7 @@ urlpatterns = [
     path("impact/", PublicImpactReportAPIView.as_view(), name="public_impact"),
     path("overview/", DashboardOverviewAPIView.as_view(), name="dashboard_overview"),
     path("production-readiness/", ProductionReadinessAPIView.as_view(), name="production_readiness"),
+    path("operational-health/", OperationalHealthAPIView.as_view(), name="operational_health"),
     path(
         "pending-approvals/",
         PendingApprovalsAPIView.as_view(),

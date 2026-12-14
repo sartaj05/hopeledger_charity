@@ -60,6 +60,98 @@ class AdminOverview {
   final int openFraudAlerts;
 }
 
+class OperationalHealthCheck {
+  const OperationalHealthCheck({
+    required this.key,
+    required this.label,
+    required this.status,
+    required this.detail,
+  });
+
+  factory OperationalHealthCheck.fromJson(Map<String, dynamic> json) {
+    return OperationalHealthCheck(
+      key: _text(json['key'], fallback: 'check'),
+      label: _text(json['label'], fallback: 'Health check'),
+      status: _text(json['status'], fallback: 'WARN'),
+      detail: _text(json['detail'], fallback: 'No diagnostic detail.'),
+    );
+  }
+
+  final String key;
+  final String label;
+  final String status;
+  final String detail;
+
+  bool get isPass => status == 'PASS';
+  bool get isFail => status == 'FAIL';
+}
+
+class OperationalAlert {
+  const OperationalAlert({
+    required this.code,
+    required this.title,
+    required this.severity,
+    required this.metric,
+    required this.value,
+    required this.threshold,
+  });
+
+  factory OperationalAlert.fromJson(Map<String, dynamic> json) {
+    return OperationalAlert(
+      code: _text(json['code'], fallback: 'ALERT'),
+      title: _text(json['title'], fallback: 'Operational threshold exceeded.'),
+      severity: _text(json['severity'], fallback: 'MEDIUM'),
+      metric: _text(json['metric'], fallback: 'metric'),
+      value: _int(json['value']),
+      threshold: _int(json['threshold']),
+    );
+  }
+
+  final String code;
+  final String title;
+  final String severity;
+  final String metric;
+  final int value;
+  final int threshold;
+}
+
+class OperationalHealthData {
+  const OperationalHealthData({
+    required this.checkedAt,
+    required this.overall,
+    required this.checks,
+    required this.metrics,
+    required this.thresholds,
+    required this.alerts,
+  });
+
+  factory OperationalHealthData.fromJson(Map<String, dynamic> json) {
+    return OperationalHealthData(
+      checkedAt: _date(json['checked_at']),
+      overall: _text(json['overall'], fallback: 'DEGRADED'),
+      checks: _asList(
+        json['checks'],
+      ).map(OperationalHealthCheck.fromJson).toList(),
+      metrics: _asMap(
+        json['metrics'],
+      ).map((key, value) => MapEntry(key, _int(value))),
+      thresholds: _asMap(
+        json['thresholds'],
+      ).map((key, value) => MapEntry(key, _int(value))),
+      alerts: _asList(json['alerts']).map(OperationalAlert.fromJson).toList(),
+    );
+  }
+
+  final DateTime? checkedAt;
+  final String overall;
+  final List<OperationalHealthCheck> checks;
+  final Map<String, int> metrics;
+  final Map<String, int> thresholds;
+  final List<OperationalAlert> alerts;
+
+  int metric(String key) => metrics[key] ?? 0;
+}
+
 class PendingApprovals {
   const PendingApprovals({
     required this.pendingCharities,

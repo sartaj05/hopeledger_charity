@@ -82,6 +82,11 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
                   label: 'Reviewer SLA queue',
                   icon: Icons.schedule_outlined,
                 ),
+                const WorkspaceMenuEntry(
+                  value: '/superadmin/health',
+                  label: 'Operational health',
+                  icon: Icons.monitor_heart_outlined,
+                ),
                 if (isSuperAdmin) ...[
                   const WorkspaceMenuEntry(
                     value: '/superadmin/analytics',
@@ -117,6 +122,11 @@ class _AdminDashboardPageState extends ConsumerState<AdminDashboardPage> {
               tooltip: 'Reviewer SLA queue',
               onPressed: () => context.go('/superadmin/review-queue'),
               icon: const Icon(Icons.schedule_outlined),
+            ),
+            IconButton(
+              tooltip: 'Operational health',
+              onPressed: () => context.go('/superadmin/health'),
+              icon: const Icon(Icons.monitor_heart_outlined),
             ),
             if (isSuperAdmin)
               IconButton(

@@ -4,6 +4,8 @@ from io import StringIO
 
 from django.conf import settings
 from django.core.management import call_command
+from django.core.files.storage import default_storage
+from django.db import connection
 from django.db.models import Count, F, Sum
 from django.core.management.base import CommandError
 from django.db.models.functions import TruncDate, TruncMonth
@@ -18,8 +20,12 @@ from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.charities.models import CharityCampaign, CharityOrganization
 from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
+from apps.common.backup_verification import BackupMarkerValidationError, verify_backup_marker
+from apps.donations.payment_modes import payment_capabilities
 from apps.donations.models import Donation
 from apps.help_requests.models import HelpRequest
+from apps.notifications.models import PushDelivery
+from apps.notifications.push import get_push_configuration_errors
 from .reporting import (
     REPORT_TYPES,
     build_advanced_report,
@@ -1053,6 +1059,180 @@ class ProductionReadinessAPIView(APIView):
                 "payment_mode": settings.PAYMENT_OPERATING_MODE,
                 "checks": checks,
                 "failure_summary": failure_summary,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class OperationalHealthAPIView(APIView):
+    """Return safe live probes and queue thresholds for internal operators."""
+
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def get(self, request):
+        checked_at = timezone.now().isoformat()
+        checks = []
+
+        def add_check(key, label, state, detail):
+            checks.append(
+                {
+                    "key": key,
+                    "label": label,
+                    "status": state,
+                    "detail": detail,
+                }
+            )
+
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+        except Exception as error:
+            add_check("database", "Database", "FAIL", f"Unavailable ({error.__class__.__name__}).")
+        else:
+            add_check("database", "Database", "PASS", "Database query succeeded.")
+
+        try:
+            storage_ready = default_storage.exists(settings.STORAGE_HEALTHCHECK_KEY)
+        except Exception as error:
+            storage_ready = False
+            storage_detail = f"Storage probe failed ({error.__class__.__name__})."
+        else:
+            storage_detail = (
+                "Healthcheck object is present."
+                if storage_ready
+                else "Healthcheck object is missing."
+            )
+        add_check("storage", "Object storage", "PASS" if storage_ready else "FAIL", storage_detail)
+
+        try:
+            marker = verify_backup_marker(
+                default_storage,
+                settings.BACKUP_VERIFICATION_OBJECT,
+            )
+        except BackupMarkerValidationError as error:
+            add_check("backup", "Backup restore", "FAIL", str(error))
+        else:
+            age = float(marker.get("age_days", 0))
+            add_check("backup", "Backup restore", "PASS", f"Verified {age:.1f} days ago.")
+
+        email_backend = str(getattr(settings, "EMAIL_BACKEND", ""))
+        smtp_ready = (
+            email_backend.endswith("smtp.EmailBackend")
+            and bool(getattr(settings, "EMAIL_HOST", ""))
+            and int(getattr(settings, "EMAIL_PORT", 0) or 0) > 0
+        )
+        add_check(
+            "email",
+            "SMTP email",
+            "PASS" if smtp_ready else "WARN",
+            "SMTP backend is configured." if smtp_ready else "Receipt email is not configured.",
+        )
+
+        push_enabled = bool(getattr(settings, "PUSH_NOTIFICATIONS_ENABLED", False))
+        push_errors = get_push_configuration_errors() if push_enabled else []
+        push_status = "PASS" if push_enabled and not push_errors else "WARN" if not push_enabled else "FAIL"
+        add_check(
+            "push",
+            "Firebase push",
+            push_status,
+            "Firebase push is ready."
+            if push_status == "PASS"
+            else "Push is disabled."
+            if not push_enabled
+            else "; ".join(push_errors),
+        )
+
+        payment = payment_capabilities()
+        payment_status = "PASS" if payment.get("live_enabled") else "WARN"
+        add_check(
+            "payments",
+            "Payment settlement",
+            payment_status,
+            payment.get("message", "Payment capability loaded."),
+        )
+
+        pending_approvals = (
+            get_pending_charity_account_count()
+            + get_pending_charity_profile_count()
+            + get_help_request_pending_count()
+            + CharityCampaign.objects.filter(status=CharityCampaign.CampaignStatus.PENDING).count()
+        )
+        failed_donations = Donation.objects.filter(
+            status=Donation.DonationStatus.FAILED,
+            updated_at__gte=timezone.now() - timedelta(hours=24),
+        ).count()
+        queued_push = PushDelivery.objects.filter(
+            status=PushDelivery.Status.QUEUED,
+        ).count()
+        failed_push = PushDelivery.objects.filter(
+            status=PushDelivery.Status.FAILED,
+        ).count()
+
+        thresholds = {
+            "pending_approvals": int(getattr(settings, "OPERATIONS_ALERT_PENDING_APPROVALS", 25)),
+            "failed_donations_24h": int(getattr(settings, "OPERATIONS_ALERT_FAILED_DONATIONS", 10)),
+            "queued_push_deliveries": int(getattr(settings, "OPERATIONS_ALERT_QUEUED_PUSH_DELIVERIES", 50)),
+        }
+        metrics = {
+            "pending_approvals": pending_approvals,
+            "failed_donations_24h": failed_donations,
+            "queued_push_deliveries": queued_push,
+            "failed_push_deliveries": failed_push,
+        }
+        alerts = []
+
+        def threshold_alert(code, title, metric, severity="MEDIUM"):
+            if metrics[metric] >= thresholds[metric]:
+                alerts.append(
+                    {
+                        "code": code,
+                        "title": title,
+                        "severity": severity,
+                        "metric": metric,
+                        "value": metrics[metric],
+                        "threshold": thresholds[metric],
+                    }
+                )
+
+        threshold_alert(
+            "PENDING_APPROVALS_BACKLOG",
+            "Approval backlog is above the configured threshold.",
+            "pending_approvals",
+        )
+        threshold_alert(
+            "FAILED_DONATIONS_SPIKE",
+            "Failed donations in the last 24 hours are above threshold.",
+            "failed_donations_24h",
+            severity="HIGH",
+        )
+        threshold_alert(
+            "PUSH_QUEUE_BACKLOG",
+            "Queued push deliveries are above the configured threshold.",
+            "queued_push_deliveries",
+        )
+
+        failed_checks = sum(check["status"] == "FAIL" for check in checks)
+        overall = "CRITICAL" if failed_checks else "DEGRADED" if alerts or any(
+            check["status"] == "WARN" for check in checks
+        ) else "HEALTHY"
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DASHBOARD_VIEWED,
+            severity=AuditLog.Severity.MEDIUM if overall != "HEALTHY" else AuditLog.Severity.LOW,
+            target_model="OperationalHealth",
+            target_display="Operational health dashboard",
+            message="Operational health dashboard was viewed.",
+            metadata={"overall": overall, "alert_count": len(alerts)},
+        )
+        return Response(
+            {
+                "checked_at": checked_at,
+                "overall": overall,
+                "checks": checks,
+                "metrics": metrics,
+                "thresholds": thresholds,
+                "alerts": alerts,
             },
             status=status.HTTP_200_OK,
         )

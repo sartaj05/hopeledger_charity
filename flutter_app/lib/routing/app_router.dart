@@ -14,6 +14,7 @@ import '../features/admin/presentation/admin_fraud_page.dart';
 import '../features/admin/presentation/admin_fraud_rules_page.dart';
 import '../features/admin/presentation/admin_review_queue_page.dart';
 import '../features/admin/presentation/admin_notification_ops_page.dart';
+import '../features/admin/presentation/admin_operational_health_page.dart';
 import '../features/campaigns/data/campaign_models.dart';
 import '../features/campaigns/presentation/charity_campaign_form_page.dart';
 import '../features/campaigns/presentation/charity_campaigns_page.dart';
@@ -363,6 +364,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/superadmin/notifications',
         builder: (context, state) => const AdminNotificationOpsPage(),
+      ),
+      GoRoute(
+        path: '/superadmin/health',
+        builder: (context, state) => const AdminOperationalHealthPage(),
       ),
       GoRoute(
         path: '/superadmin/fcra-verifications',
