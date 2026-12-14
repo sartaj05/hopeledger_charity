@@ -130,6 +130,7 @@ These milestones are complete in `flutter_app/`:
 - Use S3-compatible durable media storage in production with signed URLs and a storage-aware health check.
 - Stream structured request and application logs to the hosting platform for monitoring and alerting.
 - Run `check_operational_readiness --require-backup-marker` to verify database, storage, and a tested-backup marker before accepting traffic.
+- Run `check_demo_readiness` for local/internal demo validation without confusing it with the production launch gate.
 - Manage donation anonymity defaults, marketing opt-in, and privacy-policy consent through the authenticated privacy API.
 - Switch the Flutter client between English and Hindi from a shared language settings route.
 - Persist the selected locale in secure storage and send it as `Accept-Language` on API requests.

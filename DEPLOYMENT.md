@@ -201,6 +201,18 @@ alerting check without exposing secrets.
 
 ### Production launch gate and live payment proof
 
+For a local or internal demo environment, validate only the demo prerequisites
+with:
+
+```powershell
+python manage.py check_demo_readiness
+```
+
+This checks database connectivity, applied migrations, and explicit
+`PAYMENT_OPERATING_MODE=DEMO_ONLY`. It never checks or claims S3, backups,
+SMTP, HTTPS, legal contacts, Firebase, or live payment settlement readiness.
+Use `check_production_readiness` for any public launch decision.
+
 Run the stricter launch gate from the production API environment:
 
 ```powershell
