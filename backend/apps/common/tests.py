@@ -159,6 +159,59 @@ class OperationalReadinessTests(TestCase):
 
         self.assertIn("template parity is valid", output.getvalue())
 
+    @override_settings(
+        DEBUG=True,
+        PAYMENT_OPERATING_MODE="DEMO_ONLY",
+        USE_S3=True,
+        AWS_STORAGE_BUCKET_NAME="hopeledger-test",
+        AWS_S3_REGION_NAME="ap-south-1",
+        FRONTEND_BASE_URL="https://staging.example.com",
+        CORS_ALLOWED_ORIGINS=["https://staging.example.com"],
+        CSRF_TRUSTED_ORIGINS=["https://staging.example.com"],
+        EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend",
+        EMAIL_HOST="smtp.example.com",
+        EMAIL_HOST_USER="receipts@example.com",
+        EMAIL_HOST_PASSWORD="secret",
+        PRIVACY_CONTACT_EMAIL="privacy@example.com",
+        GRIEVANCE_OFFICER_EMAIL="grievance@example.com",
+        INCIDENT_CONTACT_EMAIL="ops@example.com",
+        LOG_LEVEL="INFO",
+        LOG_FORMAT="json",
+        ERROR_ALERT_WEBHOOK_URL="https://alerts.example.com/hook",
+        ERROR_ALERT_TIMEOUT_SECONDS=5,
+        ERROR_ALERT_COOLDOWN_SECONDS=300,
+        ADMIN_STEP_UP_REQUIRED=True,
+        EMAIL_VERIFICATION_REQUIRED=True,
+    )
+    @patch(
+        "apps.common.management.commands.check_production_readiness.default_storage.exists",
+        return_value=True,
+    )
+    @patch(
+        "apps.common.management.commands.check_production_readiness.verify_backup_marker",
+        return_value={"backup_id": "test-backup"},
+    )
+    def test_staging_launch_gate_combines_reports(
+        self,
+        _mock_marker,
+        _mock_exists,
+    ):
+        output = StringIO()
+
+        call_command(
+            "check_launch_gate",
+            "--profile",
+            "staging",
+            "--format",
+            "json",
+            stdout=output,
+        )
+
+        report = json.loads(output.getvalue())
+        self.assertTrue(report["ready"])
+        self.assertTrue(report["checks"]["environment_profile"]["ready"])
+        self.assertTrue(report["checks"]["production_readiness"]["ready"])
+
     @override_settings(USE_S3=True)
     @patch(
         "apps.common.management.commands.check_backup_restore.verify_backup_marker",
