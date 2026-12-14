@@ -286,7 +286,7 @@ separate verified feature commit and documentation commit.
 | 39 | Notification template management and delivery analytics | Done (`63a31b4`) |
 | 40 | Unified backend search and advanced filters | Done (`56dada0`) |
 | 41 | Live operational health dashboard and escalation alerts | Done (`86fd20b`) |
-| 42 | Accessibility and language-coverage audit improvements | Planned |
+| 42 | Accessibility and language-coverage audit improvements | Done (`277427c`) |
 | 43 | Authenticated staging E2E tests and release smoke gates | Planned |
 
 ## 5. Existing backend and web capabilities

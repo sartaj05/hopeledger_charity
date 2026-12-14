@@ -579,6 +579,21 @@ Thresholds are configured through deployment environment variables:
 complement the existing error webhook and scheduler monitoring; they are not a
 replacement for external uptime checks or on-call escalation.
 
+### Accessibility and language-coverage audit
+
+The Flutter client now checks that every English catalog key has a non-empty
+Hindi translation through `AppLocalizations.missingEnglishKeysFor`. This check
+is covered by the localization tests and should remain part of CI when new
+copy is added. The landing page and public campaign, charity, and verified
+help-request discovery flows use the shared English/Hindi catalog for their
+high-traffic controls, filters, page navigation, and public-support links.
+
+Discovery cards expose concise semantic summaries for screen readers, including
+the campaign or organization name, location, urgency, and funding progress.
+Icon actions retain tooltips, and the existing responsive accessibility tests
+continue to cover compact landing and login layouts. Keep semantic labels
+short and do not include private donor or beneficiary details in them.
+
 ## Production checklist
 
 - `DEBUG=False`
