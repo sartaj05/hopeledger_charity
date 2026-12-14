@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `2331253 feat: add payment reconciliation alerts`
+Latest roadmap feature commit: `fa1957b feat: add campaign moderation and content reporting`
 
 ## 1. Project purpose
 
@@ -118,6 +118,8 @@ These milestones are complete in `flutter_app/`:
 - Edit pending or rejected campaigns and resubmit them while respecting backend approval rules.
 - Review charity registrations, campaigns, and help requests from protected approval queues.
 - View the charity payout and settlement dashboard with merchant onboarding state, gross receipts, fees, refunds, transfers, and pending/settled statuses.
+- Report a public campaign concern with a reason and explanation, with anonymous reports throttled and duplicate authenticated reports prevented.
+- Review campaign reports in the protected moderation queue, move reports into review, dismiss them with a note, or take down a campaign with backend audit and charity notification.
 - Approve or reject eligible records with backend-aligned rejection notes and refresh states.
 - View the administration overview, pending counts, and recent platform activity.
 - Run fraud scans, filter alerts, mark alerts reviewed, and resolve or mark false positives.
@@ -275,7 +277,7 @@ separate verified feature commit and documentation commit.
 | 33 | Flutter parity for charity and help-request donations | Done (`feefa21`) |
 | 34 | Flutter payment retry, refund, and dispute self-service | Done (`c6557a1`) |
 | 35 | Flutter charity payout and settlement dashboard | Done (`bf88142`) |
-| 36 | Campaign moderation and public content reporting | Planned |
+| 36 | Campaign moderation and public content reporting | Done (`fa1957b`) |
 | 37 | Privacy export and account-deletion self-service UI | Planned |
 | 38 | Beneficiary media consent and takedown workflow | Planned |
 | 39 | Notification template management and delivery analytics | Planned |

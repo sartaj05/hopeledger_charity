@@ -463,6 +463,27 @@ claims. Keep Razorpay transfer evidence, merchant onboarding records, and the
 database backup within the same launch audit trail. The Flutter dashboard does
 not create transfers or bypass charity settlement controls.
 
+### Campaign moderation and public content reporting
+
+Public campaign pages expose a report action backed by
+`POST /api/charities/campaigns/<campaign_id>/report/`. Reports accept a
+controlled reason and a short explanation, are limited by the submission
+throttle, and do not expose reporter identity to the public. Authenticated
+users cannot create a second open or in-review report for the same campaign and
+reason; anonymous reports remain available for accessibility and are still
+throttled.
+
+Verification officers and SuperAdmins review reports through
+`GET /api/charities/admin/campaign-reports/`, filtered by `OPEN`,
+`UNDER_REVIEW`, `ACTIONED`, or `DISMISSED`. Final decisions require a reviewer
+note. The protected review endpoint is
+`PATCH /api/charities/admin/campaign-reports/<report_id>/` and uses the existing
+admin step-up MFA policy when enabled. An `ACTIONED` decision removes the
+campaign from public results, rejects active or pending campaign records, logs
+the decision, and notifies the owning charity. A report decision is moderation
+evidence; it is not a substitute for the charity KYC, payment, or legal review
+controls.
+
 ## Production checklist
 
 - `DEBUG=False`
