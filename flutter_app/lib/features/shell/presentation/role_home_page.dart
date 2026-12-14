@@ -53,6 +53,11 @@ class RoleHomePage extends ConsumerWidget {
                     icon: Icons.campaign_outlined,
                   ),
                   const WorkspaceMenuEntry(
+                    value: '/charity/payouts',
+                    label: 'Payout ledger',
+                    icon: Icons.account_balance_wallet_outlined,
+                  ),
+                  const WorkspaceMenuEntry(
                     value: '/charity/fcra-verifications',
                     label: 'FCRA donor reviews',
                     icon: Icons.public_outlined,
@@ -118,6 +123,12 @@ class RoleHomePage extends ConsumerWidget {
                 tooltip: l10n.t('campaigns'),
                 onPressed: () => context.go('/charity/campaigns'),
                 icon: const Icon(Icons.campaign_outlined),
+              ),
+            if (role == 'CHARITY')
+              IconButton(
+                tooltip: 'Payout ledger',
+                onPressed: () => context.go('/charity/payouts'),
+                icon: const Icon(Icons.account_balance_wallet_outlined),
               ),
             if (role == 'CHARITY')
               IconButton(
@@ -235,6 +246,10 @@ class RoleHomePage extends ConsumerWidget {
               l10n.t('organization_profile'),
             ),
             _ModuleItem(Icons.campaign_outlined, l10n.t('campaigns')),
+            const _ModuleItem(
+              Icons.account_balance_wallet_outlined,
+              'Payout ledger',
+            ),
             _ModuleItem(Icons.folder_outlined, l10n.t('documents')),
           ],
         );
