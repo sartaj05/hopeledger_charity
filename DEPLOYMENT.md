@@ -105,6 +105,19 @@ a bounded backoff. Keep `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`,
 and cron services. Receipt delivery is separate from the donor's protected
 receipt download and never exposes the service-account or SMTP credentials.
 
+The combined scheduler also backfills eligible successful donations that were
+created before receipt automation was enabled. The backfill is idempotent and
+supports a bounded dry run:
+
+```powershell
+python manage.py backfill_tax_receipts --limit 100 --dry-run
+python manage.py backfill_tax_receipts --limit 100
+```
+
+Use `--financial-year 2026-27` when reconciling a single Indian financial year.
+Only successful donations received by an 80G-eligible charity with a tax
+approval number are selected; existing receipt numbers are never replaced.
+
 After the first deployment, run migrations from the service's deployment
 command or a one-off administrative environment before creating demo data.
 

@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `95b4acd feat: add donor giving analytics`
+Latest roadmap feature commit: `2c96a3e feat: automate tax receipt backfill`
 
 ## 1. Project purpose
 
@@ -294,7 +294,7 @@ separate verified feature commit and documentation commit.
 | # | Candidate feature | Status |
 |---:|---|---|
 | 44 | Advanced donor analytics | Done (`95b4acd`) |
-| 45 | Expanded tax-receipt automation | Planned |
+| 45 | Expanded tax-receipt automation | Done (`2c96a3e`) |
 | 46 | Charity impact dashboards | Planned |
 | 47 | Automated fraud-risk scoring | Planned |
 
@@ -525,6 +525,14 @@ Latest candidate #44 validation for commit `95b4acd`:
 - `python manage.py test apps.donations.tests_donor_analytics`: passed, 2 tests.
 - `flutter analyze --no-pub`: passed with no issues.
 - `flutter test --no-pub test/donor_analytics_models_test.dart`: passed.
+
+Latest candidate #45 validation for commit `2c96a3e`:
+
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- Focused tax-receipt, delivery, and scheduler tests: passed, 4 tests.
+- `backfill_tax_receipts --dry-run` is idempotent and safe to run from the
+  combined scheduler.
 
 ## 9. Commit and update workflow
 
