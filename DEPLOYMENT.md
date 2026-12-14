@@ -365,6 +365,21 @@ Before India live launch, record evidence for each of these staging/live tests:
 Keep the transaction IDs, webhook event IDs, refund IDs, receipt delivery
 status, restore timestamp, and operator sign-off with the launch record.
 
+### Donation checkout idempotency
+
+Clients should send a stable `Idempotency-Key` header (8–128 safe characters)
+on every Razorpay order-creation request. HopeLedger stores only a hash of the
+key and a fingerprint of the validated checkout payload. Retrying the same key
+and payload returns the existing donation and Razorpay order without creating a
+second donation. Reusing a key with changed amount or recipient data returns
+HTTP 409 and requires a new key.
+
+If a gateway order was not created, the original key is not silently reused for
+a new attempt; the client must request a fresh key. Keep the returned donation
+ID and order ID together in the client checkout state, and continue using the
+existing order/payment matching and webhook idempotency checks during payment
+verification.
+
 ## Production checklist
 
 - `DEBUG=False`

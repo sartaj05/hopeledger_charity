@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `c1c6ea1 feat: harden email verification and recovery`
+Latest roadmap feature commit: `32cad76 feat: add donation checkout idempotency`
 
 ## 1. Project purpose
 
@@ -137,6 +137,7 @@ These milestones are complete in `flutter_app/`:
 - Apply scoped API throttles to authentication, recovery, OTP, payment, webhook, upload, support, and submission workflows; monitor 429 rates during rollout.
 - Require email-based admin MFA and single-use step-up tokens for high-risk administrative mutations in staging and production.
 - Require email verification before normal-user login in production and revoke existing refresh tokens after password changes or resets.
+- Send stable checkout idempotency keys and reject payload changes or order replays during Razorpay order creation.
 - Manage donation anonymity defaults, marketing opt-in, and privacy-policy consent through the authenticated privacy API.
 - Switch the Flutter client between English and Hindi from a shared language settings route.
 - Persist the selected locale in secure storage and send it as `Accept-Language` on API requests.
@@ -263,7 +264,7 @@ separate verified feature commit and documentation commit.
 | 28 | API rate limits and abuse protection | Done (`d8bfda8`) |
 | 29 | Admin MFA and step-up authentication | Done (`e4e814a`) |
 | 30 | Email verification and account-recovery hardening | Done (`c1c6ea1`) |
-| 31 | Donation idempotency and checkout replay protection | Planned |
+| 31 | Donation idempotency and checkout replay protection | Done (`32cad76`) |
 | 32 | Payment reconciliation dashboard and anomaly alerts | Planned |
 | 33 | Flutter parity for charity and help-request donations | Planned |
 | 34 | Flutter payment retry, refund, and dispute self-service | Planned |
