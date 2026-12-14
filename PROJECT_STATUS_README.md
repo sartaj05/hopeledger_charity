@@ -3,9 +3,9 @@
 > Read this file before starting the next project update. It is the working
 > handoff for the Flutter migration and the existing full-stack platform.
 
-Last updated: 2026-12-11<br>
+Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `c00038e feat: add configurable fraud rules and appeals`
+Latest roadmap feature commit: `c53e2cd feat: add production readiness JSON reports`
 
 ## 1. Project purpose
 
@@ -131,6 +131,7 @@ These milestones are complete in `flutter_app/`:
 - Stream structured request and application logs to the hosting platform for monitoring and alerting.
 - Run `check_operational_readiness --require-backup-marker` to verify database, storage, and a tested-backup marker before accepting traffic.
 - Run `check_demo_readiness` for local/internal demo validation without confusing it with the production launch gate.
+- Run `check_production_readiness --format json` from CI or a deployment dashboard to consume per-check launch status.
 - Manage donation anonymity defaults, marketing opt-in, and privacy-policy consent through the authenticated privacy API.
 - Switch the Flutter client between English and Hindi from a shared language settings route.
 - Persist the selected locale in secure storage and send it as `Accept-Language` on API requests.
@@ -241,6 +242,35 @@ All ten requested roadmap updates are now implemented in separate feature and
 documentation commits. The next work should be release hardening: apply the
 fraud migration, run the full client/server test suites, and verify production
 Firebase, storage, backup, email, and payment secrets in staging.
+
+### Next 20 project-based feature sequence
+
+The next implementation sequence is ordered around production safety, payment
+integrity, Flutter parity, and operational scale. Each item will receive a
+separate verified feature commit and documentation commit.
+
+| # | Next feature | Status |
+|---:|---|---|
+| 24 | Machine-readable production readiness reports | Done (`c53e2cd`) |
+| 25 | Environment profile validation and deployment-config parity | Planned |
+| 26 | Automated backup restore verification and retention drill | Planned |
+| 27 | Structured error monitoring and alert routing | Planned |
+| 28 | API rate limits and abuse protection | Planned |
+| 29 | Admin MFA and step-up authentication | Planned |
+| 30 | Email verification and account-recovery hardening | Planned |
+| 31 | Donation idempotency and checkout replay protection | Planned |
+| 32 | Payment reconciliation dashboard and anomaly alerts | Planned |
+| 33 | Flutter parity for charity and help-request donations | Planned |
+| 34 | Flutter payment retry, refund, and dispute self-service | Planned |
+| 35 | Flutter charity payout and settlement dashboard | Planned |
+| 36 | Campaign moderation and public content reporting | Planned |
+| 37 | Privacy export and account-deletion self-service UI | Planned |
+| 38 | Beneficiary media consent and takedown workflow | Planned |
+| 39 | Notification template management and delivery analytics | Planned |
+| 40 | Unified backend search and advanced filters | Planned |
+| 41 | Live operational health dashboard and escalation alerts | Planned |
+| 42 | Accessibility and language-coverage audit improvements | Planned |
+| 43 | Authenticated staging E2E tests and release smoke gates | Planned |
 
 ## 5. Existing backend and web capabilities
 

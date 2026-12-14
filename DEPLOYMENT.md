@@ -219,6 +219,16 @@ Run the stricter launch gate from the production API environment:
 python manage.py check_production_readiness
 ```
 
+For CI or deployment dashboards, request a machine-readable report:
+
+```powershell
+python manage.py check_production_readiness --format json
+```
+
+The JSON output contains `ready`, per-check `checks`, and a `failures` array.
+The command still exits non-zero when any production requirement fails, so it
+can be used as a release gate without parsing human-readable log lines.
+
 For internal/staging demo mode only, use the explicit acknowledgement flag:
 
 ```powershell
