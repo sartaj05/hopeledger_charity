@@ -117,6 +117,7 @@ These milestones are complete in `flutter_app/`:
 - Create new campaigns with optional schedule and image upload, then submit them for review.
 - Edit pending or rejected campaigns and resubmit them while respecting backend approval rules.
 - Review charity registrations, campaigns, and help requests from protected approval queues.
+- View the charity payout and settlement dashboard with merchant onboarding state, gross receipts, fees, refunds, transfers, and pending/settled statuses.
 - Approve or reject eligible records with backend-aligned rejection notes and refresh states.
 - View the administration overview, pending counts, and recent platform activity.
 - Run fraud scans, filter alerts, mark alerts reviewed, and resolve or mark false positives.
@@ -273,7 +274,7 @@ separate verified feature commit and documentation commit.
 | 32 | Payment reconciliation dashboard and anomaly alerts | Done (`2331253`) |
 | 33 | Flutter parity for charity and help-request donations | Done (`feefa21`) |
 | 34 | Flutter payment retry, refund, and dispute self-service | Done (`c6557a1`) |
-| 35 | Flutter charity payout and settlement dashboard | Planned |
+| 35 | Flutter charity payout and settlement dashboard | Done (`bf88142`) |
 | 36 | Campaign moderation and public content reporting | Planned |
 | 37 | Privacy export and account-deletion self-service UI | Planned |
 | 38 | Beneficiary media consent and takedown workflow | Planned |

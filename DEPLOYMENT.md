@@ -448,6 +448,21 @@ so a successful client submission is a review request, not proof that money has
 already been returned. Staging must exercise rejection, approval, processing,
 completed, and failed outcomes before launch.
 
+### Flutter charity payout and settlement dashboard
+
+Authenticated charity users can open `/charity/payouts` to view the settlement
+report from `/api/donations/charity/payout-ledger/`. The dashboard shows the
+charity merchant account and onboarding status, plus gross received amount,
+fees, refunds, settled amount, pending amount, and per-donation transfer
+evidence.
+
+The payout report is read-only. A row marked `SETTLED` requires the backend's
+merchant transfer evidence; `PENDING_SETTLEMENT`, `PAYMENT_PENDING`, and
+`BLOCKED_MERCHANT` are operational follow-up states, not successful payout
+claims. Keep Razorpay transfer evidence, merchant onboarding records, and the
+database backup within the same launch audit trail. The Flutter dashboard does
+not create transfers or bypass charity settlement controls.
+
 ## Production checklist
 
 - `DEBUG=False`
