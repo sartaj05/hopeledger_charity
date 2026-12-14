@@ -19,4 +19,12 @@ void main() {
     expect(french.t('sign_in'), 'Sign in');
     expect(french.t('missing_key'), 'missing_key');
   });
+
+  test('keeps the supported Hindi catalog complete with English keys', () {
+    expect(AppLocalizations.missingEnglishKeysFor(const Locale('hi')), isEmpty);
+    expect(
+      AppLocalizations.keysFor(const Locale('hi')),
+      containsAll(AppLocalizations.keysFor(const Locale('en'))),
+    );
+  });
 }

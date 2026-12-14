@@ -153,7 +153,7 @@ class _HeroCopy extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: () => context.go('/help-requests'),
             icon: const Icon(Icons.volunteer_activism_outlined),
-            label: const Text('Explore verified help requests'),
+            label: Text(l10n.t('explore_help_requests')),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
@@ -171,13 +171,13 @@ class _HeroCopy extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: () => context.go('/legal/privacy'),
             icon: const Icon(Icons.privacy_tip_outlined),
-            label: const Text('Privacy notice'),
+            label: Text(l10n.t('privacy_notice')),
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
             onPressed: () => context.go('/legal/grievance'),
             icon: const Icon(Icons.support_agent_outlined),
-            label: const Text('Grievance support'),
+            label: Text(l10n.t('grievance_support')),
           ),
         ],
       ),

@@ -15,6 +15,20 @@ class AppLocalizations {
 
   String get languageCode => locale.languageCode;
 
+  static List<String> missingEnglishKeysFor(Locale locale) {
+    final english = _translations['en']!;
+    final translated = _translations[locale.languageCode] ?? const {};
+    return english.keys
+        .where(
+          (key) =>
+              !translated.containsKey(key) || translated[key]!.trim().isEmpty,
+        )
+        .toList(growable: false);
+  }
+
+  static Set<String> keysFor(Locale locale) =>
+      (_translations[locale.languageCode] ?? const {}).keys.toSet();
+
   String t(String key) {
     return _translations[locale.languageCode]?[key] ??
         _translations['en']![key] ??
@@ -168,6 +182,35 @@ class AppLocalizations {
       'chatbot_placeholder': 'Ask about payments or receipts...',
       'chatbot_send': 'Send message',
       'chatbot_ticket_created': 'Support ticket #{id} created.',
+      'explore_help_requests': 'Explore verified help requests',
+      'privacy_notice': 'Privacy notice',
+      'grievance_support': 'Grievance support',
+      'refresh_campaigns': 'Refresh campaigns',
+      'search_campaigns': 'Search campaigns',
+      'filter_by_state': 'Filter by state',
+      'all_states': 'All states',
+      'newest': 'Newest',
+      'oldest': 'Oldest',
+      'sort_campaigns': 'Sort campaigns',
+      'most_raised': 'Most raised',
+      'largest_goal': 'Largest goal',
+      'previous_page': 'Previous page',
+      'next_page': 'Next page',
+      'page_number': 'Page {page}',
+      'refresh_charities': 'Refresh charities',
+      'search_charities': 'Search charities',
+      'sort_charities': 'Sort charities',
+      'name_a_to_z': 'Name A-Z',
+      'most_received': 'Most received',
+      'refresh_help_requests': 'Refresh help requests',
+      'search_help_requests': 'Search requests',
+      'all_categories': 'All categories',
+      'sort_requests': 'Sort requests',
+      'urgent_first': 'Urgent first',
+      'largest_need': 'Largest need',
+      'category': 'Category',
+      'help_request': 'Help request',
+      'clear_search': 'Clear search',
     },
     'hi': {
       'app_name': 'HopeLedger',
@@ -309,6 +352,35 @@ class AppLocalizations {
       'chatbot_placeholder': 'भुगतान या रसीद के बारे में पूछें...',
       'chatbot_send': 'संदेश भेजें',
       'chatbot_ticket_created': 'सहायता टिकट #{id} बनाया गया।',
+      'explore_help_requests': 'सत्यापित सहायता अनुरोध देखें',
+      'privacy_notice': 'गोपनीयता सूचना',
+      'grievance_support': 'शिकायत सहायता',
+      'refresh_campaigns': 'अभियान रीफ़्रेश करें',
+      'search_campaigns': 'अभियान खोजें',
+      'filter_by_state': 'राज्य से फ़िल्टर करें',
+      'all_states': 'सभी राज्य',
+      'newest': 'नवीनतम',
+      'oldest': 'पुराने',
+      'sort_campaigns': 'अभियान क्रमबद्ध करें',
+      'most_raised': 'सबसे अधिक जुटाई गई राशि',
+      'largest_goal': 'सबसे बड़ा लक्ष्य',
+      'previous_page': 'पिछला पृष्ठ',
+      'next_page': 'अगला पृष्ठ',
+      'page_number': 'पृष्ठ {page}',
+      'refresh_charities': 'संस्थाएँ रीफ़्रेश करें',
+      'search_charities': 'संस्थाएँ खोजें',
+      'sort_charities': 'संस्थाओं को क्रमबद्ध करें',
+      'name_a_to_z': 'नाम A-Z',
+      'most_received': 'सबसे अधिक प्राप्त राशि',
+      'refresh_help_requests': 'सहायता अनुरोध रीफ़्रेश करें',
+      'search_help_requests': 'अनुरोध खोजें',
+      'all_categories': 'सभी श्रेणियाँ',
+      'sort_requests': 'अनुरोध क्रमबद्ध करें',
+      'urgent_first': 'तत्काल पहले',
+      'largest_need': 'सबसे बड़ी आवश्यकता',
+      'category': 'श्रेणी',
+      'help_request': 'सहायता अनुरोध',
+      'clear_search': 'खोज साफ़ करें',
     },
   };
 }

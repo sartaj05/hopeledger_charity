@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../donor/data/donor_dashboard_models.dart';
 import '../data/help_request_repository.dart';
 
@@ -98,12 +99,13 @@ class _PublicHelpRequestsPageState
   }
 
   Widget _buildList(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Verified help requests'),
+        title: Text(l10n.t('explore_help_requests')),
         actions: [
           IconButton(
-            tooltip: 'Refresh help requests',
+            tooltip: l10n.t('refresh_help_requests'),
             onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh),
           ),
@@ -140,9 +142,9 @@ class _PublicHelpRequestsPageState
                             controller: _searchController,
                             onSubmitted: (_) => _applyFilters(),
                             textInputAction: TextInputAction.search,
-                            decoration: const InputDecoration(
-                              prefixIcon: Icon(Icons.search),
-                              labelText: 'Search requests',
+                            decoration: InputDecoration(
+                              prefixIcon: const Icon(Icons.search),
+                              labelText: l10n.t('search_help_requests'),
                               hintText: 'Title, story, city, or state',
                             ),
                           ),
@@ -152,13 +154,13 @@ class _PublicHelpRequestsPageState
                               Expanded(
                                 child: DropdownButtonFormField<String>(
                                   value: _category,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Category',
+                                  decoration: InputDecoration(
+                                    labelText: l10n.t('category'),
                                   ),
-                                  items: const [
+                                  items: [
                                     DropdownMenuItem(
                                       value: '',
-                                      child: Text('All categories'),
+                                      child: Text(l10n.t('all_categories')),
                                     ),
                                     DropdownMenuItem(
                                       value: 'FOOD',
@@ -200,25 +202,25 @@ class _PublicHelpRequestsPageState
                               Expanded(
                                 child: DropdownButtonFormField<String>(
                                   value: _ordering,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Sort requests',
+                                  decoration: InputDecoration(
+                                    labelText: l10n.t('sort_requests'),
                                   ),
-                                  items: const [
+                                  items: [
                                     DropdownMenuItem(
                                       value: 'newest',
-                                      child: Text('Newest'),
+                                      child: Text(l10n.t('newest')),
                                     ),
                                     DropdownMenuItem(
                                       value: 'urgent',
-                                      child: Text('Urgent first'),
+                                      child: Text(l10n.t('urgent_first')),
                                     ),
                                     DropdownMenuItem(
                                       value: 'amount',
-                                      child: Text('Largest need'),
+                                      child: Text(l10n.t('largest_need')),
                                     ),
                                     DropdownMenuItem(
                                       value: 'oldest',
-                                      child: Text('Oldest'),
+                                      child: Text(l10n.t('oldest')),
                                     ),
                                   ],
                                   onChanged: (value) {
@@ -282,13 +284,14 @@ class _PublicHelpRequestsPageState
   }
 
   Widget _buildDetail(BuildContext context) {
+    final l10n = context.l10n;
     final request = _detail;
     return Scaffold(
       appBar: AppBar(
-        title: Text(request?.title ?? 'Help request'),
+        title: Text(request?.title ?? l10n.t('help_request')),
         actions: [
           IconButton(
-            tooltip: 'Refresh request',
+            tooltip: l10n.t('refresh_help_requests'),
             onPressed: _loading ? null : _load,
             icon: const Icon(Icons.refresh),
           ),
@@ -332,17 +335,18 @@ class _HelpRequestPagination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         IconButton(
-          tooltip: 'Previous page',
+          tooltip: l10n.t('previous_page'),
           onPressed: !loading && hasPrevious ? onPrevious : null,
           icon: const Icon(Icons.chevron_left),
         ),
-        Text('Page $page'),
+        Text(l10n.format('page_number', {'page': page})),
         IconButton(
-          tooltip: 'Next page',
+          tooltip: l10n.t('next_page'),
           onPressed: !loading && hasNext ? onNext : null,
           icon: const Icon(Icons.chevron_right),
         ),
@@ -359,63 +363,69 @@ class _RequestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final progress = (request.fundingPercentage / 100).clamp(0.0, 1.0);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                CircleAvatar(
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.primaryContainer,
-                  child: Icon(
-                    request.isUrgent
-                        ? Icons.priority_high
-                        : Icons.volunteer_activism_outlined,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    request.title,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
+    return Semantics(
+      container: true,
+      button: true,
+      label:
+          '${request.title}. ${_location(request)}. ${request.isUrgent ? 'Urgent. ' : ''}${request.fundingPercentage.toStringAsFixed(0)}% funded.',
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    backgroundColor: Theme.of(
+                      context,
+                    ).colorScheme.primaryContainer,
+                    child: Icon(
+                      request.isUrgent
+                          ? Icons.priority_high
+                          : Icons.volunteer_activism_outlined,
+                      color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _location(request),
-              style: TextStyle(color: Colors.blueGrey.shade600),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              request.reason?.trim().isNotEmpty == true
-                  ? request.reason!
-                  : 'A verified help request seeking community support.',
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Colors.blueGrey.shade700, height: 1.45),
-            ),
-            const SizedBox(height: 16),
-            _FundingProgress(request: request, progress: progress),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => context.go('/help-requests/${request.id}'),
-                icon: const Icon(Icons.arrow_forward),
-                label: const Text('View request'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      request.title,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                _location(request),
+                style: TextStyle(color: Colors.blueGrey.shade600),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                request.reason?.trim().isNotEmpty == true
+                    ? request.reason!
+                    : 'A verified help request seeking community support.',
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.blueGrey.shade700, height: 1.45),
+              ),
+              const SizedBox(height: 16),
+              _FundingProgress(request: request, progress: progress),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => context.go('/help-requests/${request.id}'),
+                  icon: const Icon(Icons.arrow_forward),
+                  label: const Text('View request'),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

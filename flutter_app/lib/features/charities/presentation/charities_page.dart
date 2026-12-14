@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../auth/application/auth_controller.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../data/charity_models.dart';
 import '../data/charity_repository.dart';
 
@@ -86,15 +87,16 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
   @override
   Widget build(BuildContext context) {
     final filtered = _charities;
+    final l10n = context.l10n;
     final canSave =
         ref.watch(authControllerProvider).user?.isNormalUser == true;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Approved charities'),
+        title: Text(l10n.t('explore_charities')),
         actions: [
           IconButton(
-            tooltip: 'Refresh charities',
+            tooltip: l10n.t('refresh_charities'),
             onPressed: _loading
                 ? null
                 : () => _loadCharities(showLoading: false),
@@ -132,13 +134,13 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
                       onSubmitted: (_) => _applyFilters(),
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        labelText: 'Search charities',
+                        labelText: l10n.t('search_charities'),
                         hintText: 'Name, mission, city, or registration number',
                         prefixIcon: const Icon(Icons.search),
                         suffixIcon: _searchController.text.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: 'Clear search',
+                                tooltip: l10n.t('clear_search'),
                                 onPressed: () {
                                   _searchController.clear();
                                   _applyFilters();
@@ -157,7 +159,9 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
                                 padding: const EdgeInsets.only(right: 8),
                                 child: ChoiceChip(
                                   label: Text(
-                                    location.isEmpty ? 'All states' : location,
+                                    location.isEmpty
+                                        ? l10n.t('all_states')
+                                        : location,
                                   ),
                                   selected: _state == location,
                                   onSelected: (_) {
@@ -173,25 +177,25 @@ class _CharitiesPageState extends ConsumerState<CharitiesPage> {
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
                       value: _ordering,
-                      decoration: const InputDecoration(
-                        labelText: 'Sort charities',
+                      decoration: InputDecoration(
+                        labelText: l10n.t('sort_charities'),
                       ),
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: 'newest',
-                          child: Text('Newest'),
+                          child: Text(l10n.t('newest')),
                         ),
                         DropdownMenuItem(
                           value: 'name',
-                          child: Text('Name A-Z'),
+                          child: Text(l10n.t('name_a_to_z')),
                         ),
                         DropdownMenuItem(
                           value: 'received',
-                          child: Text('Most received'),
+                          child: Text(l10n.t('most_received')),
                         ),
                         DropdownMenuItem(
                           value: 'oldest',
-                          child: Text('Oldest'),
+                          child: Text(l10n.t('oldest')),
                         ),
                       ],
                       onChanged: (value) {
@@ -281,17 +285,18 @@ class _CharityPagination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         IconButton(
-          tooltip: 'Previous page',
+          tooltip: l10n.t('previous_page'),
           onPressed: !loading && hasPrevious ? onPrevious : null,
           icon: const Icon(Icons.chevron_left),
         ),
-        Text('Page $page'),
+        Text(l10n.format('page_number', {'page': page})),
         IconButton(
-          tooltip: 'Next page',
+          tooltip: l10n.t('next_page'),
           onPressed: !loading && hasNext ? onNext : null,
           icon: const Icon(Icons.chevron_right),
         ),
@@ -353,128 +358,139 @@ class _CharityCardState extends ConsumerState<_CharityCard> {
   @override
   Widget build(BuildContext context) {
     final charity = widget.charity;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => context.push('/charities/${charity.id}'),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CircleAvatar(
-                    radius: 25,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer,
-                    child: Text(
-                      charity.initials,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onPrimaryContainer,
-                        fontWeight: FontWeight.w800,
+    return Semantics(
+      container: true,
+      button: true,
+      label:
+          '${charity.organizationName}. ${charity.locationLabel}. ${charity.isVerified ? 'Verified charity.' : ''}',
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push('/charities/${charity.id}'),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CircleAvatar(
+                      radius: 25,
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer,
+                      child: Text(
+                        charity.initials,
+                        style: TextStyle(
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      charity.organizationName,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        charity.organizationName,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                     ),
-                  ),
-                  if (charity.isVerified)
-                    Tooltip(
-                      message: 'Verified charity',
-                      child: Icon(
-                        Icons.verified,
-                        size: 21,
-                        color: Theme.of(context).colorScheme.primary,
+                    if (charity.isVerified)
+                      Tooltip(
+                        message: 'Verified charity',
+                        child: Icon(
+                          Icons.verified,
+                          size: 21,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    if (widget.canSave)
+                      IconButton(
+                        tooltip: _saved
+                            ? 'Remove saved charity'
+                            : 'Save charity',
+                        onPressed: _saving ? null : _toggleSaved,
+                        icon: _saving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : Icon(
+                                _saved
+                                    ? (_favorite
+                                          ? Icons.bookmark
+                                          : Icons.bookmark_added_outlined)
+                                    : Icons.bookmark_border,
+                                color: _saved && _favorite
+                                    ? Theme.of(context).colorScheme.primary
+                                    : null,
+                              ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 17,
+                      color: Colors.blueGrey.shade600,
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        charity.locationLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: Colors.blueGrey.shade700),
                       ),
                     ),
-                  if (widget.canSave)
-                    IconButton(
-                      tooltip: _saved ? 'Remove saved charity' : 'Save charity',
-                      onPressed: _saving ? null : _toggleSaved,
-                      icon: _saving
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : Icon(
-                              _saved
-                                  ? (_favorite
-                                        ? Icons.bookmark
-                                        : Icons.bookmark_added_outlined)
-                                  : Icons.bookmark_border,
-                              color: _saved && _favorite
-                                  ? Theme.of(context).colorScheme.primary
-                                  : null,
-                            ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Expanded(
+                  child: Text(
+                    charity.mission.isEmpty
+                        ? 'This charity has not added a public mission yet.'
+                        : charity.mission,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.blueGrey.shade700,
+                      height: 1.45,
                     ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Icon(
-                    Icons.location_on_outlined,
-                    size: 17,
-                    color: Colors.blueGrey.shade600,
-                  ),
-                  const SizedBox(width: 5),
-                  Expanded(
-                    child: Text(
-                      charity.locationLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Colors.blueGrey.shade700),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: Text(
-                  charity.mission.isEmpty
-                      ? 'This charity has not added a public mission yet.'
-                      : charity.mission,
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.blueGrey.shade700,
-                    height: 1.45,
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Icon(
-                    Icons.account_balance_wallet_outlined,
-                    size: 17,
-                    color: Colors.green.shade700,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '₹${charity.totalReceivedAmount.toStringAsFixed(0)} received',
-                    style: TextStyle(
-                      color: Colors.green.shade800,
-                      fontWeight: FontWeight.w700,
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 17,
+                      color: Colors.green.shade700,
                     ),
-                  ),
-                  const Spacer(),
-                  const Icon(Icons.arrow_forward, size: 18),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 5),
+                    Text(
+                      '₹${charity.totalReceivedAmount.toStringAsFixed(0)} received',
+                      style: TextStyle(
+                        color: Colors.green.shade800,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    const Icon(Icons.arrow_forward, size: 18),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

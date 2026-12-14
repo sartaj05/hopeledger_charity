@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/localization/app_localizations.dart';
 import '../data/campaign_models.dart';
 import '../data/campaign_repository.dart';
 
@@ -75,13 +76,14 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
   @override
   Widget build(BuildContext context) {
     final campaigns = _campaigns;
+    final l10n = context.l10n;
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Public campaigns'),
+        title: Text(l10n.t('public_campaigns')),
         actions: [
           IconButton(
-            tooltip: 'Refresh campaigns',
+            tooltip: l10n.t('refresh_campaigns'),
             onPressed: _loading
                 ? null
                 : () => _loadCampaigns(showLoading: false),
@@ -119,13 +121,13 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
                       onSubmitted: (_) => _applyFilters(),
                       textInputAction: TextInputAction.search,
                       decoration: InputDecoration(
-                        labelText: 'Search campaigns',
+                        labelText: l10n.t('search_campaigns'),
                         hintText: 'Campaign title, description, or charity',
                         prefixIcon: const Icon(Icons.search),
                         suffixIcon: _searchController.text.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: 'Clear search',
+                                tooltip: l10n.t('clear_search'),
                                 onPressed: () {
                                   _searchController.clear();
                                   _applyFilters();
@@ -141,10 +143,12 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
                           child: TextField(
                             controller: _stateController,
                             onSubmitted: (_) => _applyFilters(),
-                            decoration: const InputDecoration(
-                              labelText: 'Filter by state',
+                            decoration: InputDecoration(
+                              labelText: l10n.t('filter_by_state'),
                               hintText: 'For example, Uttar Pradesh',
-                              prefixIcon: Icon(Icons.location_on_outlined),
+                              prefixIcon: const Icon(
+                                Icons.location_on_outlined,
+                              ),
                             ),
                           ),
                         ),
@@ -152,25 +156,25 @@ class _CampaignsPageState extends ConsumerState<CampaignsPage> {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             value: _ordering,
-                            decoration: const InputDecoration(
-                              labelText: 'Sort campaigns',
+                            decoration: InputDecoration(
+                              labelText: l10n.t('sort_campaigns'),
                             ),
-                            items: const [
+                            items: [
                               DropdownMenuItem(
                                 value: 'newest',
-                                child: Text('Newest'),
+                                child: Text(l10n.t('newest')),
                               ),
                               DropdownMenuItem(
                                 value: 'progress',
-                                child: Text('Most raised'),
+                                child: Text(l10n.t('most_raised')),
                               ),
                               DropdownMenuItem(
                                 value: 'goal',
-                                child: Text('Largest goal'),
+                                child: Text(l10n.t('largest_goal')),
                               ),
                               DropdownMenuItem(
                                 value: 'oldest',
-                                child: Text('Oldest'),
+                                child: Text(l10n.t('oldest')),
                               ),
                             ],
                             onChanged: (value) {
@@ -266,17 +270,18 @@ class _CampaignPagination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
         IconButton(
-          tooltip: 'Previous page',
+          tooltip: l10n.t('previous_page'),
           onPressed: !loading && hasPrevious ? onPrevious : null,
           icon: const Icon(Icons.chevron_left),
         ),
-        Text('Page $page'),
+        Text(l10n.format('page_number', {'page': page})),
         IconButton(
-          tooltip: 'Next page',
+          tooltip: l10n.t('next_page'),
           onPressed: !loading && hasNext ? onNext : null,
           icon: const Icon(Icons.chevron_right),
         ),
@@ -293,102 +298,108 @@ class _CampaignCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: Theme.of(
-                      context,
-                    ).colorScheme.primaryContainer,
-                    child: Icon(
-                      Icons.campaign_outlined,
-                      color: Theme.of(context).colorScheme.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      campaign.displayCharityName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: Colors.blueGrey.shade700,
-                        fontWeight: FontWeight.w700,
+    return Semantics(
+      container: true,
+      button: true,
+      label:
+          '${campaign.title}. ${campaign.displayCharityName}. ${campaign.progressPercent}% funded.',
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 24,
+                      backgroundColor: Theme.of(
+                        context,
+                      ).colorScheme.primaryContainer,
+                      child: Icon(
+                        Icons.campaign_outlined,
+                        color: Theme.of(context).colorScheme.onPrimaryContainer,
                       ),
                     ),
-                  ),
-                  const Icon(Icons.arrow_forward, size: 18),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                campaign.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 10),
-              Expanded(
-                child: Text(
-                  campaign.description.isEmpty
-                      ? 'This campaign has not added a public description yet.'
-                      : campaign.description,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: Colors.blueGrey.shade700,
-                    height: 1.45,
-                  ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        campaign.displayCharityName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Colors.blueGrey.shade700,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward, size: 18),
+                  ],
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '₹${campaign.collectedAmount.toStringAsFixed(0)} raised',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  Text(
-                    '${campaign.progressPercent}%',
+                const SizedBox(height: 16),
+                Text(
+                  campaign.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 10),
+                Expanded(
+                  child: Text(
+                    campaign.description.isEmpty
+                        ? 'This campaign has not added a public description yet.'
+                        : campaign.description,
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w800,
+                      color: Colors.blueGrey.shade700,
+                      height: 1.45,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Semantics(
-                label: 'Campaign funding progress',
-                value: '${campaign.progressPercent}% funded',
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(99),
-                  child: LinearProgressIndicator(
-                    minHeight: 9,
-                    value: campaign.progressPercent / 100,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '₹${campaign.collectedAmount.toStringAsFixed(0)} raised',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      '${campaign.progressPercent}%',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Semantics(
+                  label: 'Campaign funding progress',
+                  value: '${campaign.progressPercent}% funded',
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      minHeight: 9,
+                      value: campaign.progressPercent / 100,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Goal ₹${campaign.goalAmount.toStringAsFixed(0)}',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.blueGrey.shade600,
+                const SizedBox(height: 8),
+                Text(
+                  'Goal ₹${campaign.goalAmount.toStringAsFixed(0)}',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Colors.blueGrey.shade600,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
