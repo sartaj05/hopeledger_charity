@@ -7,6 +7,7 @@ from .views import (
     CharityDonationExportAPIView,
     DonationCreateAPIView,
     DonorAnalyticsAPIView,
+    DonorAnalyticsExportAPIView,
     MyDonationDetailAPIView,
     MyDonationHistoryAPIView,
     DonationReceiptAPIView,
@@ -137,6 +138,7 @@ urlpatterns = [
     # User donation APIs
     path("my/", MyDonationHistoryAPIView.as_view(), name="my_donations"),
     path("my/analytics/", DonorAnalyticsAPIView.as_view(), name="my_donor_analytics"),
+    path("my/analytics/export.csv", DonorAnalyticsExportAPIView.as_view(), name="my_donor_analytics_export"),
     path("my/refund-requests/", MyRefundRequestListAPIView.as_view(), name="my_refund_requests"),
     path("my/<int:pk>/refund-request/", RefundRequestCreateAPIView.as_view(), name="refund_request_create"),
     path("my/export.csv", MyDonationExportAPIView.as_view(), name="my_donation_export"),

@@ -76,7 +76,27 @@ class DonorAnalyticsTests(APITestCase):
             "failed": 0,
         })
         self.assertEqual(response.data["donation_mix"][0]["count"], 2)
+        self.assertIn("REPEAT_DONOR", [item["code"] for item in response.data["segments"]])
         self.assertEqual(first.donor_id, self.donor.id)
+
+    def test_donor_can_export_analytics_and_segments(self):
+        now = timezone.now()
+        self._donation(
+            amount="125.00",
+            status_value=Donation.DonationStatus.SUCCESS,
+            donated_at=now,
+        )
+
+        response = self.client.get(
+            reverse("donations:my_donor_analytics_export"),
+            {"days": 30},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertIn("text/csv", response["Content-Type"])
+        export = response.content.decode()
+        self.assertIn("SUMMARY", export)
+        self.assertIn("NEW_DONOR", export)
 
     def test_non_donor_roles_cannot_read_donor_analytics(self):
         admin = User.objects.create_superuser(

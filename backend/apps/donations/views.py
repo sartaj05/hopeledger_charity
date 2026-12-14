@@ -3,6 +3,7 @@ import csv
 import hashlib
 import hmac
 from datetime import date, timedelta
+from decimal import Decimal
 from io import BytesIO
 
 from django.db import IntegrityError, transaction
@@ -72,6 +73,64 @@ def apply_ledger_date_filters(queryset, params):
             continue
         queryset = queryset.filter(**{lookup: parsed_value})
     return queryset
+
+
+def build_donor_segments(user, successful_donations):
+    """Return explainable segments for the authenticated donor only."""
+    historical = Donation.objects.filter(
+        donor=user,
+        status=Donation.DonationStatus.SUCCESS,
+    )
+    historical_summary = historical.aggregate(
+        count=Count("id"),
+        amount=Sum("amount"),
+    )
+    count = historical_summary["count"] or 0
+    amount = historical_summary["amount"] or Decimal("0.00")
+    segments = []
+    if count == 1:
+        segments.append(
+            {
+                "code": "NEW_DONOR",
+                "label": "New donor",
+                "reason": "One successful donation is recorded.",
+            }
+        )
+    if count >= 2:
+        segments.append(
+            {
+                "code": "REPEAT_DONOR",
+                "label": "Repeat donor",
+                "reason": f"{count} successful donations are recorded.",
+            }
+        )
+    if amount >= Decimal("50000.00"):
+        segments.append(
+            {
+                "code": "HIGH_VALUE",
+                "label": "High-value donor",
+                "reason": "Lifetime successful giving is at least INR 50,000.",
+            }
+        )
+    if historical.filter(recurring_donation__isnull=False).exists():
+        segments.append(
+            {
+                "code": "RECURRING_SUPPORTER",
+                "label": "Recurring supporter",
+                "reason": "At least one successful donation came from a recurring plan.",
+            }
+        )
+    if successful_donations.filter(
+        donated_at__gte=timezone.now() - timedelta(days=90)
+    ).exists():
+        segments.append(
+            {
+                "code": "RECENTLY_ACTIVE",
+                "label": "Recently active",
+                "reason": "A successful donation was made in the last 90 days.",
+            }
+        )
+    return segments
 
 from .serializers import (
     DonationCreateSerializer,
@@ -669,9 +728,137 @@ class DonorAnalyticsAPIView(APIView):
                     "active_months": len(giving_months),
                 },
                 "receipt_summary": receipt_summary,
+                "segments": build_donor_segments(request.user, successful),
             },
             status=status.HTTP_200_OK,
         )
+
+
+class DonorAnalyticsExportAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+
+    def get(self, request):
+        try:
+            period_days = int(request.query_params.get("days", 365))
+        except (TypeError, ValueError):
+            period_days = 365
+        if period_days not in {30, 90, 365}:
+            period_days = 365
+
+        now = timezone.now()
+        period_start = now - timedelta(days=period_days - 1)
+        successful = Donation.objects.filter(
+            donor=request.user,
+            status=Donation.DonationStatus.SUCCESS,
+            donated_at__gte=period_start,
+        ).select_related("charity", "campaign", "help_request")
+        summary = successful.aggregate(count=Count("id"), amount=Sum("amount"))
+
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="hopeledger-donor-analytics-{period_days}d.csv"'
+        )
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                "record_type",
+                "period_days",
+                "period_start",
+                "segment_code",
+                "segment_label",
+                "month",
+                "destination_type",
+                "destination_id",
+                "destination_name",
+                "donation_count",
+                "amount",
+            ]
+        )
+        writer.writerow(
+            [
+                "SUMMARY",
+                period_days,
+                period_start.date().isoformat(),
+                "",
+                "",
+                "",
+                "",
+                "",
+                "",
+                summary["count"] or 0,
+                str(summary["amount"] or 0),
+            ]
+        )
+        for segment in build_donor_segments(request.user, successful):
+            writer.writerow(
+                [
+                    "SEGMENT",
+                    period_days,
+                    period_start.date().isoformat(),
+                    segment["code"],
+                    segment["label"],
+                    "",
+                    "",
+                    "",
+                    segment["reason"],
+                    "",
+                    "",
+                ]
+            )
+        for row in (
+            successful.annotate(month=TruncMonth("donated_at"))
+            .values("month")
+            .annotate(count=Count("id"), amount=Sum("amount"))
+            .order_by("month")
+        ):
+            writer.writerow(
+                [
+                    "MONTH",
+                    period_days,
+                    period_start.date().isoformat(),
+                    "",
+                    "",
+                    row["month"].date().isoformat() if row["month"] else "",
+                    "",
+                    "",
+                    "",
+                    row["count"],
+                    str(row["amount"] or 0),
+                ]
+            )
+        for donation in successful.order_by("donated_at", "id"):
+            if donation.campaign_id and donation.campaign:
+                destination = ("CAMPAIGN", donation.campaign_id, donation.campaign.title)
+            elif donation.charity_id and donation.charity:
+                destination = (
+                    "CHARITY",
+                    donation.charity_id,
+                    donation.charity.organization_name,
+                )
+            elif donation.help_request_id and donation.help_request:
+                destination = (
+                    "HELP_REQUEST",
+                    donation.help_request_id,
+                    donation.help_request.title,
+                )
+            else:
+                destination = ("OTHER", "", "HopeLedger")
+            writer.writerow(
+                [
+                    "DONATION",
+                    period_days,
+                    period_start.date().isoformat(),
+                    "",
+                    "",
+                    "",
+                    destination[0],
+                    destination[1],
+                    destination[2],
+                    1,
+                    str(donation.amount),
+                ]
+            )
+        return response
 
 
 class MyDonationExportAPIView(APIView):
