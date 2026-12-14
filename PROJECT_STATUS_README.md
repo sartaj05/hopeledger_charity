@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `6fa41f0 feat: add Flutter privacy export and deletion self-service`
+Latest roadmap feature commit: `0941d0c feat: add beneficiary media consent and takedown workflow`
 
 ## 1. Project purpose
 
@@ -137,6 +137,7 @@ These milestones are complete in `flutter_app/`:
 - Use S3-compatible durable media storage in production with signed URLs and a storage-aware health check.
 - Download the authenticated personal-data export as JSON from Privacy & Data Rights.
 - Submit account-deletion requests with an explicit retention warning and confirmation, then follow request status, details, and resolution notes.
+- Keep beneficiary photos private until consent is confirmed with a reference, submit public media takedown requests, and review removal/dismissal outcomes through the protected media queue.
 - Stream structured request and application logs to the hosting platform for monitoring and alerting.
 - Run `check_operational_readiness --require-backup-marker` to verify database, storage, and a tested-backup marker before accepting traffic.
 - Run `check_demo_readiness` for local/internal demo validation without confusing it with the production launch gate.
@@ -281,7 +282,7 @@ separate verified feature commit and documentation commit.
 | 35 | Flutter charity payout and settlement dashboard | Done (`bf88142`) |
 | 36 | Campaign moderation and public content reporting | Done (`fa1957b`) |
 | 37 | Privacy export and account-deletion self-service UI | Done (`6fa41f0`) |
-| 38 | Beneficiary media consent and takedown workflow | Planned |
+| 38 | Beneficiary media consent and takedown workflow | Done (`0941d0c`) |
 | 39 | Notification template management and delivery analytics | Planned |
 | 40 | Unified backend search and advanced filters | Planned |
 | 41 | Live operational health dashboard and escalation alerts | Planned |

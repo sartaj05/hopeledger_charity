@@ -500,6 +500,25 @@ according to the retention policy while resolving the request. A successful
 client submission means that the request entered the review workflow, not that
 the account or its legal records have already been removed.
 
+### Beneficiary media consent and takedown workflow
+
+Impact-update photos now carry a consent state. New photos default to
+`PENDING` and remain private; the charity must select `CONFIRMED` and provide a
+consent reference before the client can publish them. Expense proofs remain
+private and use `NOT_REQUIRED` because they are not beneficiary-facing media.
+The API also exposes the consent state without exposing the internal consent
+reference.
+
+Anyone can submit a privacy or consent concern for a public impact attachment
+through `POST /api/charities/impact-attachments/<attachment_id>/takedown/`.
+The endpoint is throttled and accepts only a bounded reason plus optional
+contact email. Verification officers and SuperAdmins review the queue at
+`GET /api/charities/admin/media-takedowns/` and use the step-up-protected
+`PATCH /api/charities/admin/media-takedowns/<request_id>/` action. Final removal
+requires a reviewer note, makes the attachment private, marks photo consent as
+`WITHDRAWN`, records audit evidence, and notifies the owning charity. A
+dismissal preserves the media and records the reason for that decision.
+
 ## Production checklist
 
 - `DEBUG=False`
