@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `fa1957b feat: add campaign moderation and content reporting`
+Latest roadmap feature commit: `6fa41f0 feat: add Flutter privacy export and deletion self-service`
 
 ## 1. Project purpose
 
@@ -135,6 +135,8 @@ These milestones are complete in `flutter_app/`:
 - Reconcile Razorpay webhooks with order/amount validation and durable, idempotent event records.
 - Keep webhook processing outcomes visible as received, processed, ignored, rejected, or failed for operational follow-up.
 - Use S3-compatible durable media storage in production with signed URLs and a storage-aware health check.
+- Download the authenticated personal-data export as JSON from Privacy & Data Rights.
+- Submit account-deletion requests with an explicit retention warning and confirmation, then follow request status, details, and resolution notes.
 - Stream structured request and application logs to the hosting platform for monitoring and alerting.
 - Run `check_operational_readiness --require-backup-marker` to verify database, storage, and a tested-backup marker before accepting traffic.
 - Run `check_demo_readiness` for local/internal demo validation without confusing it with the production launch gate.
@@ -278,7 +280,7 @@ separate verified feature commit and documentation commit.
 | 34 | Flutter payment retry, refund, and dispute self-service | Done (`c6557a1`) |
 | 35 | Flutter charity payout and settlement dashboard | Done (`bf88142`) |
 | 36 | Campaign moderation and public content reporting | Done (`fa1957b`) |
-| 37 | Privacy export and account-deletion self-service UI | Planned |
+| 37 | Privacy export and account-deletion self-service UI | Done (`6fa41f0`) |
 | 38 | Beneficiary media consent and takedown workflow | Planned |
 | 39 | Notification template management and delivery analytics | Planned |
 | 40 | Unified backend search and advanced filters | Planned |

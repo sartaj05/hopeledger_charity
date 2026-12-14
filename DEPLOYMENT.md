@@ -484,6 +484,22 @@ the decision, and notifies the owning charity. A report decision is moderation
 evidence; it is not a substitute for the charity KYC, payment, or legal review
 controls.
 
+### Flutter privacy export and account-deletion self-service
+
+The Flutter Privacy & Data Rights screen uses the authenticated
+`GET /api/accounts/data-export/` contract to save a local
+`hopeledger-personal-data.json` export. The export contains the user profile,
+privacy preferences, donation records, and the user’s data-rights request
+history; it is available only after the API authenticates the current account.
+
+Account deletion remains a reviewed request, submitted through
+`POST /api/accounts/data-rights/` with `request_type=DELETE_ACCOUNT`. The client
+requires an explanation and confirms that deletion is not immediate. Operators
+must preserve transaction, fraud, audit, tax, and other legally required records
+according to the retention policy while resolving the request. A successful
+client submission means that the request entered the review workflow, not that
+the account or its legal records have already been removed.
+
 ## Production checklist
 
 - `DEBUG=False`
