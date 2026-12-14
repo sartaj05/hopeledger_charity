@@ -1,3 +1,4 @@
+import csv
 import mimetypes
 
 from django.conf import settings
@@ -243,6 +244,140 @@ class CharityOrganizationDetailAPIView(generics.RetrieveAPIView):
             message=f"Charity profile '{charity.organization_name}' was viewed.",
             metadata={"charity_id": charity.id, "public_view": True},
         )
+        return response
+
+
+class PublicCharityImpactReportExportAPIView(APIView):
+    """Export aggregate public impact evidence without donor or private files."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, pk):
+        charity = generics.get_object_or_404(
+            CharityOrganization.objects.prefetch_related("campaigns"),
+            pk=pk,
+            verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            is_verified=True,
+            is_blocked=False,
+        )
+        successful_donations = Donation.objects.filter(
+            status=Donation.DonationStatus.SUCCESS,
+        ).filter(Q(charity=charity) | Q(campaign__charity=charity))
+        totals = successful_donations.aggregate(
+            amount=Sum("amount"),
+            count=Count("id"),
+        )
+        public_updates = CampaignImpactUpdate.objects.filter(
+            campaign__charity=charity,
+            campaign__status__in=[
+                CharityCampaign.CampaignStatus.ACTIVE,
+                CharityCampaign.CampaignStatus.COMPLETED,
+            ],
+            campaign__is_public=True,
+            is_published=True,
+        ).select_related("campaign").prefetch_related("attachments")
+        reported_spend = public_updates.aggregate(total=Sum("amount_spent"))["total"] or 0
+        public_photos = CampaignImpactAttachment.objects.filter(
+            impact_update__in=public_updates,
+            attachment_type=CampaignImpactAttachment.AttachmentType.PHOTO,
+            is_public=True,
+            consent_status=CampaignImpactAttachment.ConsentStatus.CONFIRMED,
+        ).count()
+
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="charity-impact-{charity.id}.csv"'
+        )
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                "record_type",
+                "charity_id",
+                "charity_name",
+                "campaign_id",
+                "campaign_title",
+                "metric",
+                "value",
+                "amount",
+                "milestone_percent",
+                "published_at",
+            ]
+        )
+        summary = (
+            ("successful_donations", totals["count"] or 0, "", ""),
+            (
+                "unique_donors",
+                successful_donations.values("donor_id").distinct().count(),
+                "",
+                "",
+            ),
+            ("total_received_amount", "", str(totals["amount"] or 0), ""),
+            ("reported_public_update_spend", "", str(reported_spend), ""),
+            ("public_consented_photos", public_photos, "", ""),
+        )
+        for metric, value, amount, published_at in summary:
+            writer.writerow(
+                [
+                    "SUMMARY",
+                    charity.id,
+                    charity.organization_name,
+                    "",
+                    "",
+                    metric,
+                    value,
+                    amount,
+                    "",
+                    published_at,
+                ]
+            )
+
+        for campaign in charity.campaigns.filter(
+            status__in=[
+                CharityCampaign.CampaignStatus.ACTIVE,
+                CharityCampaign.CampaignStatus.COMPLETED,
+            ],
+            is_public=True,
+        ).order_by("id"):
+            campaign_donations = successful_donations.filter(campaign=campaign)
+            writer.writerow(
+                [
+                    "CAMPAIGN",
+                    charity.id,
+                    charity.organization_name,
+                    campaign.id,
+                    campaign.title,
+                    "successful_donations",
+                    campaign_donations.count(),
+                    "",
+                    "",
+                    "",
+                ]
+            )
+            for update in public_updates.filter(campaign=campaign).order_by(
+                "published_at", "id"
+            ):
+                photo_count = sum(
+                    attachment.attachment_type
+                    == CampaignImpactAttachment.AttachmentType.PHOTO
+                    and attachment.is_public
+                    and attachment.consent_status
+                    == CampaignImpactAttachment.ConsentStatus.CONFIRMED
+                    for attachment in update.attachments.all()
+                )
+                writer.writerow(
+                    [
+                        "IMPACT_UPDATE",
+                        charity.id,
+                        charity.organization_name,
+                        campaign.id,
+                        campaign.title,
+                        f"{update.title} (public_photos={photo_count})",
+                        update.milestone_label,
+                        str(update.amount_spent or ""),
+                        update.milestone_percent,
+                        update.published_at.isoformat() if update.published_at else "",
+                    ]
+                )
         return response
 
 
