@@ -489,6 +489,9 @@ Latest completed update validation for roadmap #43 with verification commits
 
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
+- `python manage.py migrate`: applied the six pending local migrations.
+- `python manage.py check_demo_readiness`: passed for the configured
+  `DEMO_ONLY` profile.
 - `python manage.py test`: passed, 164 tests; Razorpay tests are isolated from
   the local demo-only `.env` profile.
 - `flutter analyze`: passed with no issues.
@@ -502,6 +505,9 @@ Latest completed update validation for roadmap #43 with verification commits
   ChromeDriver when staging credentials are configured. Local Flutter Web
   integration execution remains unavailable in this environment, so the
   staging workflow is the executable smoke path.
+- `python manage.py check_production_readiness --allow-demo` remains
+  intentionally failing until real S3, backup, HTTPS, SMTP, legal-contact,
+  monitoring, MFA, and email-verification settings are supplied.
 
 ## 9. Commit and update workflow
 
