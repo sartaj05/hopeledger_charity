@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `63a31b4 feat: add notification templates and delivery analytics`
+Latest roadmap feature commit: `a2ac307 feat: add authenticated staging smoke gates`
 
 ## 1. Project purpose
 
