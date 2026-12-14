@@ -34,6 +34,7 @@ import '../features/donations/presentation/donation_history_page.dart';
 import '../features/donations/presentation/recurring_donations_page.dart';
 import '../features/fcra/presentation/fcra_page.dart';
 import '../features/donations/presentation/donation_reminders_page.dart';
+import '../features/donations/presentation/refund_requests_page.dart';
 import '../features/home/presentation/landing_page.dart';
 import '../features/help_requests/presentation/my_help_requests_page.dart';
 import '../features/help_requests/presentation/public_help_requests_page.dart';
@@ -221,6 +222,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/user/donations',
         builder: (context, state) => const DonationHistoryPage(),
+      ),
+      GoRoute(
+        path: '/user/refund-requests',
+        builder: (context, state) => const RefundRequestsPage(),
       ),
       GoRoute(
         path: '/user/recurring-donations',

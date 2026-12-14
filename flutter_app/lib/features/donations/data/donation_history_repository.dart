@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../donor/data/donor_dashboard_models.dart';
+import 'refund_models.dart';
 
 final donationHistoryRepositoryProvider = Provider<DonationHistoryRepository>(
   (ref) => DonationHistoryRepository(ref.watch(apiClientProvider)),
@@ -53,6 +54,33 @@ class DonationHistoryRepository {
         fileExtension: 'pdf',
         mimeType: MimeType.pdf,
       );
+    } on DioException catch (error) {
+      throw DonationHistoryFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<List<RefundRequestSummary>> loadRefundRequests() async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/donations/my/refund-requests/',
+      );
+      return _asList(response.data).map(RefundRequestSummary.fromJson).toList();
+    } on DioException catch (error) {
+      throw DonationHistoryFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<RefundRequestSummary> requestRefund({
+    required int donationId,
+    required String reason,
+  }) async {
+    try {
+      final response = await _apiClient.dio.post(
+        '/donations/my/$donationId/refund-request/',
+        data: {'reason': reason.trim()},
+      );
+      final data = _asMap(response.data);
+      return RefundRequestSummary.fromJson(_asMap(data['refund_request']));
     } on DioException catch (error) {
       throw DonationHistoryFailure(_messageFromDio(error));
     }

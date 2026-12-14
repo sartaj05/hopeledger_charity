@@ -87,6 +87,11 @@ class DonorDashboardPage extends ConsumerWidget {
                   icon: Icons.campaign_outlined,
                 ),
                 const WorkspaceMenuEntry(
+                  value: '/user/refund-requests',
+                  label: 'Refund & dispute requests',
+                  icon: Icons.currency_exchange_outlined,
+                ),
+                const WorkspaceMenuEntry(
                   value: '/help-requests',
                   label: 'Verified help requests',
                   icon: Icons.volunteer_activism_outlined,

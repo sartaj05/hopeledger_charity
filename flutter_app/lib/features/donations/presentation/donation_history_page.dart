@@ -9,6 +9,7 @@ import '../../payments/data/payment_gateway.dart';
 import '../../payments/data/payment_models.dart';
 import '../../payments/data/payment_repository.dart';
 import '../data/donation_history_repository.dart';
+import '../data/refund_models.dart';
 
 class DonationHistoryPage extends ConsumerStatefulWidget {
   const DonationHistoryPage({super.key});
@@ -20,6 +21,7 @@ class DonationHistoryPage extends ConsumerStatefulWidget {
 
 class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
   List<DonationSummary> _donations = const [];
+  List<RefundRequestSummary> _refundRequests = const [];
   String? _error;
   String? _success;
   int? _downloadingReceiptId;
@@ -31,7 +33,7 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
   void initState() {
     super.initState();
     _gateway = RazorpayGateway();
-    Future<void>.microtask(_loadHistory);
+    Future<void>.microtask(_loadAll);
   }
 
   @override
@@ -67,6 +69,11 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
     }
   }
 
+  Future<void> _loadAll() async {
+    await _loadHistory();
+    await _loadRefundRequests();
+  }
+
   Future<void> _downloadReceipt(DonationSummary donation) async {
     setState(() {
       _downloadingReceiptId = donation.id;
@@ -87,6 +94,110 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
       if (!mounted) return;
       setState(() {
         _downloadingReceiptId = null;
+        _error = error.message;
+      });
+    }
+  }
+
+  Future<void> _loadRefundRequests() async {
+    try {
+      final requests = await ref
+          .read(donationHistoryRepositoryProvider)
+          .loadRefundRequests();
+      if (!mounted) return;
+      setState(() => _refundRequests = requests);
+    } on DonationHistoryFailure catch (error) {
+      if (!mounted) return;
+      setState(() => _error = error.message);
+    }
+  }
+
+  RefundRequestSummary? _refundFor(int donationId) {
+    for (final request in _refundRequests) {
+      if (request.donationId == donationId) return request;
+    }
+    return null;
+  }
+
+  Future<void> _requestRefund(DonationSummary donation) async {
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        String? validationError;
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Request a donation refund'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Your request for ${_money(donation.amount)} on ${donation.transactionId} will go through charity and administrator review.',
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: controller,
+                  maxLines: 4,
+                  maxLength: 2000,
+                  decoration: InputDecoration(
+                    labelText: 'Refund reason',
+                    hintText: 'Explain why you need the refund.',
+                    errorText: validationError,
+                    alignLabelWithHint: true,
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final value = controller.text.trim();
+                  if (value.length < 10) {
+                    setDialogState(
+                      () => validationError =
+                          'Please provide at least 10 characters.',
+                    );
+                    return;
+                  }
+                  Navigator.of(dialogContext).pop(value);
+                },
+                child: const Text('Submit request'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    controller.dispose();
+    if (reason == null || !mounted) return;
+
+    setState(() {
+      _processingPaymentId = donation.id;
+      _error = null;
+      _success = null;
+    });
+    try {
+      final request = await ref
+          .read(donationHistoryRepositoryProvider)
+          .requestRefund(donationId: donation.id, reason: reason);
+      if (!mounted) return;
+      setState(() {
+        _refundRequests = [
+          request,
+          ..._refundRequests.where((item) => item.donationId != donation.id),
+        ];
+        _processingPaymentId = null;
+        _success = 'Refund request submitted for review.';
+      });
+    } on DonationHistoryFailure catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _processingPaymentId = null;
         _error = error.message;
       });
     }
@@ -229,7 +340,7 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
         actions: [
           IconButton(
             tooltip: 'Refresh donations',
-            onPressed: _loading ? null : _loadHistory,
+            onPressed: _loading ? null : _loadAll,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -237,7 +348,7 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
       body: _loading && _donations.isEmpty
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
-              onRefresh: _loadHistory,
+              onRefresh: _loadAll,
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(20, 12, 20, 36),
                 children: [
@@ -269,6 +380,7 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
                                 padding: const EdgeInsets.only(bottom: 14),
                                 child: _DonationHistoryCard(
                                   donation: donation,
+                                  refundRequest: _refundFor(donation.id),
                                   isDownloading:
                                       _downloadingReceiptId == donation.id,
                                   isProcessingPayment:
@@ -286,6 +398,9 @@ class _DonationHistoryPageState extends ConsumerState<DonationHistoryPage> {
                                         'CANCELLED',
                                       }.contains(donation.status)
                                       ? () => _retryPayment(donation)
+                                      : null,
+                                  onRequestRefund: donation.status == 'SUCCESS'
+                                      ? () => _requestRefund(donation)
                                       : null,
                                 ),
                               ),
@@ -425,19 +540,23 @@ class _SummaryCard extends StatelessWidget {
 class _DonationHistoryCard extends StatelessWidget {
   const _DonationHistoryCard({
     required this.donation,
+    required this.refundRequest,
     required this.isDownloading,
     required this.isProcessingPayment,
     required this.onDownload,
     required this.onCheckPayment,
     required this.onRetryPayment,
+    required this.onRequestRefund,
   });
 
   final DonationSummary donation;
+  final RefundRequestSummary? refundRequest;
   final bool isDownloading;
   final bool isProcessingPayment;
   final VoidCallback? onDownload;
   final VoidCallback? onCheckPayment;
   final VoidCallback? onRetryPayment;
+  final VoidCallback? onRequestRefund;
 
   @override
   Widget build(BuildContext context) {
@@ -526,6 +645,21 @@ class _DonationHistoryCard extends StatelessWidget {
                 ),
               ),
             ],
+            if (refundRequest != null) ...[
+              const SizedBox(height: 12),
+              _RefundStatus(
+                request: refundRequest!,
+                canRequestAgain: refundRequest!.canRequestAgain,
+                onRequestAgain: onRequestRefund,
+              ),
+            ] else if (onRequestRefund != null) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: isProcessingPayment ? null : onRequestRefund,
+                icon: const Icon(Icons.currency_exchange_outlined),
+                label: const Text('Request refund'),
+              ),
+            ],
             const SizedBox(height: 16),
             Align(
               alignment: Alignment.centerLeft,
@@ -579,6 +713,51 @@ class _DonationHistoryCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _RefundStatus extends StatelessWidget {
+  const _RefundStatus({
+    required this.request,
+    required this.canRequestAgain,
+    required this.onRequestAgain,
+  });
+
+  final RefundRequestSummary request;
+  final bool canRequestAgain;
+  final VoidCallback? onRequestAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = request.isInProgress
+        ? Colors.orange.shade800
+        : request.status == 'COMPLETED'
+        ? Colors.green.shade700
+        : Colors.red.shade700;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.22)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Refund: ${request.statusLabel}',
+            style: TextStyle(color: color, fontWeight: FontWeight.w800),
+          ),
+          if (canRequestAgain && onRequestAgain != null)
+            OutlinedButton(
+              onPressed: onRequestAgain,
+              child: const Text('Request again'),
+            ),
+        ],
       ),
     );
   }
