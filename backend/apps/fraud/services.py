@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -463,23 +464,55 @@ def scan_refund_for_fraud(refund_request):
     return [alert] if created else []
 
 
-def scan_recent_successful_donations():
-    donations = Donation.objects.filter(
+def scan_risk_activity(*, limit=None, lookback_hours=None, dry_run=False):
+    """Scan bounded recent donation/refund activity for automated risk signals.
+
+    The optional lookback and limit make this safe for recurring scheduler runs.
+    A dry run only reports candidates and never creates alerts or default rules.
+    """
+    donations_queryset = Donation.objects.filter(
         status=Donation.DonationStatus.SUCCESS,
     ).select_related("donor", "campaign", "charity", "help_request")
+    refunds_queryset = RefundRequest.objects.filter(
+        status=RefundRequest.Status.COMPLETED,
+    ).select_related("donation", "requester")
+
+    if lookback_hours is not None:
+        since = timezone.now() - timedelta(hours=lookback_hours)
+        donations_queryset = donations_queryset.filter(
+            Q(donated_at__gte=since)
+            | Q(donated_at__isnull=True, created_at__gte=since)
+        )
+        refunds_queryset = refunds_queryset.filter(processed_at__gte=since)
+
+    if limit is not None:
+        donations_queryset = donations_queryset.order_by("-donated_at", "-created_at")[:limit]
+        refunds_queryset = refunds_queryset.order_by("-processed_at", "-created_at")[:limit]
+
+    donations = list(donations_queryset)
+    recent_refunds = list(refunds_queryset)
+    report = {
+        "donations_scanned": len(donations),
+        "refunds_scanned": len(recent_refunds),
+        "created_alerts": 0,
+    }
+    if dry_run:
+        return report
+
+    ensure_default_fraud_rules()
     created_count = 0
     for donation in donations:
         created_count += len(scan_donation_for_fraud(donation))
 
-    refund_rule = get_fraud_rule(FraudAlert.AlertType.UNUSUAL_REFUND)
-    recent_refunds = RefundRequest.objects.filter(
-        status=RefundRequest.Status.COMPLETED,
-        processed_at__gte=timezone.now()
-        - timedelta(hours=refund_rule.lookback_hours),
-    ).select_related("donation", "requester")
     for refund_request in recent_refunds:
         created_count += len(scan_refund_for_fraud(refund_request))
-    return created_count
+    report["created_alerts"] = created_count
+    return report
+
+
+def scan_recent_successful_donations():
+    """Preserve the manual scan API while sharing the bounded scanner logic."""
+    return scan_risk_activity()["created_alerts"]
 
 
 def get_fraud_summary():

@@ -31,6 +31,11 @@ class Command(BaseCommand):
             stdout=self.stdout,
         )
         call_command(
+            "scan_fraud_risk",
+            limit=limit,
+            stdout=self.stdout,
+        )
+        call_command(
             "dispatch_tax_receipts",
             limit=limit,
             stdout=self.stdout,
