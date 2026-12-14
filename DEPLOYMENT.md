@@ -537,6 +537,29 @@ counts and rates. Configure Firebase credentials and the delivery scheduler
 before treating the sent rate as evidence of device delivery; it measures the
 backend delivery pipeline only.
 
+### Unified discovery search and pagination
+
+Public discovery endpoints now apply filtering in the backend and return the
+standard bounded page response (`count`, `next`, `previous`, and `results`).
+This prevents Flutter and other clients from downloading a fixed first batch
+and filtering it locally.
+
+- `GET /api/charities/campaigns/public/` accepts `search` or `q`, `state`,
+  `charity_id`, and `ordering` (`newest`, `oldest`, `progress`, or `goal`).
+- `GET /api/charities/` accepts `search` or `q`, `state`, and `ordering`
+  (`newest`, `oldest`, `name`, or `received`).
+- `GET /api/help-requests/public/` accepts `search` or `q`, `category`,
+  `state`, `urgent`, and `ordering` (`newest`, `oldest`, `urgent`, or
+  `amount`).
+- `GET /api/charities/campaigns/public/<id>/` retrieves a public campaign
+  directly, so detail pages do not depend on the current list page.
+
+Clients should keep `page_size` at or below the platform maximum of 50 and
+follow `next`/`previous` rather than constructing page URLs themselves. The
+Flutter campaigns, charities, and verified help-request pages use these
+contracts with server-side search, filters, sorting, and previous/next page
+controls.
+
 ## Production checklist
 
 - `DEBUG=False`

@@ -284,7 +284,7 @@ separate verified feature commit and documentation commit.
 | 37 | Privacy export and account-deletion self-service UI | Done (`6fa41f0`) |
 | 38 | Beneficiary media consent and takedown workflow | Done (`0941d0c`) |
 | 39 | Notification template management and delivery analytics | Done (`63a31b4`) |
-| 40 | Unified backend search and advanced filters | Planned |
+| 40 | Unified backend search and advanced filters | Done (`56dada0`) |
 | 41 | Live operational health dashboard and escalation alerts | Planned |
 | 42 | Accessibility and language-coverage audit improvements | Planned |
 | 43 | Authenticated staging E2E tests and release smoke gates | Planned |
