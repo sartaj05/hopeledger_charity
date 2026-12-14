@@ -63,6 +63,32 @@ void main() {
     expect(data.helpRequests.first.documents.single.title, 'Identity proof');
     expect(data.donations.single.destination, 'Hope Foundation');
     expect(data.notifications.single.isRead, isFalse);
+    expect(data.helpRequests.first.fullName, isNull);
+  });
+
+  test('maps public help request donation details', () {
+    final request = HelpRequestSummary.fromJson({
+      'id': 21,
+      'full_name': 'Asha Rao',
+      'title': 'Medical support',
+      'reason': 'Support for a verified treatment plan.',
+      'beneficiary_relationship': 'SELF',
+      'category': 'MEDICAL',
+      'city': 'Pune',
+      'state': 'Maharashtra',
+      'required_amount': '50000',
+      'received_amount': '12500',
+      'remaining_amount': '37500',
+      'funding_percentage': 25,
+      'can_receive_donations': true,
+      'is_public': true,
+      'verification_status': 'VERIFIED',
+    });
+
+    expect(request.fullName, 'Asha Rao');
+    expect(request.reason, contains('verified'));
+    expect(request.canReceiveDonations, isTrue);
+    expect(request.remainingAmount, 37500);
   });
 
   test('maps donation receipt fields and pending date fallback data', () {

@@ -31,6 +31,10 @@ class HelpRequestSummary {
     required this.isUrgent,
     required this.createdAt,
     this.category,
+    this.fullName,
+    this.reason,
+    this.businessType,
+    this.beneficiaryRelationship,
     this.city,
     this.state,
     this.remainingAmount = 0,
@@ -54,6 +58,10 @@ class HelpRequestSummary {
       isUrgent: _bool(json['is_urgent']),
       createdAt: DateTime.tryParse('${json['created_at'] ?? ''}'),
       category: _nullableText(json['category']),
+      fullName: _nullableText(json['full_name']),
+      reason: _nullableText(json['reason']),
+      businessType: _nullableText(json['business_type']),
+      beneficiaryRelationship: _nullableText(json['beneficiary_relationship']),
       city: _nullableText(json['city']),
       state: _nullableText(json['state']),
       remainingAmount: _number(json['remaining_amount']),
@@ -73,6 +81,10 @@ class HelpRequestSummary {
   final bool isUrgent;
   final DateTime? createdAt;
   final String? category;
+  final String? fullName;
+  final String? reason;
+  final String? businessType;
+  final String? beneficiaryRelationship;
   final String? city;
   final String? state;
   final double remainingAmount;
@@ -96,6 +108,10 @@ class HelpRequestSummary {
       isUrgent: isUrgent,
       createdAt: createdAt,
       category: category,
+      fullName: fullName,
+      reason: reason,
+      businessType: businessType,
+      beneficiaryRelationship: beneficiaryRelationship,
       city: city,
       state: state,
       remainingAmount: remainingAmount,

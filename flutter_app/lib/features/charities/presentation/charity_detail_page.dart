@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../data/charity_models.dart';
 import '../data/charity_repository.dart';
@@ -187,6 +188,18 @@ class _ProfileContent extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: charity.isVerified && !charity.isBlocked
+              ? () => context.push('/charities/${charity.id}/donate')
+              : null,
+          icon: const Icon(Icons.volunteer_activism_outlined),
+          label: Text(
+            charity.isVerified && !charity.isBlocked
+                ? 'Donate to this charity'
+                : 'Donations closed',
           ),
         ),
         const SizedBox(height: 16),

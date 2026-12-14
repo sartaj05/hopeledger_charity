@@ -151,6 +151,12 @@ class _HeroCopy extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           OutlinedButton.icon(
+            onPressed: () => context.go('/help-requests'),
+            icon: const Icon(Icons.volunteer_activism_outlined),
+            label: const Text('Explore verified help requests'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
             onPressed: () => context.go('/ledger'),
             icon: const Icon(Icons.receipt_long_outlined),
             label: Text(l10n.t('view_public_ledger')),

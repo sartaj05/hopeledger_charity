@@ -86,6 +86,11 @@ class DonorDashboardPage extends ConsumerWidget {
                   label: 'Campaign updates',
                   icon: Icons.campaign_outlined,
                 ),
+                const WorkspaceMenuEntry(
+                  value: '/help-requests',
+                  label: 'Verified help requests',
+                  icon: Icons.volunteer_activism_outlined,
+                ),
                 WorkspaceMenuEntry(
                   value: '/ledger',
                   label: l10n.t('public_ledger'),

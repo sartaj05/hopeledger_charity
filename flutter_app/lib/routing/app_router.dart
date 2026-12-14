@@ -22,18 +22,21 @@ import '../features/campaigns/presentation/campaign_impact_updates_page.dart';
 import '../features/campaigns/presentation/campaign_subscriptions_page.dart';
 import '../features/chatbot/presentation/chatbot_page.dart';
 import '../features/payments/presentation/campaign_donation_page.dart';
+import '../features/payments/presentation/direct_donation_page.dart';
 import '../features/charities/presentation/charities_page.dart';
 import '../features/charities/presentation/charity_detail_page.dart';
 import '../features/charities/presentation/charity_profile_page.dart';
 import '../features/charities/presentation/charity_verification_documents_page.dart';
 import '../features/charities/presentation/saved_charities_page.dart';
 import '../features/donor/presentation/donor_dashboard_page.dart';
+import '../features/donor/data/donor_dashboard_models.dart';
 import '../features/donations/presentation/donation_history_page.dart';
 import '../features/donations/presentation/recurring_donations_page.dart';
 import '../features/fcra/presentation/fcra_page.dart';
 import '../features/donations/presentation/donation_reminders_page.dart';
 import '../features/home/presentation/landing_page.dart';
 import '../features/help_requests/presentation/my_help_requests_page.dart';
+import '../features/help_requests/presentation/public_help_requests_page.dart';
 import '../features/help_requests/presentation/create_help_request_page.dart';
 import '../features/help_requests/presentation/help_request_documents_page.dart';
 import '../features/impact/presentation/impact_report_page.dart';
@@ -75,12 +78,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           location == '/user' || location.startsWith('/user/');
       final isCampaignDonation =
           location.startsWith('/campaigns/') && location.endsWith('/donate');
+      final isDirectDonation =
+          (location.startsWith('/charities/') ||
+              location.startsWith('/help-requests/')) &&
+          location.endsWith('/donate');
       final isChatbot = location == '/chatbot';
       final isProtected =
           isUserWorkspace ||
           isCharityWorkspace ||
           isSuperAdminWorkspace ||
           isCampaignDonation ||
+          isDirectDonation ||
           isChatbot;
       final isAuthPage = location == '/login' || location == '/session';
       final requiredRole = isCharityWorkspace
@@ -126,6 +134,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/charities/:charityId/donate',
+        builder: (context, state) => DirectDonationPage(
+          targetId: int.parse(state.pathParameters['charityId']!),
+          targetType: DirectDonationTargetType.charity,
+        ),
+      ),
+      GoRoute(
         path: '/campaigns',
         builder: (context, state) => const CampaignsPage(),
       ),
@@ -150,6 +165,26 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/ledger',
         builder: (context, state) => const PublicLedgerPage(),
+      ),
+      GoRoute(
+        path: '/help-requests',
+        builder: (context, state) => const PublicHelpRequestsPage(),
+      ),
+      GoRoute(
+        path: '/help-requests/:requestId',
+        builder: (context, state) => PublicHelpRequestsPage(
+          requestId: int.parse(state.pathParameters['requestId']!),
+        ),
+      ),
+      GoRoute(
+        path: '/help-requests/:requestId/donate',
+        builder: (context, state) => DirectDonationPage(
+          targetId: int.parse(state.pathParameters['requestId']!),
+          targetType: DirectDonationTargetType.helpRequest,
+          initialHelpRequest: state.extra is HelpRequestSummary
+              ? state.extra as HelpRequestSummary
+              : null,
+        ),
       ),
       GoRoute(
         path: '/ledger/:transactionId',

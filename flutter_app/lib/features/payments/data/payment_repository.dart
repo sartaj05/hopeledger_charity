@@ -16,7 +16,9 @@ class PaymentRepository {
 
   Future<PaymentCapabilities> loadCapabilities() async {
     try {
-      final response = await _apiClient.dio.get('/donations/payment-capabilities/');
+      final response = await _apiClient.dio.get(
+        '/donations/payment-capabilities/',
+      );
       return PaymentCapabilities.fromJson(_asMap(response.data));
     } on DioException catch (error) {
       throw PaymentFailure(_messageFromDio(error));
@@ -31,13 +33,90 @@ class PaymentRepository {
     required bool isPublic,
     String donorCountryCode = 'IN',
     String fcraDeclaration = '',
+    String? idempotencyKey,
+  }) async {
+    return createOrder(
+      donationType: 'CAMPAIGN',
+      targetId: campaignId,
+      amount: amount,
+      message: message,
+      isAnonymous: isAnonymous,
+      isPublic: isPublic,
+      donorCountryCode: donorCountryCode,
+      fcraDeclaration: fcraDeclaration,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<RazorpayOrder> createCharityOrder({
+    required int charityId,
+    required double amount,
+    required String message,
+    required bool isAnonymous,
+    required bool isPublic,
+    String donorCountryCode = 'IN',
+    String fcraDeclaration = '',
+    String? idempotencyKey,
+  }) async {
+    return createOrder(
+      donationType: 'CHARITY',
+      targetId: charityId,
+      amount: amount,
+      message: message,
+      isAnonymous: isAnonymous,
+      isPublic: isPublic,
+      donorCountryCode: donorCountryCode,
+      fcraDeclaration: fcraDeclaration,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<RazorpayOrder> createHelpRequestOrder({
+    required int helpRequestId,
+    required double amount,
+    required String message,
+    required bool isAnonymous,
+    required bool isPublic,
+    String donorCountryCode = 'IN',
+    String fcraDeclaration = '',
+    String? idempotencyKey,
+  }) async {
+    return createOrder(
+      donationType: 'HELP_REQUEST',
+      targetId: helpRequestId,
+      amount: amount,
+      message: message,
+      isAnonymous: isAnonymous,
+      isPublic: isPublic,
+      donorCountryCode: donorCountryCode,
+      fcraDeclaration: fcraDeclaration,
+      idempotencyKey: idempotencyKey,
+    );
+  }
+
+  Future<RazorpayOrder> createOrder({
+    required String donationType,
+    required int targetId,
+    required double amount,
+    required String message,
+    required bool isAnonymous,
+    required bool isPublic,
+    String donorCountryCode = 'IN',
+    String fcraDeclaration = '',
+    String? idempotencyKey,
   }) async {
     try {
+      final targetField = switch (donationType) {
+        'CHARITY' => 'charity_id',
+        'CAMPAIGN' => 'campaign_id',
+        'HELP_REQUEST' => 'help_request_id',
+        _ => throw const PaymentFailure('Unsupported donation type.'),
+      };
       final response = await _apiClient.dio.post(
         '/donations/razorpay/order/',
         data: {
-          'donation_type': 'CAMPAIGN',
-          'campaign_id': campaignId,
+          'donation_type': donationType,
+          targetField: targetId,
           'amount': amount.toStringAsFixed(2),
           'message': message.trim(),
           'is_anonymous': isAnonymous,
@@ -45,6 +124,9 @@ class PaymentRepository {
           'donor_country_code': donorCountryCode,
           'fcra_declaration': fcraDeclaration.trim(),
         },
+        options: idempotencyKey == null
+            ? null
+            : Options(headers: {'Idempotency-Key': idempotencyKey}),
       );
       final data = _asMap(response.data);
       if (data['fcra_verification_required'] == true) {
@@ -59,6 +141,48 @@ class PaymentRepository {
         );
       }
       return order;
+    } on DioException catch (error) {
+      throw PaymentFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<DonationPaymentReceipt> createMockDonation({
+    required String donationType,
+    required int targetId,
+    required double amount,
+    required String message,
+    required bool isAnonymous,
+    required bool isPublic,
+    String donorCountryCode = 'IN',
+    String fcraDeclaration = '',
+  }) async {
+    try {
+      final targetField = switch (donationType) {
+        'CHARITY' => 'charity_id',
+        'HELP_REQUEST' => 'help_request_id',
+        'CAMPAIGN' => 'campaign_id',
+        _ => throw const PaymentFailure('Unsupported donation type.'),
+      };
+      final response = await _apiClient.dio.post(
+        '/donations/create/',
+        data: {
+          'donation_type': donationType,
+          targetField: targetId,
+          'amount': amount.toStringAsFixed(2),
+          'message': message.trim(),
+          'is_anonymous': isAnonymous,
+          'is_public': isPublic,
+          'donor_country_code': donorCountryCode,
+          'fcra_declaration': fcraDeclaration.trim(),
+        },
+      );
+      final data = _asMap(response.data);
+      if (data['fcra_verification_required'] == true) {
+        throw PaymentFailure(
+          '${data['message'] ?? 'Foreign-source donation is pending FCRA review.'}',
+        );
+      }
+      return DonationPaymentReceipt.fromJson(data);
     } on DioException catch (error) {
       throw PaymentFailure(_messageFromDio(error));
     }
@@ -130,11 +254,12 @@ class PaymentCapabilities {
       mode: '${json['mode'] ?? 'DEMO_ONLY'}',
       liveEnabled: json['live_enabled'] == true,
       mockEnabled: json['mock_enabled'] == true,
-      supportedOneTimeTypes: (json['supported_one_time_types'] is List
-              ? json['supported_one_time_types'] as List
-              : const <dynamic>[])
-          .map((value) => '$value')
-          .toSet(),
+      supportedOneTimeTypes:
+          (json['supported_one_time_types'] is List
+                  ? json['supported_one_time_types'] as List
+                  : const <dynamic>[])
+              .map((value) => '$value')
+              .toSet(),
       recurringEnabled: json['recurring_enabled'] == true,
       message: '${json['message'] ?? 'Payments are unavailable.'}',
     );
@@ -158,6 +283,11 @@ class PaymentCapabilities {
 
   bool supports(String donationType) =>
       supportedOneTimeTypes.contains(donationType);
+
+  bool canUseMock(String donationType) => mockEnabled;
+
+  bool allows(String donationType) =>
+      supports(donationType) || canUseMock(donationType);
 }
 
 class PaymentFailure implements Exception {

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hopeledger_app/features/payments/data/payment_models.dart';
+import 'package:hopeledger_app/features/payments/data/payment_repository.dart';
 
 void main() {
   test('maps a Razorpay order returned by the backend', () {
@@ -32,5 +33,20 @@ void main() {
 
     expect(receipt.isSuccessful, isTrue);
     expect(receipt.amount, 1250.50);
+  });
+
+  test('allows demo donation targets only when the backend enables mocks', () {
+    const capabilities = PaymentCapabilities(
+      mode: 'DEMO_ONLY',
+      liveEnabled: false,
+      mockEnabled: true,
+      supportedOneTimeTypes: <String>{},
+      recurringEnabled: false,
+      message: 'Demo payments are enabled.',
+    );
+
+    expect(capabilities.canUseMock('CHARITY'), isTrue);
+    expect(capabilities.allows('HELP_REQUEST'), isTrue);
+    expect(capabilities.supports('CHARITY'), isFalse);
   });
 }

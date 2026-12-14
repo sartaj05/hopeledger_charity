@@ -25,6 +25,38 @@ class HelpRequestRepository {
     }
   }
 
+  Future<List<HelpRequestSummary>> loadPublicRequests({
+    String search = '',
+    String category = '',
+  }) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/help-requests/public/',
+        queryParameters: {
+          if (search.trim().isNotEmpty) 'search': search.trim(),
+          if (category.trim().isNotEmpty) 'category': category.trim(),
+        },
+      );
+      return _asList(response.data)
+          .map(HelpRequestSummary.fromJson)
+          .where((request) => request.canReceiveDonations && !request.isBlocked)
+          .toList();
+    } on DioException catch (error) {
+      throw HelpRequestFailure(_messageFromDio(error));
+    }
+  }
+
+  Future<HelpRequestSummary> loadPublicRequest(int requestId) async {
+    try {
+      final response = await _apiClient.dio.get(
+        '/help-requests/public/$requestId/',
+      );
+      return HelpRequestSummary.fromJson(_asMap(response.data));
+    } on DioException catch (error) {
+      throw HelpRequestFailure(_messageFromDio(error));
+    }
+  }
+
   Future<void> closeRequest(int requestId) async {
     try {
       await _apiClient.dio.post('/help-requests/my/$requestId/close/');
