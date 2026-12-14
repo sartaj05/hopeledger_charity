@@ -210,6 +210,22 @@ ticket creation to 10 per hour. Throttled responses return HTTP 429 with a
 metrics and adjust the deployment settings only after testing legitimate
 payment/webhook bursts.
 
+### Admin MFA and step-up authentication
+
+Set `ADMIN_STEP_UP_REQUIRED=True` in staging and production. Internal admins
+request a short-lived email code at `/api/accounts/admin/mfa/request/`, verify
+it at `/api/accounts/admin/mfa/verify/`, and send the returned token in the
+`X-Admin-Step-Up-Token` header for high-risk actions. The code expires after
+10 minutes, allows five attempts, and is stored only as a password hash. The
+step-up token expires after 15 minutes and is consumed on its first protected
+mutation, preventing replay.
+
+The protected workflow includes charity and campaign approvals/rejections,
+admin account blocking/unblocking, refund decisions, and fraud-rule updates.
+Email delivery must be tested in staging; local development may leave the
+setting disabled, but the production readiness gate fails closed when it is
+off.
+
 Uploaded media must use durable object storage before handling real documents.
 The container filesystem is not a permanent file store.
 

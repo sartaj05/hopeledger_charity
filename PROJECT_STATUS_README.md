@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `d8bfda8 feat: add scoped API abuse protection`
+Latest roadmap feature commit: `e4e814a feat: add admin MFA step-up authentication`
 
 ## 1. Project purpose
 
@@ -135,6 +135,7 @@ These milestones are complete in `flutter_app/`:
 - Run `check_environment_profile --profile local|staging|production` to validate runtime expectations and deployment-template parity without exposing secret values.
 - Use JSON logs with request correlation and an operator-controlled error webhook for high-severity alert routing; verify delivery in staging before launch.
 - Apply scoped API throttles to authentication, recovery, OTP, payment, webhook, upload, support, and submission workflows; monitor 429 rates during rollout.
+- Require email-based admin MFA and single-use step-up tokens for high-risk administrative mutations in staging and production.
 - Manage donation anonymity defaults, marketing opt-in, and privacy-policy consent through the authenticated privacy API.
 - Switch the Flutter client between English and Hindi from a shared language settings route.
 - Persist the selected locale in secure storage and send it as `Accept-Language` on API requests.
@@ -259,7 +260,7 @@ separate verified feature commit and documentation commit.
 | 26 | Automated backup restore verification and retention drill | Done (`8168602`) |
 | 27 | Structured error monitoring and alert routing | Done (`7392dd8`) |
 | 28 | API rate limits and abuse protection | Done (`d8bfda8`) |
-| 29 | Admin MFA and step-up authentication | Planned |
+| 29 | Admin MFA and step-up authentication | Done (`e4e814a`) |
 | 30 | Email verification and account-recovery hardening | Planned |
 | 31 | Donation idempotency and checkout replay protection | Planned |
 | 32 | Payment reconciliation dashboard and anomaly alerts | Planned |
