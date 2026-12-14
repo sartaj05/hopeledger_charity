@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `dfe707b feat: add tax receipt reconciliation dashboard`
+Latest roadmap feature commit: `7b6f68e feat: add public impact report export`
 
 ## 1. Project purpose
 
@@ -307,7 +307,7 @@ separate verified feature commit and documentation commit.
 | 50 | Real Razorpay settlement execution with fraud-hold enforcement | Done (`4d11053`) |
 | 51 | Fraud-profile appeals and donor notifications | Done (`c8ef9ee`) |
 | 52 | Tax-receipt reconciliation, resend, and failure dashboard | Done (`dfe707b`) |
-| 53 | Public charity impact report export | Planned |
+| 53 | Public charity impact report export | Done (`7b6f68e`) |
 | 54 | Advanced donor analytics exports and donor segments | Planned |
 | 55 | Charity financial transparency statements | Planned |
 | 56 | Notification fallback channels and preference matrix | Planned |
@@ -616,6 +616,15 @@ Latest roadmap #52 validation for commit `dfe707b`:
 - `python manage.py makemigrations --check --dry-run`: passed.
 - Receipt resend remains queued through the existing donor/admin retry
   endpoints and is still delivered only by the configured SMTP worker.
+
+Latest roadmap #53 validation for commit `7b6f68e`:
+
+- `apps.charities.tests_impact_export`, `apps.charities.tests_impact_dashboard`,
+  and `apps.charities.tests_discovery`: passed, 6 tests.
+- The public CSV includes aggregate donation, campaign, milestone, spend, and
+  consented-photo metrics only; private expense-proof files are excluded.
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
 
 ## 9. Commit and update workflow
 

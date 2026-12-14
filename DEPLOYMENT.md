@@ -134,6 +134,16 @@ the scheduled SMTP dispatcher performs delivery and records each failure.
 After the first deployment, run migrations from the service's deployment
 command or a one-off administrative environment before creating demo data.
 
+### Public charity impact report export
+
+An approved, verified, unblocked charity can publish an aggregate CSV report
+at `GET /api/charities/<id>/impact-report.csv`. The export includes successful
+donation totals, campaign progress, published milestone updates, reported
+public-update spend, and consented public-photo counts. It does not include
+donor identities, private expense-proof files, or unapproved charity data.
+Keep the endpoint behind the same public charity eligibility checks when adding
+new clients or caching layers.
+
 ### Campaign impact updates and proofs
 
 Charity owners can publish milestone updates against active or completed
