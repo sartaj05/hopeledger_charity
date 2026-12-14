@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `3d85306 feat: add combined launch gate`
+Latest roadmap feature commit: `4d11053 feat: execute guarded charity settlements`
 
 ## 1. Project purpose
 
@@ -304,7 +304,7 @@ separate verified feature commit and documentation commit.
 | # | Feature | Status |
 |---:|---|---|
 | 49 | Production secrets and launch-gate completion | Done (`3d85306`) |
-| 50 | Real Razorpay settlement execution with fraud-hold enforcement | Planned |
+| 50 | Real Razorpay settlement execution with fraud-hold enforcement | Done (`4d11053`) |
 | 51 | Fraud-profile appeals and donor notifications | Planned |
 | 52 | Tax-receipt reconciliation, resend, and failure dashboard | Planned |
 | 53 | Public charity impact report export | Planned |
@@ -585,6 +585,17 @@ Latest roadmap #49 validation for commit `3d85306`:
 - `python manage.py makemigrations --check --dry-run`: passed.
 - Production mode remains fail-closed until real deployment secrets and
   external infrastructure checks are configured.
+
+Latest roadmap #50 validation for commit `4d11053`:
+
+- `apps.donations.tests_settlement`, `apps.fraud.tests_risk_profiles`, and
+  `apps.donations.tests_payouts`: passed, 7 tests.
+- `python manage.py migrate`: applied `donations.0018_settlementtransfer`.
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- Settlement execution remains fail-closed until live Razorpay keys, an
+  onboarded charity merchant account, and production settlement controls are
+  configured.
 
 ## 9. Commit and update workflow
 

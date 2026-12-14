@@ -250,6 +250,26 @@ values. A passing staging report with demo payments is not production
 approval; production must pass without demo mode and with real provider,
 storage, backup, email, and legal configuration.
 
+### Guarded charity settlement execution
+
+Preview eligible successful charity donations before running the settlement
+worker:
+
+```powershell
+python manage.py settle_pending_donations --limit 50 --dry-run
+python manage.py settle_pending_donations --limit 50
+```
+
+The worker is idempotent and records a `SettlementTransfer` for every attempt.
+An active or confirmed fraud hold creates a durable `BLOCKED` transfer and the
+Razorpay transfer API is not called. SuperAdmins can settle one eligible
+donation through `POST /api/donations/admin/<id>/settle/`, subject to the same
+MFA step-up, merchant onboarding, and payment-mode checks. Configure
+`PAYMENT_OPERATING_MODE=CHARITY_MERCHANT`, live Razorpay credentials,
+`PAYMENT_MERCHANT_SETTLEMENT_ENABLED=true`, and approved charity merchant
+accounts only after the staging transfer, duplicate retry, failure, refund,
+and hold-block tests have been signed off.
+
 ### Structured error monitoring and alert routing
 
 Production should set `LOG_FORMAT=json` and keep `LOG_LEVEL=INFO` or a more
