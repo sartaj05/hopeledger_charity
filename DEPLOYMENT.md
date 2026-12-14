@@ -745,6 +745,18 @@ Thresholds are configured through deployment environment variables:
 complement the existing error webhook and scheduler monitoring; they are not a
 replacement for external uptime checks or on-call escalation.
 
+### Incident console, runbooks, and escalation tracking
+
+Internal operators can manage incidents at `GET/POST
+/api/dashboard/incidents/` and update lifecycle state at
+`PATCH /api/dashboard/incidents/<id>/`. Each incident has a unique key,
+severity, runbook URL/steps, owner, acknowledgement/resolution timestamps,
+and resolution note. Escalations are recorded at
+`/api/dashboard/incidents/<id>/escalations/` with level, channel, target, note,
+and operator identity. These records are durable and audit logged; external
+webhooks, email, or phone escalation still require the corresponding provider
+configuration and operator runbook.
+
 ### Accessibility and language-coverage audit
 
 The Flutter client now checks that every English catalog key has a non-empty

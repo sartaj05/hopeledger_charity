@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `eeaacca feat: add admin saved filters`
+Latest roadmap feature commit: `f0886ef feat: add incident console and escalations`
 
 ## 1. Project purpose
 
@@ -312,7 +312,7 @@ separate verified feature commit and documentation commit.
 | 55 | Charity financial transparency statements | Done (`3f95d73`) |
 | 56 | Notification fallback channels and preference matrix | Done (`c702314`) |
 | 57 | Saved admin filters and operational search presets | Done (`eeaacca`) |
-| 58 | Incident console with runbooks and escalation tracking | Planned |
+| 58 | Incident console with runbooks and escalation tracking | Done (`f0886ef`) |
 
 ## 5. Existing backend and web capabilities
 
@@ -664,6 +664,16 @@ Latest roadmap #57 validation for commit `eeaacca`:
 - `python manage.py migrate`: applied `audit.0006_adminsavedfilter`.
 - Presets are scoped to the authenticated SuperAdmin, support operational
   scopes, and cap filter keys to keep stored search payloads bounded.
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+
+Latest roadmap #58 validation for commit `f0886ef`:
+
+- `apps.dashboard.tests_incidents` and `apps.dashboard.tests_operational_health`:
+  passed, 5 tests.
+- `python manage.py migrate`: applied `dashboard.0001_initial`.
+- Incident lifecycle, runbook steps, acknowledgement/resolution timestamps,
+  and escalation records are durable and audit logged.
 - `python manage.py check`: passed.
 - `python manage.py makemigrations --check --dry-run`: passed.
 
