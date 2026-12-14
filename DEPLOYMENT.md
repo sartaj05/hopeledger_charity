@@ -136,6 +136,13 @@ workspace controls. Keep uploaded photos and proofs on the configured durable
 object storage backend; do not rely on a container filesystem for production
 evidence.
 
+Charity owners can view the consolidated impact dashboard at
+`/api/charities/dashboard/`. The `impact_dashboard` payload is protected by
+the charity role and summarizes successful donations, unique donors, received
+amount, reported spend, published updates, completed milestones, consented
+public photos, expense proofs, and campaign-level progress. It does not expose
+donor identities or private expense files.
+
 ### Campaign update subscriptions
 
 Authenticated normal users can follow active public campaigns through

@@ -5,7 +5,7 @@
 
 Last updated: 2026-12-14<br>
 Current branch: `main`<br>
-Latest roadmap feature commit: `2c96a3e feat: automate tax receipt backfill`
+Latest roadmap feature commit: `2e91867 feat: add charity impact dashboard`
 
 ## 1. Project purpose
 
@@ -295,7 +295,7 @@ separate verified feature commit and documentation commit.
 |---:|---|---|
 | 44 | Advanced donor analytics | Done (`95b4acd`) |
 | 45 | Expanded tax-receipt automation | Done (`2c96a3e`) |
-| 46 | Charity impact dashboards | Planned |
+| 46 | Charity impact dashboards | Done (`2e91867`) |
 | 47 | Automated fraud-risk scoring | Planned |
 
 ## 5. Existing backend and web capabilities
@@ -533,6 +533,14 @@ Latest candidate #45 validation for commit `2c96a3e`:
 - Focused tax-receipt, delivery, and scheduler tests: passed, 4 tests.
 - `backfill_tax_receipts --dry-run` is idempotent and safe to run from the
   combined scheduler.
+
+Latest candidate #46 validation for commit `2e91867`:
+
+- `python manage.py check`: passed.
+- `python manage.py makemigrations --check --dry-run`: passed.
+- `python manage.py test apps.charities.tests_impact_dashboard`: passed, 1 test.
+- `flutter analyze --no-pub`: passed with no issues.
+- `flutter test --no-pub test/charity_impact_dashboard_models_test.dart`: passed.
 
 ## 9. Commit and update workflow
 
