@@ -26,6 +26,11 @@ class Command(BaseCommand):
             stdout=self.stdout,
         )
         call_command(
+            "backfill_tax_receipts",
+            limit=limit,
+            stdout=self.stdout,
+        )
+        call_command(
             "dispatch_tax_receipts",
             limit=limit,
             stdout=self.stdout,

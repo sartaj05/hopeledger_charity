@@ -9,9 +9,17 @@ def financial_year_for(value):
     return f"{start_year}-{str(start_year + 1)[-2:]}"
 
 
+def receiving_charity_for_donation(donation):
+    charity = getattr(donation, "charity", None)
+    if charity:
+        return charity
+    campaign = getattr(donation, "campaign", None)
+    return getattr(campaign, "charity", None) if campaign else None
+
+
 def ensure_tax_compliance_record(donation):
     """Snapshot eligible donation data for Form 10BD/10BE operations."""
-    charity = getattr(donation, "charity", None)
+    charity = receiving_charity_for_donation(donation)
     if (
         donation.status != Donation.DonationStatus.SUCCESS
         or not charity

@@ -22,7 +22,10 @@ from .models import (
     PublicLedgerEntry,
     RecurringDonation,
 )
-from .tax_compliance import ensure_tax_compliance_record
+from .tax_compliance import (
+    ensure_tax_compliance_record,
+    receiving_charity_for_donation,
+)
 
 
 IDEMPOTENCY_KEY_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{8,128}$")
@@ -633,7 +636,7 @@ def mark_donation_successful_after_payment(
 
 def issue_tax_receipt_if_eligible(donation):
     """Queue one 80G receipt for a completed donation when the charity qualifies."""
-    charity = getattr(donation, "charity", None)
+    charity = receiving_charity_for_donation(donation)
     if (
         donation.status != Donation.DonationStatus.SUCCESS
         or not charity
