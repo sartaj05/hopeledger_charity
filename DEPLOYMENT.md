@@ -450,6 +450,13 @@ ticket creation to 10 per hour. Throttled responses return HTTP 429 with a
 metrics and adjust the deployment settings only after testing legitimate
 payment/webhook bursts.
 
+The CI security job also runs `python ops/security_release_audit.py`. It scans
+tracked files for high-confidence private keys, live Razorpay keys, AWS/SMTP
+secret assignments, and tracked environment files, then verifies the ignore
+rules and release security markers in both Render blueprints. Keep dependency
+audits, MFA tests, email-verification tests, and throttling tests green before
+promoting a release.
+
 ### Admin MFA and step-up authentication
 
 Set `ADMIN_STEP_UP_REQUIRED=True` in staging and production. Internal admins
@@ -943,5 +950,6 @@ secrets and are not committed to the repository.
 - request and application logs are collected from stdout by the hosting platform
 - `python manage.py check_alert_webhook --format json` passes and the external
   production health monitor has a successful run
+- `python ops/security_release_audit.py` passes in CI
 - the current `PRIVACY_POLICY_VERSION` is accepted by users before production
   donation traffic

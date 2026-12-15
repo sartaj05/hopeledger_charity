@@ -186,7 +186,7 @@ class PushReadinessCommandTests(TestCase):
             {
                 "project_id": "hopeledger-production",
                 "client_email": "firebase-adminsdk@example.iam.gserviceaccount.com",
-                "private_key": "-----BEGIN PRIVATE KEY-----\\nkey\\n-----END PRIVATE KEY-----\\n",
+                "private_key": "TEST_PRIVATE_KEY",
             }
         ),
         FCM_SEND_TIMEOUT_SECONDS=10,
