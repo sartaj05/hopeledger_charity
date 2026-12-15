@@ -599,6 +599,29 @@ Before India live launch, record evidence for each of these staging/live tests:
 Keep the transaction IDs, webhook event IDs, refund IDs, receipt delivery
 status, restore timestamp, and operator sign-off with the launch record.
 
+After those controlled tests, run the read-only certification command from the
+deployed API shell. It checks the stored Razorpay order/payment, processed
+webhook, completed refund, settled transfer, fraud-hold block, and absence of an
+open reconciliation alert. It never calls Razorpay and never creates a payment
+or transfer:
+
+```powershell
+python manage.py check_payment_certification `
+  --donation-id <certified-donation-id> `
+  --order-id <razorpay-order-id> `
+  --payment-id <razorpay-payment-id> `
+  --webhook-event-id <webhook-event-id> `
+  --operator <operator-email> `
+  --require-refund --refund-id <refund-id> `
+  --require-settlement --transfer-id <transfer-id> `
+  --hold-donation-id <held-donation-id> `
+  --format json
+```
+
+Store the resulting JSON report with the release record, alongside the
+provider's payment, webhook, refund, and transfer evidence. Do not put gateway
+secrets, card data, or webhook signatures in the report.
+
 ### Payment reconciliation dashboard and anomaly alerts
 
 Run the scheduled reconciliation scan after webhook and settlement activity:

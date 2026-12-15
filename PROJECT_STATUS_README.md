@@ -322,7 +322,7 @@ separate verified feature commit and documentation commit.
 | 2 | Production configuration and secrets gate | Done (this commit) |
 | 3 | Automated backup and restore drill | Done (this commit) |
 | 4 | Private document storage verification | Done (this commit) |
-| 5 | Live Razorpay payment certification | Planned |
+| 5 | Live Razorpay payment certification | Done (this commit) |
 | 6 | Email and tax-receipt delivery | Planned |
 | 7 | Monitoring and incident response | Planned |
 | 8 | Security and abuse-release audit | Planned |
