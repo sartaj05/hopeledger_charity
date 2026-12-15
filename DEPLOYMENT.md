@@ -931,6 +931,8 @@ secrets and are not committed to the repository.
 - real privacy, grievance, and incident contacts in backend settings plus the
   `VITE_PRIVACY_CONTACT_EMAIL`, `VITE_GRIEVANCE_CONTACT_EMAIL`, and
   `VITE_LEGAL_LAST_UPDATED` frontend build variables
+- `python manage.py check_legal_readiness --format json` passes with the four
+  required legal documents published at the current privacy-policy version
 - Razorpay live credentials only in platform secrets
 - Razorpay webhook URL configured as `/api/donations/razorpay/webhook/`
 - database migrations applied

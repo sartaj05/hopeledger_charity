@@ -326,7 +326,7 @@ separate verified feature commit and documentation commit.
 | 6 | Email and tax-receipt delivery | Done (this commit) |
 | 7 | Monitoring and incident response | Done (this commit) |
 | 8 | Security and abuse-release audit | Done (this commit) |
-| 9 | Legal, privacy, and consent completion | Planned |
+| 9 | Legal, privacy, and consent completion | Done (this commit) |
 | 10 | Full release validation and controlled launch | Planned |
 
 ## 5. Existing backend and web capabilities
