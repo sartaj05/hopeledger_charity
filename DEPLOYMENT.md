@@ -29,6 +29,43 @@ cron service for queued push delivery, and one static site for Vite. Create the
 services from the repository blueprint, then provide the values marked
 `sync: false` in the Render dashboard.
 
+### Staging environment
+
+`render.staging.yaml` is a separate Render blueprint for a production-like
+staging environment. Import it as a separate Render environment so staging has
+different service names, domains, database credentials, storage, and secrets
+from production. It keeps `DEBUG=False`, enables private durable storage, runs
+the same migration-on-start container, and hard-codes `DEMO_ONLY` payments so a
+staging test cannot accidentally create a live settlement.
+
+Create a dedicated managed PostgreSQL database and a dedicated private
+S3-compatible bucket for staging. Set the staging API's `DB_*`, `AWS_*`, SMTP,
+monitoring, and legal-contact values in Render. Configure:
+
+- `FRONTEND_BASE_URL`, `CORS_ALLOWED_ORIGINS`, and `CSRF_TRUSTED_ORIGINS` to the
+  HTTPS staging web domain.
+- `VITE_API_BASE_URL` to the HTTPS staging API URL ending in `/api`.
+- `ALLOWED_HOSTS` to the staging API host.
+- `STORAGE_HEALTHCHECK_KEY` and `BACKUP_VERIFICATION_OBJECT` to staging-only
+  object paths.
+
+The `.github/workflows/staging-deploy.yml` workflow triggers the approved Render
+staging deploy hook and waits for both the staging web URL and `/api/health/` to
+respond over HTTPS. Configure the staging environment secrets
+`RENDER_STAGING_DEPLOY_HOOK_URL`, `HOPELEDGER_STAGING_API_BASE_URL`, and
+`HOPELEDGER_STAGING_WEB_URL`, then run the existing `staging-smoke.yml` workflow
+with the staging E2E account.
+
+Validate the deployed API from its Render shell before running the smoke test:
+
+```powershell
+python manage.py check_environment_profile --profile staging --format json
+python manage.py check_launch_gate --profile staging --format json
+```
+
+The staging profile is intentionally fail-closed for `DEBUG=True`, non-HTTPS
+origins, local storage, non-JSON logging, and non-demo payment mode.
+
 ### CI/CD release pipeline
 
 `.github/workflows/ci.yml` is the required validation pipeline. It checks Django

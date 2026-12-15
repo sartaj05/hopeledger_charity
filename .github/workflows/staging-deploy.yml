@@ -1,0 +1,69 @@
+name: Deploy staging environment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ secrets.HOPELEDGER_STAGING_WEB_URL }}
+
+    steps:
+      - name: Require staging deployment inputs
+        env:
+          RENDER_STAGING_DEPLOY_HOOK_URL: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK_URL }}
+          STAGING_API_BASE_URL: ${{ secrets.HOPELEDGER_STAGING_API_BASE_URL }}
+          STAGING_WEB_URL: ${{ secrets.HOPELEDGER_STAGING_WEB_URL }}
+        shell: bash
+        run: |
+          test -n "$RENDER_STAGING_DEPLOY_HOOK_URL"
+          test -n "$STAGING_API_BASE_URL"
+          test -n "$STAGING_WEB_URL"
+          case "$STAGING_API_BASE_URL" in
+            https://*/api) ;;
+            *) echo "Staging API base URL must end in /api and use HTTPS"; exit 1 ;;
+          esac
+          case "$STAGING_WEB_URL" in
+            https://*) ;;
+            *) echo "Staging web URL must use HTTPS"; exit 1 ;;
+          esac
+
+      - name: Trigger approved Render staging deployment
+        env:
+          RENDER_STAGING_DEPLOY_HOOK_URL: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK_URL }}
+        run: |
+          curl --fail --silent --show-error --retry 3 \
+            --request POST "$RENDER_STAGING_DEPLOY_HOOK_URL"
+          echo "Render staging deployment requested."
+
+      - name: Wait for staging web and API health
+        env:
+          STAGING_API_BASE_URL: ${{ secrets.HOPELEDGER_STAGING_API_BASE_URL }}
+          STAGING_WEB_URL: ${{ secrets.HOPELEDGER_STAGING_WEB_URL }}
+        shell: bash
+        run: |
+          api_url="${STAGING_API_BASE_URL%/}/health/"
+          web_url="${STAGING_WEB_URL%/}/"
+          for attempt in $(seq 1 36); do
+            api_ok=false
+            web_ok=false
+            if curl --fail --silent --show-error --max-time 10 "$api_url" >/dev/null; then
+              api_ok=true
+            fi
+            if curl --fail --silent --show-error --max-time 10 "$web_url" >/dev/null; then
+              web_ok=true
+            fi
+            if [ "$api_ok" = true ] && [ "$web_ok" = true ]; then
+              echo "Staging web and API are healthy."
+              exit 0
+            fi
+            echo "Staging is not ready yet (attempt $attempt/36); waiting 10 seconds."
+            sleep 10
+          done
+          echo "Staging did not become healthy within six minutes."
+          exit 1

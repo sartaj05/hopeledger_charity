@@ -160,7 +160,7 @@ class OperationalReadinessTests(TestCase):
         self.assertIn("template parity is valid", output.getvalue())
 
     @override_settings(
-        DEBUG=True,
+        DEBUG=False,
         PAYMENT_OPERATING_MODE="DEMO_ONLY",
         USE_S3=True,
         AWS_STORAGE_BUCKET_NAME="hopeledger-test",

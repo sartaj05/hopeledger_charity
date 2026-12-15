@@ -314,6 +314,21 @@ separate verified feature commit and documentation commit.
 | 57 | Saved admin filters and operational search presets | Done (`eeaacca`) |
 | 58 | Incident console with runbooks and escalation tracking | Done (`f0886ef`) |
 
+### Public launch hardening sequence
+
+| # | Feature/work item | Status |
+|---:|---|---|
+| 1 | Production-like staging environment | Done (this commit) |
+| 2 | Production configuration and secrets gate | Planned |
+| 3 | Automated backup and restore drill | Planned |
+| 4 | Private document storage verification | Planned |
+| 5 | Live Razorpay payment certification | Planned |
+| 6 | Email and tax-receipt delivery | Planned |
+| 7 | Monitoring and incident response | Planned |
+| 8 | Security and abuse-release audit | Planned |
+| 9 | Legal, privacy, and consent completion | Planned |
+| 10 | Full release validation and controlled launch | Planned |
+
 ## 5. Existing backend and web capabilities
 
 The existing Django/React platform already contains more functionality than the

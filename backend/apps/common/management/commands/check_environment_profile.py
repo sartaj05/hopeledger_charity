@@ -97,7 +97,7 @@ class Command(BaseCommand):
 
         self._check_profile(profile, checks, failures)
         self._check_env_example(checks, failures)
-        self._check_render_services(checks, failures)
+        self._check_render_services(profile, checks, failures)
 
         report = {
             "profile": profile,
@@ -141,8 +141,18 @@ class Command(BaseCommand):
             if settings.PAYMENT_OPERATING_MODE != "DEMO_ONLY":
                 profile_failures.append("local profile requires DEMO_ONLY payments")
         elif profile == "staging":
+            if settings.DEBUG:
+                profile_failures.append("staging profile requires DEBUG=False")
             if settings.PAYMENT_OPERATING_MODE != "DEMO_ONLY":
                 profile_failures.append("staging profile requires DEMO_ONLY payments")
+            if not str(settings.FRONTEND_BASE_URL).startswith("https://"):
+                profile_failures.append("staging profile requires an HTTPS frontend URL")
+            if not settings.USE_S3:
+                profile_failures.append("staging profile requires USE_S3=True")
+            if str(getattr(settings, "LOG_LEVEL", "")).upper() == "DEBUG":
+                profile_failures.append("staging profile cannot use DEBUG logging")
+            if str(getattr(settings, "LOG_FORMAT", "")).lower() != "json":
+                profile_failures.append("staging profile requires JSON logging")
         else:
             if settings.DEBUG:
                 profile_failures.append("production profile requires DEBUG=False")
@@ -181,15 +191,30 @@ class Command(BaseCommand):
             failures,
         )
 
-    def _check_render_services(self, checks, failures):
-        path = Path(settings.BASE_DIR).parent / "render.yaml"
+    def _check_render_services(self, profile, checks, failures):
+        template_name = "render.staging.yaml" if profile == "staging" else "render.yaml"
+        path = Path(settings.BASE_DIR).parent / template_name
         services = self._read_render_service_keys(path)
-        expected = {"hopeledger-api", "hopeledger-push-dispatcher"}
+        expected_by_profile = {
+            "staging": {
+                "hopeledger-staging-api",
+                "hopeledger-staging-push-dispatcher",
+                "hopeledger-staging-web",
+            },
+            "local": {"hopeledger-api", "hopeledger-push-dispatcher"},
+            "production": {"hopeledger-api", "hopeledger-push-dispatcher"},
+        }
+        expected = expected_by_profile[profile]
+        backend_services = {
+            service_name
+            for service_name in expected
+            if service_name != "hopeledger-staging-web"
+        }
         missing_services = sorted(expected - services.keys())
         service_failures = [
-            f"render.yaml is missing services: {', '.join(missing_services)}"
+            f"{template_name} is missing services: {', '.join(missing_services)}"
         ] if missing_services else []
-        for service_name in sorted(expected & services.keys()):
+        for service_name in sorted(backend_services & services.keys()):
             missing = sorted(REQUIRED_DEPLOYMENT_KEYS - services[service_name])
             if missing:
                 service_failures.append(
