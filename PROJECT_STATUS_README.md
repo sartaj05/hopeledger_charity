@@ -324,7 +324,7 @@ separate verified feature commit and documentation commit.
 | 4 | Private document storage verification | Done (this commit) |
 | 5 | Live Razorpay payment certification | Done (this commit) |
 | 6 | Email and tax-receipt delivery | Done (this commit) |
-| 7 | Monitoring and incident response | Planned |
+| 7 | Monitoring and incident response | Done (this commit) |
 | 8 | Security and abuse-release audit | Planned |
 | 9 | Legal, privacy, and consent completion | Planned |
 | 10 | Full release validation and controlled launch | Planned |

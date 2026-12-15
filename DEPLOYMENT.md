@@ -425,6 +425,19 @@ timeout/cooldown values. It does not send a live test alert or claim that the
 third-party endpoint is reachable, so staging must include a controlled error
 test and evidence that the alert was received before launch.
 
+Run the controlled routing probe from the deployed API shell:
+
+```powershell
+python manage.py check_alert_webhook --format json
+```
+
+Use `--dry-run` for configuration-only validation. The scheduled
+`.github/workflows/production-health-monitor.yml` workflow probes the public
+production web URL and `/api/health/` every ten minutes and posts a redacted
+critical alert when either probe fails. Configure the protected production
+variables `PRODUCTION_API_BASE_URL` and `PRODUCTION_WEB_URL`, plus the
+`ERROR_ALERT_WEBHOOK_URL` and optional auth-token secrets for the workflow.
+
 ### API rate limits and abuse protection
 
 The API keeps the global anonymous and authenticated limits and adds scoped
@@ -928,5 +941,7 @@ secrets and are not committed to the repository.
   reaches `tax_receipt_delivery_status=SENT`
 - `python manage.py check_production_readiness` passes without `--allow-demo`
 - request and application logs are collected from stdout by the hosting platform
+- `python manage.py check_alert_webhook --format json` passes and the external
+  production health monitor has a successful run
 - the current `PRIVACY_POLICY_VERSION` is accepted by users before production
   donation traffic

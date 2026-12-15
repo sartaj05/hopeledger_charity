@@ -1,0 +1,56 @@
+name: Production health monitor
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/10 * * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe production web and API
+        env:
+          PRODUCTION_API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
+          PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+          ERROR_ALERT_WEBHOOK_URL: ${{ secrets.ERROR_ALERT_WEBHOOK_URL }}
+          ERROR_ALERT_WEBHOOK_AUTH_TOKEN: ${{ secrets.ERROR_ALERT_WEBHOOK_AUTH_TOKEN }}
+        shell: bash
+        run: |
+          test -n "$PRODUCTION_API_BASE_URL"
+          test -n "$PRODUCTION_WEB_URL"
+          test -n "$ERROR_ALERT_WEBHOOK_URL"
+          api_url="${PRODUCTION_API_BASE_URL%/}/health/"
+          web_url="${PRODUCTION_WEB_URL%/}/"
+          failed=0
+          details=""
+          if ! curl --fail --silent --show-error --max-time 15 "$api_url" >/dev/null; then
+            failed=1
+            details="${details} API health probe failed."
+          fi
+          if ! curl --fail --silent --show-error --max-time 15 "$web_url" >/dev/null; then
+            failed=1
+            details="${details} Web health probe failed."
+          fi
+          if [ "$failed" -eq 0 ]; then
+            echo "Production web and API are healthy."
+            exit 0
+          fi
+
+          export DETAILS="$details"
+          payload=$(python -c 'import json, os, time; print(json.dumps({"event":"deployment_health_probe","severity":"CRITICAL","source":"github-actions","message":os.environ["DETAILS"],"timestamp":time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}))')
+          alert_args=(
+            --fail --silent --show-error --max-time 15
+            --request POST "$ERROR_ALERT_WEBHOOK_URL"
+            --header "Content-Type: application/json"
+            --data "$payload"
+          )
+          if [ -n "$ERROR_ALERT_WEBHOOK_AUTH_TOKEN" ]; then
+            alert_args+=(--header "Authorization: Bearer $ERROR_ALERT_WEBHOOK_AUTH_TOKEN")
+          fi
+          curl "${alert_args[@]}" || echo "Alert webhook delivery failed; GitHub job remains failed."
+          echo "$details"
+          exit 1
