@@ -327,7 +327,7 @@ separate verified feature commit and documentation commit.
 | 7 | Monitoring and incident response | Done (this commit) |
 | 8 | Security and abuse-release audit | Done (this commit) |
 | 9 | Legal, privacy, and consent completion | Done (this commit) |
-| 10 | Full release validation and controlled launch | Planned |
+| 10 | Full release validation and controlled launch | Done (this commit) |
 
 ## 5. Existing backend and web capabilities
 

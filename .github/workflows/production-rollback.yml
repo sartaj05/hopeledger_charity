@@ -1,0 +1,58 @@
+name: Roll back production deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_WEB_URL }}
+
+    steps:
+      - name: Require rollback inputs
+        env:
+          RENDER_ROLLBACK_DEPLOY_HOOK_URL: ${{ secrets.RENDER_ROLLBACK_DEPLOY_HOOK_URL }}
+          PRODUCTION_API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
+          PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+        shell: bash
+        run: |
+          test -n "$RENDER_ROLLBACK_DEPLOY_HOOK_URL"
+          test -n "$PRODUCTION_API_BASE_URL"
+          test -n "$PRODUCTION_WEB_URL"
+          case "$PRODUCTION_API_BASE_URL" in
+            https://*/api) ;;
+            *) echo "Production API base URL must end in /api and use HTTPS"; exit 1 ;;
+          esac
+
+      - name: Trigger approved Render rollback
+        env:
+          RENDER_ROLLBACK_DEPLOY_HOOK_URL: ${{ secrets.RENDER_ROLLBACK_DEPLOY_HOOK_URL }}
+        run: |
+          curl --fail --silent --show-error --retry 3 \
+            --request POST "$RENDER_ROLLBACK_DEPLOY_HOOK_URL"
+          echo "Render rollback requested."
+
+      - name: Confirm rollback health
+        env:
+          PRODUCTION_API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
+          PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+        shell: bash
+        run: |
+          api_url="${PRODUCTION_API_BASE_URL%/}/health/"
+          web_url="${PRODUCTION_WEB_URL%/}/"
+          for attempt in $(seq 1 36); do
+            if curl --fail --silent --show-error --max-time 10 "$api_url" >/dev/null \
+              && curl --fail --silent --show-error --max-time 10 "$web_url" >/dev/null; then
+              echo "Production is healthy after rollback."
+              exit 0
+            fi
+            echo "Rollback is not healthy yet (attempt $attempt/36); waiting 10 seconds."
+            sleep 10
+          done
+          echo "Production did not become healthy after rollback."
+          exit 1

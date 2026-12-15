@@ -85,7 +85,14 @@ and set the `PRODUCTION_API_BASE_URL` and `PRODUCTION_WEB_URL` environment
 variables for the release gate. The protected environment approval is required
 before the deploy hook is called. The workflow checks both URLs for HTTPS, the
 API `/api` suffix, and the production Render configuration contract without
-printing secret values.
+printing secret values. It first calls the reusable CI workflow, then waits for
+the deployed web/API health checks and runs the public Playwright smoke suite
+against the production web URL.
+
+Keep a tested `RENDER_ROLLBACK_DEPLOY_HOOK_URL` in the protected production
+environment. The manual `.github/workflows/production-rollback.yml` workflow
+triggers that known-good Render rollback target and waits for the same web/API
+health checks before reporting recovery.
 
 The backend container entrypoint runs `python manage.py migrate --noinput`
 before the configured web or cron command. A migration failure prevents that
@@ -953,5 +960,7 @@ secrets and are not committed to the repository.
 - `python manage.py check_alert_webhook --format json` passes and the external
   production health monitor has a successful run
 - `python ops/security_release_audit.py` passes in CI
+- the release workflow's CI dependency, post-deploy health probes, public
+  production smoke suite, and rollback workflow are tested before launch
 - the current `PRIVACY_POLICY_VERSION` is accepted by users before production
   donation traffic
