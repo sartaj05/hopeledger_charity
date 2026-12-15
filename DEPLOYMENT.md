@@ -458,6 +458,17 @@ Set `USE_S3=True` and provide `AWS_STORAGE_BUCKET_NAME` and
 uses private, signed media URLs and never falls back to the container
 filesystem when production mode is enabled. An IAM role can provide credentials;
 `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` are optional.
+Keep `AWS_S3_QUERYSTRING_AUTH=True`. Run the private-storage check after
+deployment:
+
+```powershell
+python manage.py check_private_storage --format json
+```
+
+It verifies the S3 backend, HTTPS signed URL shape, and storage health object
+without printing the generated URL or credentials. Upload serializers also
+inspect file signatures rather than trusting extensions, and keep the existing
+PDF/image size limits.
 
 The public health endpoint checks both PostgreSQL and the configured media
 storage backend. Use the operational readiness command after deployment:
@@ -864,6 +875,8 @@ secrets and are not committed to the repository.
 - Razorpay webhook URL configured as `/api/donations/razorpay/webhook/`
 - database migrations applied
 - object storage configured for uploads
+- `python manage.py check_private_storage --format json` passes and the bucket
+  blocks public access
 - a managed PostgreSQL backup policy with a tested restore and a current
   `BACKUP_VERIFICATION_OBJECT` marker
 - the scheduled backup restore drill is configured and has a recent successful

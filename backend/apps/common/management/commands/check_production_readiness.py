@@ -11,6 +11,7 @@ from apps.common.backup_verification import (
     BackupMarkerValidationError,
     verify_backup_marker,
 )
+from apps.common.storage_security import private_storage_failures
 
 
 class Command(BaseCommand):
@@ -118,11 +119,19 @@ class Command(BaseCommand):
                 storage_failures.append("storage bucket is missing")
             if not settings.AWS_S3_REGION_NAME:
                 storage_failures.append("storage region is missing")
+            if not getattr(settings, "AWS_S3_QUERYSTRING_AUTH", False):
+                storage_failures.append("storage query-string authentication must be enabled")
             if not default_storage.exists(settings.STORAGE_HEALTHCHECK_KEY):
                 storage_failures.append(
                     "storage healthcheck object is missing "
                     f"({settings.STORAGE_HEALTHCHECK_KEY})"
                 )
+            storage_failures.extend(
+                private_storage_failures(
+                    default_storage,
+                    settings.STORAGE_HEALTHCHECK_KEY,
+                )
+            )
         except Exception as error:
             storage_failures.append(f"storage unavailable ({error.__class__.__name__})")
 

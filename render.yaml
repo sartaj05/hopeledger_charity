@@ -84,6 +84,8 @@ services:
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
         sync: false
+      - key: AWS_S3_QUERYSTRING_AUTH
+        value: "True"
       - key: STORAGE_HEALTHCHECK_KEY
         value: .healthcheck/hopeledger.txt
       - key: BACKUP_VERIFICATION_OBJECT
@@ -211,6 +213,8 @@ services:
         sync: false
       - key: AWS_SECRET_ACCESS_KEY
         sync: false
+      - key: AWS_S3_QUERYSTRING_AUTH
+        value: "True"
       - key: STORAGE_HEALTHCHECK_KEY
         value: .healthcheck/hopeledger.txt
       - key: BACKUP_VERIFICATION_OBJECT

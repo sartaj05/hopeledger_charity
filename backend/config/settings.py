@@ -213,6 +213,7 @@ AWS_S3_ENDPOINT_URL = config("AWS_S3_ENDPOINT_URL", default="")
 AWS_S3_CUSTOM_DOMAIN = config("AWS_S3_CUSTOM_DOMAIN", default="")
 AWS_ACCESS_KEY_ID = config("AWS_ACCESS_KEY_ID", default="")
 AWS_SECRET_ACCESS_KEY = config("AWS_SECRET_ACCESS_KEY", default="")
+AWS_S3_QUERYSTRING_AUTH = env_bool("AWS_S3_QUERYSTRING_AUTH", default=True)
 STORAGE_HEALTHCHECK_KEY = config(
     "STORAGE_HEALTHCHECK_KEY",
     default=".healthcheck/hopeledger.txt",
@@ -250,7 +251,7 @@ if USE_S3:
         "bucket_name": AWS_STORAGE_BUCKET_NAME,
         "region_name": AWS_S3_REGION_NAME,
         "file_overwrite": False,
-        "querystring_auth": True,
+        "querystring_auth": AWS_S3_QUERYSTRING_AUTH,
         "querystring_expire": 3600,
     }
     if AWS_S3_ENDPOINT_URL:
@@ -264,6 +265,11 @@ if USE_S3:
         "BACKEND": "storages.backends.s3.S3Storage",
         "OPTIONS": storage_options,
     }
+
+    if not DEBUG and not AWS_S3_QUERYSTRING_AUTH:
+        raise ImproperlyConfigured(
+            "AWS_S3_QUERYSTRING_AUTH must be enabled in production."
+        )
 
     storage_domain = AWS_S3_CUSTOM_DOMAIN or (
         f"{AWS_STORAGE_BUCKET_NAME}.s3.{AWS_S3_REGION_NAME}.amazonaws.com"

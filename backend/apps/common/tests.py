@@ -14,9 +14,35 @@ from apps.common.backup_verification import (
     verify_backup_marker,
 )
 from apps.common.logging import AlertWebhookHandler, StructuredJSONFormatter
+from apps.common.storage_security import private_storage_failures
 
 
 class OperationalReadinessTests(TestCase):
+    @override_settings(AWS_S3_QUERYSTRING_AUTH=True)
+    def test_private_storage_requires_https_signed_urls(self):
+        class SignedS3Storage:
+            querystring_auth = True
+            __module__ = "storages.backends.s3"
+
+            def url(self, _key):
+                return "https://bucket.example/object?X-Amz-Signature=test"
+
+        self.assertEqual(private_storage_failures(SignedS3Storage(), "probe.txt"), [])
+
+    def test_private_storage_rejects_unsigned_urls(self):
+        class PublicStorage:
+            querystring_auth = False
+            __module__ = "django.core.files.storage"
+
+            def url(self, _key):
+                return "http://public.example/object"
+
+        failures = private_storage_failures(PublicStorage(), "probe.txt")
+        self.assertIn("storage backend must be django-storages S3", failures)
+        self.assertIn("storage query-string authentication is disabled", failures)
+        self.assertIn("storage signed URL must use HTTPS", failures)
+        self.assertIn("storage URL is not signed", failures)
+
     @override_settings(PAYMENT_OPERATING_MODE="DEMO_ONLY")
     def test_demo_readiness_checks_database_migrations_and_payment_mode(self):
         output = StringIO()
@@ -75,6 +101,10 @@ class OperationalReadinessTests(TestCase):
         PAYMENT_OPERATING_MODE="DEMO_ONLY",
     )
     @patch(
+        "apps.common.management.commands.check_production_readiness.private_storage_failures",
+        return_value=[],
+    )
+    @patch(
         "apps.common.management.commands.check_production_readiness.default_storage.exists",
         return_value=True,
     )
@@ -86,6 +116,7 @@ class OperationalReadinessTests(TestCase):
         self,
         _mock_marker,
         _mock_exists,
+        _mock_private_storage,
     ):
         output = StringIO()
 
@@ -119,6 +150,10 @@ class OperationalReadinessTests(TestCase):
         PAYMENT_OPERATING_MODE="DEMO_ONLY",
     )
     @patch(
+        "apps.common.management.commands.check_production_readiness.private_storage_failures",
+        return_value=[],
+    )
+    @patch(
         "apps.common.management.commands.check_production_readiness.default_storage.exists",
         return_value=True,
     )
@@ -130,6 +165,7 @@ class OperationalReadinessTests(TestCase):
         self,
         _mock_marker,
         _mock_exists,
+        _mock_private_storage,
     ):
         output = StringIO()
 
@@ -255,6 +291,10 @@ class OperationalReadinessTests(TestCase):
         EMAIL_VERIFICATION_REQUIRED=True,
     )
     @patch(
+        "apps.common.management.commands.check_production_readiness.private_storage_failures",
+        return_value=[],
+    )
+    @patch(
         "apps.common.management.commands.check_production_readiness.default_storage.exists",
         return_value=True,
     )
@@ -266,6 +306,7 @@ class OperationalReadinessTests(TestCase):
         self,
         _mock_marker,
         _mock_exists,
+        _mock_private_storage,
     ):
         output = StringIO()
 
