@@ -319,7 +319,7 @@ separate verified feature commit and documentation commit.
 | # | Feature/work item | Status |
 |---:|---|---|
 | 1 | Production-like staging environment | Done (this commit) |
-| 2 | Production configuration and secrets gate | Planned |
+| 2 | Production configuration and secrets gate | Done (this commit) |
 | 3 | Automated backup and restore drill | Planned |
 | 4 | Private document storage verification | Planned |
 | 5 | Live Razorpay payment certification | Planned |

@@ -29,6 +29,11 @@ cron service for queued push delivery, and one static site for Vite. Create the
 services from the repository blueprint, then provide the values marked
 `sync: false` in the Render dashboard.
 
+The production blueprint explicitly sets `DEBUG=False`,
+`SECURE_SSL_REDIRECT=True`, and `RUN_MIGRATIONS_ON_START=True`. Keep the API
+and cron service's migration and secret settings aligned; the cron service must
+use the same database and deployment secret values as the API service.
+
 ### Staging environment
 
 `render.staging.yaml` is a separate Render blueprint for a production-like
@@ -76,9 +81,11 @@ The `release_gate` job fails closed if any required check fails.
 `.github/workflows/release.yml` is the production deployment pipeline. Run it
 manually or push a `v*` tag. Configure a protected GitHub `production`
 environment with required reviewers, add the `RENDER_DEPLOY_HOOK_URL` secret,
-and optionally set the `PRODUCTION_URL` environment variable for the release
-link. The protected environment approval is required before the deploy hook is
-called.
+and set the `PRODUCTION_API_BASE_URL` and `PRODUCTION_WEB_URL` environment
+variables for the release gate. The protected environment approval is required
+before the deploy hook is called. The workflow checks both URLs for HTTPS, the
+API `/api` suffix, and the production Render configuration contract without
+printing secret values.
 
 The backend container entrypoint runs `python manage.py migrate --noinput`
 before the configured web or cron command. A migration failure prevents that
@@ -833,6 +840,8 @@ secrets and are not committed to the repository.
 ## Production checklist
 
 - `DEBUG=False`
+- `SECURE_SSL_REDIRECT=True`
+- `RUN_MIGRATIONS_ON_START=True`
 - a generated random `SECRET_KEY` with at least 50 characters
 - exact API/frontend origins in `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and `CSRF_TRUSTED_ORIGINS`
 - real privacy, grievance, and incident contacts in backend settings plus the

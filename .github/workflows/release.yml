@@ -36,6 +36,31 @@ jobs:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: test -n "$RENDER_DEPLOY_HOOK_URL"
 
+      - name: Validate production configuration contract
+        env:
+          PRODUCTION_API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
+          PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
+        shell: bash
+        run: |
+          test -n "$PRODUCTION_API_BASE_URL"
+          test -n "$PRODUCTION_WEB_URL"
+          case "$PRODUCTION_API_BASE_URL" in
+            https://*/api) ;;
+            *) echo "Production API base URL must end in /api and use HTTPS"; exit 1 ;;
+          esac
+          case "$PRODUCTION_WEB_URL" in
+            https://*) ;;
+            *) echo "Production web URL must use HTTPS"; exit 1 ;;
+          esac
+          test -f render.yaml
+          grep -q 'key: DEBUG' render.yaml
+          grep -q 'value: "False"' render.yaml
+          grep -q 'key: SECURE_SSL_REDIRECT' render.yaml
+          grep -q 'key: RUN_MIGRATIONS_ON_START' render.yaml
+          grep -q 'key: USE_S3' render.yaml
+          grep -q 'key: RAZORPAY_WEBHOOK_SECRET' render.yaml
+          echo "Production configuration contract passed without printing secret values."
+
       - name: Trigger approved Render deployment
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}

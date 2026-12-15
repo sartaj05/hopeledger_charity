@@ -9,6 +9,8 @@ from django.core.management.base import BaseCommand, CommandError
 REQUIRED_DEPLOYMENT_KEYS = {
     "SECRET_KEY",
     "DEBUG",
+    "SECURE_SSL_REDIRECT",
+    "RUN_MIGRATIONS_ON_START",
     "ALLOWED_HOSTS",
     "CORS_ALLOWED_ORIGINS",
     "CSRF_TRUSTED_ORIGINS",
@@ -153,6 +155,9 @@ class Command(BaseCommand):
                 profile_failures.append("staging profile cannot use DEBUG logging")
             if str(getattr(settings, "LOG_FORMAT", "")).lower() != "json":
                 profile_failures.append("staging profile requires JSON logging")
+            if not getattr(settings, "SECURE_SSL_REDIRECT", False):
+                profile_failures.append("staging profile requires HTTPS redirect")
+            profile_failures.extend(self._origin_parity_failures())
         else:
             if settings.DEBUG:
                 profile_failures.append("production profile requires DEBUG=False")
@@ -172,6 +177,17 @@ class Command(BaseCommand):
                 profile_failures.append("production profile requires admin step-up MFA")
             if not getattr(settings, "EMAIL_VERIFICATION_REQUIRED", False):
                 profile_failures.append("production profile requires email verification")
+            if not getattr(settings, "SECURE_SSL_REDIRECT", False):
+                profile_failures.append("production profile requires HTTPS redirect")
+            if str(getattr(settings, "SECRET_KEY", "")).startswith("django-insecure-"):
+                profile_failures.append("production profile requires a managed secret key")
+            if len(str(getattr(settings, "SECRET_KEY", ""))) < 50:
+                profile_failures.append(
+                    "production profile requires a secret key with at least 50 characters"
+                )
+            if "*" in getattr(settings, "ALLOWED_HOSTS", []):
+                profile_failures.append("production profile cannot allow every host")
+            profile_failures.extend(self._origin_parity_failures())
 
         self._finish_check(
             "runtime_profile",
@@ -179,6 +195,24 @@ class Command(BaseCommand):
             checks,
             failures,
         )
+
+    def _origin_parity_failures(self):
+        frontend_url = str(getattr(settings, "FRONTEND_BASE_URL", "")).rstrip("/")
+        expected = {frontend_url} if frontend_url else set()
+        cors_origins = {
+            str(origin).rstrip("/")
+            for origin in getattr(settings, "CORS_ALLOWED_ORIGINS", [])
+        }
+        csrf_origins = {
+            str(origin).rstrip("/")
+            for origin in getattr(settings, "CSRF_TRUSTED_ORIGINS", [])
+        }
+        failures = []
+        if cors_origins != expected:
+            failures.append("CORS_ALLOWED_ORIGINS must exactly match FRONTEND_BASE_URL")
+        if csrf_origins != expected:
+            failures.append("CSRF_TRUSTED_ORIGINS must exactly match FRONTEND_BASE_URL")
+        return failures
 
     def _check_env_example(self, checks, failures):
         path = Path(settings.BASE_DIR).parent / ".env.example"

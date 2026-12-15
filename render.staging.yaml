@@ -15,6 +15,10 @@ services:
     envVars:
       - key: DEBUG
         value: "False"
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: RUN_MIGRATIONS_ON_START
+        value: "True"
       - key: SECRET_KEY
         generateValue: true
       - key: ALLOWED_HOSTS
@@ -138,6 +142,10 @@ services:
     envVars:
       - key: DEBUG
         value: "False"
+      - key: SECURE_SSL_REDIRECT
+        value: "True"
+      - key: RUN_MIGRATIONS_ON_START
+        value: "True"
       - key: SECRET_KEY
         sync: false
       - key: ALLOWED_HOSTS

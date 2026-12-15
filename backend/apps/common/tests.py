@@ -5,6 +5,7 @@ import logging
 from unittest.mock import patch
 
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
@@ -161,8 +162,78 @@ class OperationalReadinessTests(TestCase):
 
     @override_settings(
         DEBUG=False,
+        SECRET_KEY="production-secret-key-with-more-than-fifty-characters-123456789",
+        PAYMENT_OPERATING_MODE="CHARITY_MERCHANT",
+        USE_S3=True,
+        SECURE_SSL_REDIRECT=True,
+        AWS_STORAGE_BUCKET_NAME="hopeledger-production",
+        AWS_S3_REGION_NAME="ap-south-1",
+        FRONTEND_BASE_URL="https://app.hopeledger.example",
+        CORS_ALLOWED_ORIGINS=["https://app.hopeledger.example"],
+        CSRF_TRUSTED_ORIGINS=["https://app.hopeledger.example"],
+        LOG_LEVEL="INFO",
+        LOG_FORMAT="json",
+        ERROR_ALERT_WEBHOOK_URL="https://alerts.example/hook",
+        ADMIN_STEP_UP_REQUIRED=True,
+        EMAIL_VERIFICATION_REQUIRED=True,
+    )
+    def test_production_environment_profile_accepts_exact_frontend_origins(self):
+        output = StringIO()
+
+        call_command(
+            "check_environment_profile",
+            "--profile",
+            "production",
+            "--format",
+            "json",
+            stdout=output,
+        )
+
+        report = json.loads(output.getvalue())
+        self.assertTrue(report["checks"]["runtime_profile"]["ok"])
+        self.assertEqual(report["failures"], [])
+
+    @override_settings(
+        DEBUG=False,
+        SECRET_KEY="production-secret-key-with-more-than-fifty-characters-123456789",
+        PAYMENT_OPERATING_MODE="CHARITY_MERCHANT",
+        USE_S3=True,
+        SECURE_SSL_REDIRECT=True,
+        AWS_STORAGE_BUCKET_NAME="hopeledger-production",
+        AWS_S3_REGION_NAME="ap-south-1",
+        FRONTEND_BASE_URL="https://app.hopeledger.example",
+        CORS_ALLOWED_ORIGINS=["https://unapproved.example"],
+        CSRF_TRUSTED_ORIGINS=["https://app.hopeledger.example"],
+        LOG_LEVEL="INFO",
+        LOG_FORMAT="json",
+        ERROR_ALERT_WEBHOOK_URL="https://alerts.example/hook",
+        ADMIN_STEP_UP_REQUIRED=True,
+        EMAIL_VERIFICATION_REQUIRED=True,
+    )
+    def test_production_environment_profile_rejects_origin_drift(self):
+        output = StringIO()
+
+        with self.assertRaises(CommandError):
+            call_command(
+                "check_environment_profile",
+                "--profile",
+                "production",
+                "--format",
+                "json",
+                stdout=output,
+            )
+
+        report = json.loads(output.getvalue())
+        self.assertIn(
+            "CORS_ALLOWED_ORIGINS must exactly match FRONTEND_BASE_URL",
+            report["failures"],
+        )
+
+    @override_settings(
+        DEBUG=False,
         PAYMENT_OPERATING_MODE="DEMO_ONLY",
         USE_S3=True,
+        SECURE_SSL_REDIRECT=True,
         AWS_STORAGE_BUCKET_NAME="hopeledger-test",
         AWS_S3_REGION_NAME="ap-south-1",
         FRONTEND_BASE_URL="https://staging.example.com",
