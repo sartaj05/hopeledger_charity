@@ -499,6 +499,19 @@ the outcome in the operations log. The production launch gate and the
 operational readiness command use the same validation rules, so an old or
 malformed marker cannot satisfy either check.
 
+The repository also includes `ops/verify_postgres_restore.py` and the scheduled
+`.github/workflows/backup-restore-drill.yml` workflow. Configure the protected
+production secret `BACKUP_RESTORE_DRILL_HOOK_URL` so it triggers the provider's
+latest-backup restore into an isolated PostgreSQL target and returns JSON with
+`backup_id`, `source_database`, and timezone-aware `restored_at`. Configure
+`BACKUP_RESTORE_DATABASE_URL` for that target, plus the production comparison
+DSN, private storage credentials, marker key, and operator identity. The
+verifier performs read-only checks for PostgreSQL connectivity, applied
+migrations, and representative user/donation tables; it refuses to validate a
+target that matches production and publishes the marker only after success.
+Use `--dry-run` to verify the database and marker metadata without updating
+object storage.
+
 ### Production launch gate and live payment proof
 
 For a local or internal demo environment, validate only the demo prerequisites
@@ -853,6 +866,8 @@ secrets and are not committed to the repository.
 - object storage configured for uploads
 - a managed PostgreSQL backup policy with a tested restore and a current
   `BACKUP_VERIFICATION_OBJECT` marker
+- the scheduled backup restore drill is configured and has a recent successful
+  workflow run
 - `python manage.py check_operational_readiness --require-backup-marker` passes
 - `python manage.py check_push_notification_readiness --require-enabled` passes
   before enabling the push dispatcher

@@ -1,0 +1,55 @@
+name: Backup restore drill
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-restore:
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Trigger provider restore into isolated target
+        id: restore
+        env:
+          BACKUP_RESTORE_DRILL_HOOK_URL: ${{ secrets.BACKUP_RESTORE_DRILL_HOOK_URL }}
+        shell: bash
+        run: |
+          test -n "$BACKUP_RESTORE_DRILL_HOOK_URL"
+          curl --fail --silent --show-error --retry 3 \
+            --request POST "$BACKUP_RESTORE_DRILL_HOOK_URL" \
+            --output /tmp/hopeledger-restore-response.json
+          test "$(jq -r '.backup_id // empty' /tmp/hopeledger-restore-response.json)" != ""
+          test "$(jq -r '.source_database // empty' /tmp/hopeledger-restore-response.json)" != ""
+          test "$(jq -r '.restored_at // empty' /tmp/hopeledger-restore-response.json)" != ""
+          {
+            echo "BACKUP_RESTORE_ID=$(jq -r '.backup_id' /tmp/hopeledger-restore-response.json)"
+            echo "BACKUP_RESTORE_SOURCE_DATABASE=$(jq -r '.source_database' /tmp/hopeledger-restore-response.json)"
+            echo "BACKUP_RESTORE_RESTORED_AT=$(jq -r '.restored_at' /tmp/hopeledger-restore-response.json)"
+          } >> "$GITHUB_ENV"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install restore verifier dependencies
+        run: python -m pip install --disable-pip-version-check boto3 psycopg2-binary
+
+      - name: Verify isolated restore and publish marker
+        env:
+          BACKUP_RESTORE_DATABASE_URL: ${{ secrets.BACKUP_RESTORE_DATABASE_URL }}
+          BACKUP_RESTORE_PRODUCTION_DATABASE_URL: ${{ secrets.BACKUP_RESTORE_PRODUCTION_DATABASE_URL }}
+          BACKUP_RESTORE_VERIFIED_BY: ${{ vars.BACKUP_RESTORE_VERIFIED_BY }}
+          AWS_STORAGE_BUCKET_NAME: ${{ secrets.AWS_STORAGE_BUCKET_NAME }}
+          AWS_S3_REGION_NAME: ${{ secrets.AWS_S3_REGION_NAME }}
+          AWS_S3_ENDPOINT_URL: ${{ secrets.AWS_S3_ENDPOINT_URL }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          BACKUP_VERIFICATION_OBJECT: ${{ vars.BACKUP_VERIFICATION_OBJECT }}
+        run: python ops/verify_postgres_restore.py --attempts 30 --delay-seconds 10

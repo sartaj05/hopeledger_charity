@@ -83,6 +83,9 @@ jobs:
           DB_PORT: 5432
         run: python manage.py test
 
+      - name: Test backup restore verifier contract
+        run: python ../ops/test_verify_postgres_restore.py
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
