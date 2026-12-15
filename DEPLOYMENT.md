@@ -170,6 +170,23 @@ Operators can review the same data without the API through:
 python manage.py reconcile_tax_receipts --format json
 ```
 
+Before accepting public donations, run the SMTP canary from the deployed API
+shell with a controlled operator address:
+
+```powershell
+python manage.py check_email_delivery `
+  --recipient <operator-email> `
+  --receipt-donation-id <eligible-test-donation-id> `
+  --format json
+```
+
+The command validates SMTP settings, sends one canary message, and verifies
+that the selected eligible donation has a receipt number, `SENT` delivery
+status, and delivery timestamp. Use `--dry-run` to validate configuration
+without sending. Continue using `dispatch_tax_receipts` and
+`reconcile_tax_receipts --format json` for the durable queue and discrepancy
+dashboard; a configured SMTP server is not treated as proof of delivery.
+
 Donors can request a resend at `/api/donations/my/<id>/receipt-delivery/retry/`;
 SuperAdmins can queue one at `/api/donations/admin/receipt-delivery/<id>/retry/`.
 These actions only reset the durable queue state. They do not send mail inline;
