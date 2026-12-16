@@ -73,6 +73,36 @@ jobs:
           python manage.py check
           python manage.py makemigrations --check --dry-run
 
+      - name: Apply and verify database migrations
+        env:
+          DEBUG: "true"
+          SECURE_SSL_REDIRECT: "false"
+          DB_NAME: charity_platform_test
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+        run: |
+          python manage.py migrate --noinput
+          if python manage.py showmigrations --plan | grep -q '^\[ \]'; then
+            echo "Unapplied Django migrations remain after migrate."
+            python manage.py showmigrations --plan
+            exit 1
+          fi
+
+      - name: Run environment and operational readiness checks
+        env:
+          DEBUG: "true"
+          SECURE_SSL_REDIRECT: "false"
+          DB_NAME: charity_platform_test
+          DB_USER: postgres
+          DB_PASSWORD: postgres
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+        run: |
+          python manage.py check_environment_profile --profile local --format json
+          python manage.py check_operational_readiness
+
       - name: Run backend tests
         env:
           DEBUG: "true"
