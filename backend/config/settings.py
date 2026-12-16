@@ -594,6 +594,21 @@ OPERATIONS_ALERT_QUEUED_PUSH_DELIVERIES = config(
     default=50,
     cast=int,
 )
+DATABASE_LATENCY_WARN_MS = config(
+    "DATABASE_LATENCY_WARN_MS",
+    default=200,
+    cast=int,
+)
+DATABASE_LATENCY_CRITICAL_MS = config(
+    "DATABASE_LATENCY_CRITICAL_MS",
+    default=1000,
+    cast=int,
+)
+DATABASE_SLOW_QUERY_THRESHOLD_MS = config(
+    "DATABASE_SLOW_QUERY_THRESHOLD_MS",
+    default=250,
+    cast=int,
+)
 
 selected_formatter = "structured_json" if LOG_FORMAT == "json" else "production"
 LOGGING = {

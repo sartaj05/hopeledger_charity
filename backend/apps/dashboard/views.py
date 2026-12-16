@@ -1,6 +1,7 @@
 from datetime import timedelta
 from decimal import Decimal
 from io import StringIO
+from time import perf_counter
 
 from django.conf import settings
 from django.core.management import call_command
@@ -30,7 +31,12 @@ from apps.donations.models import Donation
 from apps.help_requests.models import HelpRequest
 from apps.notifications.models import PushDelivery
 from apps.notifications.push import get_push_configuration_errors
-from .models import Incident, IncidentEscalation, LaunchReadinessEvidence
+from .models import (
+    DatabasePerformanceSample,
+    Incident,
+    IncidentEscalation,
+    LaunchReadinessEvidence,
+)
 from .serializers import (
     IncidentEscalationSerializer,
     IncidentSerializer,
@@ -1266,6 +1272,172 @@ class OperationalHealthAPIView(APIView):
                 "metrics": metrics,
                 "thresholds": thresholds,
                 "alerts": alerts,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+def collect_database_performance_sample():
+    slow_threshold_ms = max(1, int(getattr(settings, "DATABASE_SLOW_QUERY_THRESHOLD_MS", 250)))
+    query_count = 0
+    slow_query_count = 0
+    started = perf_counter()
+
+    def timing_wrapper(execute, sql, params, many, context):
+        nonlocal query_count, slow_query_count
+        query_started = perf_counter()
+        try:
+            return execute(sql, params, many, context)
+        finally:
+            query_count += 1
+            elapsed_ms = (perf_counter() - query_started) * 1000
+            if elapsed_ms >= slow_threshold_ms:
+                slow_query_count += 1
+
+    try:
+        with connection.execute_wrapper(timing_wrapper):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT 1")
+                cursor.fetchone()
+    except Exception as error:
+        return {
+            "latency_ms": None,
+            "query_count": query_count,
+            "slow_query_count": slow_query_count,
+            "status": DatabasePerformanceSample.Status.FAILED,
+            "error_code": error.__class__.__name__,
+        }
+
+    latency_ms = round((perf_counter() - started) * 1000, 3)
+    warn_threshold_ms = max(1, int(getattr(settings, "DATABASE_LATENCY_WARN_MS", 200)))
+    critical_threshold_ms = max(
+        warn_threshold_ms,
+        int(getattr(settings, "DATABASE_LATENCY_CRITICAL_MS", 1000)),
+    )
+    if latency_ms >= critical_threshold_ms:
+        sample_status = DatabasePerformanceSample.Status.FAILED
+    elif latency_ms >= warn_threshold_ms or slow_query_count:
+        sample_status = DatabasePerformanceSample.Status.DEGRADED
+    else:
+        sample_status = DatabasePerformanceSample.Status.HEALTHY
+    return {
+        "latency_ms": latency_ms,
+        "query_count": query_count,
+        "slow_query_count": slow_query_count,
+        "status": sample_status,
+        "error_code": "",
+    }
+
+
+def performance_percentile(values, percentile):
+    if not values:
+        return None
+    ordered = sorted(values)
+    index = max(0, min(len(ordered) - 1, round((percentile / 100) * (len(ordered) - 1))))
+    return round(ordered[index], 3)
+
+
+class DatabasePerformanceAPIView(APIView):
+    """Expose aggregate DB probe performance without exposing SQL or payloads."""
+
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def get(self, request):
+        try:
+            lookback_hours = max(1, min(168, int(request.query_params.get("hours", "24"))))
+        except (TypeError, ValueError):
+            return Response(
+                {"detail": "hours must be an integer between 1 and 168."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        now = timezone.now()
+        sample = collect_database_performance_sample()
+        current = DatabasePerformanceSample.objects.create(
+            checked_at=now,
+            database_alias="default",
+            latency_ms=sample["latency_ms"],
+            query_count=sample["query_count"],
+            slow_query_count=sample["slow_query_count"],
+            status=sample["status"],
+            error_code=sample["error_code"],
+        )
+        since = now - timedelta(hours=lookback_hours)
+        samples = list(
+            DatabasePerformanceSample.objects.filter(
+                database_alias="default",
+                checked_at__gte=since,
+            ).order_by("-checked_at")[:500]
+        )
+        latency_values = [float(item.latency_ms) for item in samples if item.latency_ms is not None]
+        query_values = [item.query_count for item in samples]
+        slow_values = [item.slow_query_count for item in samples]
+        warn_threshold_ms = int(getattr(settings, "DATABASE_LATENCY_WARN_MS", 200))
+        critical_threshold_ms = int(getattr(settings, "DATABASE_LATENCY_CRITICAL_MS", 1000))
+        alerts = []
+        if current.status == DatabasePerformanceSample.Status.FAILED:
+            alerts.append({"code": "DATABASE_PROBE_FAILED", "severity": "CRITICAL"})
+        elif current.latency_ms is not None and float(current.latency_ms) >= critical_threshold_ms:
+            alerts.append({"code": "DATABASE_LATENCY_CRITICAL", "severity": "CRITICAL", "value_ms": float(current.latency_ms)})
+        elif current.latency_ms is not None and float(current.latency_ms) >= warn_threshold_ms:
+            alerts.append({"code": "DATABASE_LATENCY_HIGH", "severity": "HIGH", "value_ms": float(current.latency_ms)})
+        if current.slow_query_count:
+            alerts.append({"code": "SLOW_QUERIES_DETECTED", "severity": "HIGH", "value": current.slow_query_count})
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.ANALYTICS_VIEWED,
+            severity=AuditLog.Severity.MEDIUM if alerts else AuditLog.Severity.LOW,
+            target_model="DatabasePerformanceSample",
+            target_id=str(current.id),
+            target_display="Database performance dashboard",
+            message="Database performance dashboard was viewed.",
+            metadata={"lookback_hours": lookback_hours, "alert_count": len(alerts)},
+        )
+        return Response(
+            {
+                "checked_at": now.isoformat(),
+                "overall": "CRITICAL" if current.status == DatabasePerformanceSample.Status.FAILED else "DEGRADED" if alerts else "HEALTHY",
+                "database": {
+                    "alias": "default",
+                    "vendor": connection.vendor,
+                    "engine": str(connection.settings_dict.get("ENGINE", "")).rsplit(".", 1)[-1],
+                },
+                "current": {
+                    "latency_ms": float(current.latency_ms) if current.latency_ms is not None else None,
+                    "query_count": current.query_count,
+                    "slow_query_count": current.slow_query_count,
+                    "status": current.status,
+                    "error_code": current.error_code,
+                },
+                "summary": {
+                    "lookback_hours": lookback_hours,
+                    "sample_count": len(samples),
+                    "failed_samples": sum(item.status == DatabasePerformanceSample.Status.FAILED for item in samples),
+                    "latency_ms": {
+                        "p50": performance_percentile(latency_values, 50),
+                        "p95": performance_percentile(latency_values, 95),
+                        "max": round(max(latency_values), 3) if latency_values else None,
+                    },
+                    "average_query_count": round(sum(query_values) / len(query_values), 2) if query_values else 0,
+                    "slow_query_count": sum(slow_values),
+                },
+                "thresholds": {
+                    "latency_warn_ms": warn_threshold_ms,
+                    "latency_critical_ms": critical_threshold_ms,
+                    "slow_query_ms": int(getattr(settings, "DATABASE_SLOW_QUERY_THRESHOLD_MS", 250)),
+                },
+                "alerts": alerts,
+                "recent_samples": [
+                    {
+                        "checked_at": item.checked_at.isoformat(),
+                        "latency_ms": float(item.latency_ms) if item.latency_ms is not None else None,
+                        "query_count": item.query_count,
+                        "slow_query_count": item.slow_query_count,
+                        "status": item.status,
+                    }
+                    for item in samples[:50]
+                ],
             },
             status=status.HTTP_200_OK,
         )

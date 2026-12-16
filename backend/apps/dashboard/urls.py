@@ -11,6 +11,7 @@ from .views import (
     ProductionReadinessAPIView,
     LaunchReadinessEvidenceListCreateAPIView,
     OperationalHealthAPIView,
+    DatabasePerformanceAPIView,
     UserStatsAPIView,
     IncidentListCreateAPIView,
     IncidentDetailAPIView,
@@ -26,6 +27,7 @@ urlpatterns = [
     path("production-readiness/", ProductionReadinessAPIView.as_view(), name="production_readiness"),
     path("launch-evidence/", LaunchReadinessEvidenceListCreateAPIView.as_view(), name="launch_evidence"),
     path("operational-health/", OperationalHealthAPIView.as_view(), name="operational_health"),
+    path("database-performance/", DatabasePerformanceAPIView.as_view(), name="database_performance"),
     path("incidents/", IncidentListCreateAPIView.as_view(), name="incident_list"),
     path("incidents/<int:pk>/", IncidentDetailAPIView.as_view(), name="incident_detail"),
     path(

@@ -86,6 +86,36 @@ class LaunchReadinessEvidence(TimeStampedModel):
         )
 
 
+class DatabasePerformanceSample(TimeStampedModel):
+    class Status(models.TextChoices):
+        HEALTHY = "HEALTHY", "Healthy"
+        DEGRADED = "DEGRADED", "Degraded"
+        FAILED = "FAILED", "Failed"
+
+    checked_at = models.DateTimeField(default=timezone.now, db_index=True)
+    database_alias = models.CharField(max_length=80, default="default")
+    latency_ms = models.DecimalField(max_digits=10, decimal_places=3, null=True, blank=True)
+    query_count = models.PositiveIntegerField(default=0)
+    slow_query_count = models.PositiveIntegerField(default=0)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.HEALTHY,
+        db_index=True,
+    )
+    error_code = models.CharField(max_length=120, blank=True, default="")
+
+    class Meta:
+        ordering = ["-checked_at", "-created_at"]
+        indexes = [
+            models.Index(fields=["database_alias", "checked_at"]),
+            models.Index(fields=["status", "checked_at"]),
+        ]
+
+    def __str__(self):
+        return f"{self.database_alias} database probe at {self.checked_at.isoformat()}"
+
+
 class Incident(TimeStampedModel):
     class Severity(models.TextChoices):
         LOW = "LOW", "Low"
