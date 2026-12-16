@@ -10,7 +10,7 @@ From this folder:
 
 ```powershell
 flutter pub get
-flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
+flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api/v1
 ```
 
 Start the existing backend from the repository root in another terminal:
@@ -21,8 +21,8 @@ Start the existing backend from the repository root in another terminal:
 
 The backend uses the PostgreSQL settings in `backend/.env`, including the configured
 PostgreSQL port. For an Android emulator, use
-`--dart-define=API_BASE_URL=http://10.0.2.2:8000/api`; for an iOS simulator or desktop,
-`http://127.0.0.1:8000/api` is appropriate.
+`--dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1`; for an iOS simulator or desktop,
+`http://127.0.0.1:8000/api/v1` is appropriate.
 
 ## Current milestone
 

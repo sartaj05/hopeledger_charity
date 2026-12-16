@@ -1,7 +1,7 @@
 # HopeLedger frontend
 
 The HopeLedger web client is a React application built with Vite. It expects
-the Django API to be available at the URL configured by
+the stable Django API v1 contract at the URL configured by
 `VITE_API_BASE_URL`.
 
 ## Local setup
@@ -28,4 +28,5 @@ npm run test:e2e
 ```
 
 The end-to-end tests use the Vite preview server. API-driven scenarios still
-require a reachable backend and suitable test data.
+require a reachable backend and suitable test data. The contract checks can be
+run independently with `npm run test:contracts`.

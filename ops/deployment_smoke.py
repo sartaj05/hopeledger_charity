@@ -15,6 +15,13 @@ def normalize_url(value, suffix=""):
     return f"{url}{suffix}"
 
 
+def normalize_api_health_url(value):
+    url = normalize_url(value)
+    if not url.endswith("/v1"):
+        url = f"{url}/v1"
+    return f"{url}/health/"
+
+
 def fetch(url, timeout):
     request = urllib.request.Request(
         url,
@@ -98,7 +105,7 @@ def main():
     try:
         if args.attempts < 1 or args.delay_seconds < 0 or args.timeout < 1:
             raise ValueError("attempts must be positive; delay cannot be negative")
-        api_url = normalize_url(args.api_base_url, "/health/")
+        api_url = normalize_api_health_url(args.api_base_url)
         web_url = normalize_url(args.web_url, "/")
         report = run(
             api_url,

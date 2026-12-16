@@ -5,8 +5,9 @@ import {
   getRefreshToken,
   saveAuthData,
 } from "../utils/authStorage";
+import { normalizeApiBaseUrl } from "./apiContract";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim();
+const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 
 if (!API_BASE_URL) {
   throw new Error(

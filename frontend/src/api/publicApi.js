@@ -1,4 +1,5 @@
 import axiosInstance from "./axiosInstance";
+import { API_V1 } from "./apiContract";
 
 export async function getPublicHelpRequests() {
   const response = await axiosInstance.get("/help-requests/public/");
@@ -11,6 +12,6 @@ export async function getPublicCharities() {
 }
 
 export async function getPublicLedger() {
-  const response = await axiosInstance.get("/donations/ledger/");
+  const response = await axiosInstance.get(API_V1.routes.publicLedger);
   return response.data;
 }

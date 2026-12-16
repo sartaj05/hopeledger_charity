@@ -49,6 +49,35 @@ def health_check(request):
     )
 
 
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def api_v1_contract(request):
+    return Response(
+        {
+            "version": "v1",
+            "status": "stable",
+            "base_path": "/api/v1/",
+            "contract": "Versioned API routes are backward-compatible aliases of the stable v1 contract.",
+        }
+    )
+
+
+api_v1_urlpatterns = [
+    path("", api_v1_contract, name="api_v1_contract"),
+    path("health/", health_check, name="health_check_v1"),
+    path("accounts/", include(("apps.accounts.urls", "accounts_v1"), namespace="accounts_v1")),
+    path("charities/", include(("apps.charities.urls", "charities_v1"), namespace="charities_v1")),
+    path("help-requests/", include(("apps.help_requests.urls", "help_requests_v1"), namespace="help_requests_v1")),
+    path("donations/", include(("apps.donations.urls", "donations_v1"), namespace="donations_v1")),
+    path("dashboard/", include(("apps.dashboard.urls", "dashboard_v1"), namespace="dashboard_v1")),
+    path("audit/", include(("apps.audit.urls", "audit_v1"), namespace="audit_v1")),
+    path("notifications/", include(("apps.notifications.urls", "notifications_v1"), namespace="notifications_v1")),
+    path("fraud/", include(("apps.fraud.urls", "fraud_v1"), namespace="fraud_v1")),
+    path("support/", include(("apps.business_support.urls", "support_v1"), namespace="support_v1")),
+    path("chatbot/", include(("apps.chatbot.urls", "chatbot_v1"), namespace="chatbot_v1")),
+]
+
+
 urlpatterns = [
     path("api/health/", health_check, name="health_check"),
 
@@ -62,6 +91,7 @@ urlpatterns = [
     path("api/fraud/", include("apps.fraud.urls")),
     path("api/support/", include("apps.business_support.urls")),
     path("api/chatbot/", include("apps.chatbot.urls")),
+    path("api/v1/", include((api_v1_urlpatterns, "api_v1"), namespace="api_v1")),
 ]
 
 

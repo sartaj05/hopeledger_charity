@@ -2,7 +2,11 @@ import json
 from unittest import TestCase
 from unittest.mock import patch
 
-from ops.deployment_smoke import probe_once, validate_health_payload
+from ops.deployment_smoke import (
+    normalize_api_health_url,
+    probe_once,
+    validate_health_payload,
+)
 
 
 class FakeResponse:
@@ -21,6 +25,16 @@ class FakeResponse:
 
 
 class DeploymentSmokeTests(TestCase):
+    def test_api_health_url_uses_v1_contract(self):
+        self.assertEqual(
+            normalize_api_health_url("https://api.example/api"),
+            "https://api.example/api/v1/health/",
+        )
+        self.assertEqual(
+            normalize_api_health_url("https://api.example/api/v1/"),
+            "https://api.example/api/v1/health/",
+        )
+
     def test_valid_health_payload(self):
         self.assertIsNone(
             validate_health_payload(
