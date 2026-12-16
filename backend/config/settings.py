@@ -393,6 +393,10 @@ EMAIL_PORT = config("EMAIL_PORT", default=25, cast=int)
 EMAIL_HOST_USER = config("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = config("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", default=False)
+SMS_PROVIDER = config("SMS_PROVIDER", default="CONSOLE" if DEBUG else "DISABLED")
+SMS_PROVIDER_URL = config("SMS_PROVIDER_URL", default="")
+SMS_PROVIDER_TOKEN = config("SMS_PROVIDER_TOKEN", default="")
+SMS_PROVIDER_TIMEOUT_SECONDS = config("SMS_PROVIDER_TIMEOUT_SECONDS", default=10, cast=int)
 
 
 # Production transport and browser hardening. These defaults stay permissive

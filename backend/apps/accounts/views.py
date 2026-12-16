@@ -81,6 +81,7 @@ from .webauthn import (
     verify_authentication,
     verify_registration,
 )
+from .sms import SMSDeliveryError, send_sms
 
 
 def _request_session_metadata(request):
@@ -1105,6 +1106,7 @@ class PhoneOtpRequestAPIView(generics.GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         phone_number = serializer.validated_data.get("phone_number") or request.user.phone_number
+        delivery_method = serializer.validated_data.get("delivery_method", "SMS")
 
         if not phone_number:
             raise serializers.ValidationError({"phone_number": "A mobile number is required."})
@@ -1138,15 +1140,44 @@ class PhoneOtpRequestAPIView(generics.GenericAPIView):
             code_hash=make_password(code),
             expires_at=timezone.now() + timedelta(minutes=10),
         )
-        send_mail(
-            subject="HopeLedger mobile verification code",
-            message=f"Your HopeLedger verification code is {code}. It expires in 10 minutes.",
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[request.user.email],
-            fail_silently=True,
-        )
+        message = f"Your HopeLedger verification code is {code}. It expires in 10 minutes."
+        delivery_channels = []
+        fallback_used = False
+        if delivery_method == "SMS":
+            try:
+                send_sms(phone_number, message)
+                delivery_channels.append("sms")
+            except SMSDeliveryError:
+                fallback_used = True
 
-        response = {"message": "A verification code has been sent."}
+        if delivery_method == "EMAIL" or not delivery_channels:
+            try:
+                send_mail(
+                    subject="HopeLedger mobile verification code",
+                    message=message,
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[request.user.email],
+                    fail_silently=False,
+                )
+                delivery_channels.append("email")
+            except Exception:
+                pass
+
+        if not delivery_channels:
+            verification.expires_at = timezone.now()
+            verification.save(update_fields=["expires_at"])
+            return Response(
+                {"detail": "The verification code could not be delivered."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        verification.delivery_channels = delivery_channels
+        verification.save(update_fields=["delivery_channels"])
+        response = {
+            "message": "A verification code has been sent.",
+            "delivery_channels": delivery_channels,
+            "fallback_used": fallback_used,
+        }
         if settings.DEBUG:
             response["debug_code"] = code
         return Response(response, status=status.HTTP_200_OK)

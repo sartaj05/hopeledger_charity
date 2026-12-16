@@ -356,6 +356,11 @@ class PasswordChangeSerializer(serializers.Serializer):
 
 class PhoneOtpRequestSerializer(serializers.Serializer):
     phone_number = serializers.CharField(required=False, allow_blank=True)
+    delivery_method = serializers.ChoiceField(
+        choices=("SMS", "EMAIL"),
+        required=False,
+        default="SMS",
+    )
 
     def validate_phone_number(self, value):
         return RegisterSerializer.normalize_indian_phone(value)
