@@ -36,6 +36,9 @@ jobs:
       name: production
       url: ${{ vars.PRODUCTION_URL }}
     steps:
+      - name: Check out release ref
+        uses: actions/checkout@v4
+
       - name: Require Render deploy hook
         env:
           RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
@@ -78,28 +81,10 @@ jobs:
         env:
           PRODUCTION_API_BASE_URL: ${{ vars.PRODUCTION_API_BASE_URL }}
           PRODUCTION_WEB_URL: ${{ vars.PRODUCTION_WEB_URL }}
-        shell: bash
         run: |
-          api_url="${PRODUCTION_API_BASE_URL%/}/health/"
-          web_url="${PRODUCTION_WEB_URL%/}/"
-          for attempt in $(seq 1 36); do
-            api_ok=false
-            web_ok=false
-            if curl --fail --silent --show-error --max-time 10 "$api_url" >/dev/null; then
-              api_ok=true
-            fi
-            if curl --fail --silent --show-error --max-time 10 "$web_url" >/dev/null; then
-              web_ok=true
-            fi
-            if [ "$api_ok" = true ] && [ "$web_ok" = true ]; then
-              echo "Production web and API are healthy."
-              exit 0
-            fi
-            echo "Production is not ready yet (attempt $attempt/36); waiting 10 seconds."
-            sleep 10
-          done
-          echo "Production did not become healthy within six minutes."
-          exit 1
+          python ops/deployment_smoke.py \
+            --api-base-url "$PRODUCTION_API_BASE_URL" \
+            --web-url "$PRODUCTION_WEB_URL"
 
       - name: Run public production smoke tests
         working-directory: frontend
