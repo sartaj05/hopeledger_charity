@@ -413,6 +413,10 @@ class UserBackupCodeRotateSerializer(serializers.Serializer):
     current_password = serializers.CharField(write_only=True)
 
 
+class UserSessionRevokeAllSerializer(serializers.Serializer):
+    include_current = serializers.BooleanField(required=False, default=False)
+
+
 class WebAuthnRegistrationOptionsSerializer(serializers.Serializer):
     device_name = serializers.CharField(
         required=False,

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as datetime_timezone
 
 from django.db import transaction
 from django.db.models import Q
@@ -41,6 +41,7 @@ from .models import (
     User,
     WebAuthnCredential,
     UserBackupCode,
+    UserSession,
 )
 from .retention import build_retention_report, run_retention_cleanup
 from .serializers import (
@@ -56,6 +57,7 @@ from .serializers import (
     UserTwoFactorRequestSerializer,
     UserTwoFactorVerifySerializer,
     UserBackupCodeRotateSerializer,
+    UserSessionRevokeAllSerializer,
     WebAuthnAuthenticationOptionsSerializer,
     WebAuthnAuthenticationVerifySerializer,
     WebAuthnRegistrationOptionsSerializer,
@@ -78,12 +80,44 @@ from .webauthn import (
 )
 
 
-def get_tokens_for_user(user):
+def _request_session_metadata(request):
+    if request is None:
+        return "", None
+    return (
+        str(request.META.get("HTTP_USER_AGENT", ""))[:512],
+        request.META.get("REMOTE_ADDR") or None,
+    )
+
+
+def _create_user_session(user, refresh, request=None):
+    session_id = str(refresh.get("session_id") or refresh["jti"])
+    user_agent, ip_address = _request_session_metadata(request)
+    expires_at = datetime.fromtimestamp(
+        int(refresh["exp"]),
+        tz=datetime_timezone.utc,
+    )
+    session, _created = UserSession.objects.update_or_create(
+        session_id=session_id,
+        defaults={
+            "user": user,
+            "user_agent": user_agent,
+            "ip_address": ip_address,
+            "expires_at": expires_at,
+            "last_seen_at": timezone.now(),
+            "revoked_at": None,
+        },
+    )
+    return session
+
+
+def get_tokens_for_user(user, request=None):
     refresh = RefreshToken.for_user(user)
+    refresh["session_id"] = str(refresh["jti"])
 
     refresh["email"] = user.email
     refresh["role"] = user.role
     refresh["username"] = user.username
+    _create_user_session(user, refresh, request=request)
 
     return {
         "refresh": str(refresh),
@@ -115,6 +149,9 @@ def send_email_verification(user):
 def revoke_user_refresh_tokens(user):
     for outstanding_token in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=outstanding_token)
+    UserSession.objects.filter(user=user, revoked_at__isnull=True).update(
+        revoked_at=timezone.now(),
+    )
 
 
 def issue_user_mfa_challenge(user, purpose):
@@ -246,7 +283,7 @@ class RegisterAPIView(generics.CreateAPIView):
                 response["debug_verification_uid"] = verification_details[0]
             return Response(response, status=status.HTTP_201_CREATED)
 
-        tokens = get_tokens_for_user(user)
+        tokens = get_tokens_for_user(user, request=request)
 
         return Response(
             {
@@ -333,7 +370,7 @@ class LoginAPIView(generics.GenericAPIView):
                 response["debug_code"] = code
             return Response(response, status=status.HTTP_200_OK)
 
-        tokens = get_tokens_for_user(user)
+        tokens = get_tokens_for_user(user, request=request)
 
         create_audit_log(
             request=request,
@@ -502,7 +539,7 @@ class UserTwoFactorVerifyAPIView(generics.GenericAPIView):
                 raise serializers.ValidationError({"code": "Two-factor authentication is not enabled."})
             settings_record.last_used_at = now
             settings_record.save(update_fields=["last_used_at"])
-            tokens = get_tokens_for_user(challenge.user)
+            tokens = get_tokens_for_user(challenge.user, request=request)
             create_audit_log(
                 request=request,
                 actor=challenge.user,
@@ -766,7 +803,7 @@ class WebAuthnAuthenticationVerifyAPIView(generics.GenericAPIView):
             {
                 "message": "Passkey login successful.",
                 "user": UserProfileSerializer(user).data,
-                "tokens": get_tokens_for_user(user),
+                "tokens": get_tokens_for_user(user, request=request),
             },
             status=status.HTTP_200_OK,
         )
@@ -941,7 +978,7 @@ class EmailVerificationConfirmAPIView(generics.GenericAPIView):
             {
                 "message": "Email verified successfully.",
                 "user": UserProfileSerializer(user).data,
-                "tokens": get_tokens_for_user(user),
+                "tokens": get_tokens_for_user(user, request=request),
             },
             status=status.HTTP_200_OK,
         )
@@ -1148,6 +1185,12 @@ class LogoutAPIView(APIView):
                 token = RefreshToken(refresh_token)
                 if str(token.get("user_id")) == str(request.user.id):
                     token.blacklist()
+                    session_id = str(token.get("session_id") or token.get("jti", ""))
+                    UserSession.objects.filter(
+                        user=request.user,
+                        session_id=session_id,
+                        revoked_at__isnull=True,
+                    ).update(revoked_at=timezone.now())
                     refresh_revoked = True
             except (TokenError, KeyError, TypeError, ValueError):
                 # Logout remains idempotent when the client already has an
@@ -1176,16 +1219,39 @@ class LogoutAPIView(APIView):
 
 class AuditedTokenRefreshAPIView(TokenRefreshView):
     def post(self, request, *args, **kwargs):
-        response = super().post(request, *args, **kwargs)
-        refresh_token = str(request.data.get("refresh", ""))
-        user = None
-
-        if refresh_token:
+        incoming_refresh = str(request.data.get("refresh", ""))
+        incoming_session_id = ""
+        incoming_user = None
+        if incoming_refresh:
             try:
-                token = RefreshToken(refresh_token)
-                user = User.objects.filter(id=token.get("user_id")).first()
+                incoming_token = RefreshToken(incoming_refresh)
+                incoming_session_id = str(
+                    incoming_token.get("session_id") or incoming_token.get("jti", "")
+                )
+                incoming_user = User.objects.filter(id=incoming_token.get("user_id")).first()
             except Exception:
-                user = None
+                incoming_user = None
+
+        response = super().post(request, *args, **kwargs)
+        user = incoming_user
+
+        if response.status_code < 400 and user:
+            rotated_refresh = response.data.get("refresh")
+            if rotated_refresh:
+                try:
+                    _create_user_session(
+                        user,
+                        RefreshToken(rotated_refresh),
+                        request=request,
+                    )
+                except Exception:
+                    pass
+            elif incoming_session_id:
+                UserSession.objects.filter(
+                    user=user,
+                    session_id=incoming_session_id,
+                    revoked_at__isnull=True,
+                ).update(last_seen_at=timezone.now())
 
         successful = response.status_code < 400
         create_audit_log(
@@ -1209,6 +1275,105 @@ class AuditedTokenRefreshAPIView(TokenRefreshView):
         )
 
         return response
+
+
+def _current_session_id(request):
+    auth = getattr(request, "auth", None)
+    if auth:
+        return str(auth.get("session_id", ""))
+    return ""
+
+
+def _revoke_session(user, session):
+    outstanding_token = OutstandingToken.objects.filter(
+        user=user,
+        jti=session.session_id,
+    ).first()
+    if outstanding_token:
+        BlacklistedToken.objects.get_or_create(token=outstanding_token)
+    if session.revoked_at is None:
+        session.revoked_at = timezone.now()
+        session.save(update_fields=["revoked_at", "updated_at"])
+
+
+class UserSessionListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        current_session_id = _current_session_id(request)
+        sessions = UserSession.objects.filter(
+            user=request.user,
+            revoked_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        )
+        return Response(
+            {
+                "current_session_id": current_session_id or None,
+                "sessions": [
+                    {
+                        "session_id": session.session_id,
+                        "user_agent": session.user_agent,
+                        "ip_address": session.ip_address,
+                        "created_at": session.created_at,
+                        "last_seen_at": session.last_seen_at,
+                        "expires_at": session.expires_at,
+                        "is_current": session.session_id == current_session_id,
+                    }
+                    for session in sessions
+                ],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class UserSessionRevokeAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def delete(self, request, session_id):
+        session = get_object_or_404(
+            UserSession,
+            user=request.user,
+            session_id=session_id,
+            revoked_at__isnull=True,
+        )
+        _revoke_session(request.user, session)
+        create_audit_log(
+            request=request,
+            actor=request.user,
+            action_type=AuditLog.ActionType.LOGOUT,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"User {request.user.email} revoked a device session.",
+            metadata={"event": "SESSION_REVOKED", "session_id": session_id},
+        )
+        return Response({"message": "Session revoked."}, status=status.HTTP_200_OK)
+
+
+class UserSessionRevokeAllAPIView(generics.GenericAPIView):
+    serializer_class = UserSessionRevokeAllSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        sessions = UserSession.objects.filter(
+            user=request.user,
+            revoked_at__isnull=True,
+            expires_at__gt=timezone.now(),
+        )
+        current_session_id = _current_session_id(request)
+        if not serializer.validated_data["include_current"] and current_session_id:
+            sessions = sessions.exclude(session_id=current_session_id)
+        sessions = list(sessions)
+        for session in sessions:
+            _revoke_session(request.user, session)
+        return Response(
+            {
+                "message": "Selected sessions revoked.",
+                "revoked_count": len(sessions),
+                "current_session_id": current_session_id or None,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class ProfileAPIView(generics.RetrieveUpdateAPIView):

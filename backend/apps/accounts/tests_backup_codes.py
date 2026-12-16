@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth.hashers import check_password
+from django.core.cache import cache
 from django.test import TestCase
 from rest_framework.test import APIClient
 
@@ -10,6 +11,7 @@ from .models import User, UserBackupCode, UserTwoFactorSettings
 class DonorBackupCodeTests(TestCase):
     def setUp(self):
         self.client = APIClient()
+        cache.clear()
         self.user = User.objects.create_user(
             email="backup-donor@example.com",
             username="backup-donor",
@@ -23,6 +25,10 @@ class DonorBackupCodeTests(TestCase):
             enabled=True,
         )
         self.client.force_authenticate(user=self.user)
+
+    def tearDown(self):
+        cache.clear()
+        super().tearDown()
 
     def test_rotation_returns_codes_once_and_stores_only_hashes(self):
         response = self.client.post(
