@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from datetime import timedelta
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
@@ -50,6 +51,14 @@ def execute_charity_settlement(*, donation):
         )
         if transfer.status == SettlementTransfer.Status.SETTLED:
             return transfer
+        if transfer.status == SettlementTransfer.Status.FAILED:
+            max_retries = max(0, int(getattr(settings, "SETTLEMENT_MAX_RETRIES", 3)))
+            if transfer.retry_count >= max_retries:
+                raise SettlementExecutionError("Settlement retry limit has been reached.")
+            if transfer.next_retry_at and transfer.next_retry_at > timezone.now():
+                raise SettlementExecutionError(
+                    "Settlement retry is scheduled for a later time."
+                )
 
         hold = SettlementHold.objects.filter(
             donation=locked,
@@ -96,6 +105,9 @@ def execute_charity_settlement(*, donation):
             transfer.amount = locked.amount
             transfer.status = SettlementTransfer.Status.PROCESSING
             transfer.failure_message = ""
+            transfer.retry_count += 1
+            transfer.next_retry_at = None
+            transfer.last_failure_at = None
             transfer.requested_at = timezone.now()
             transfer.save(
                 update_fields=[
@@ -103,6 +115,9 @@ def execute_charity_settlement(*, donation):
                     "amount",
                     "status",
                     "failure_message",
+                    "retry_count",
+                    "next_retry_at",
+                    "last_failure_at",
                     "requested_at",
                     "updated_at",
                 ]
@@ -123,10 +138,29 @@ def execute_charity_settlement(*, donation):
                 )
             except Exception as error:
                 execution_error = str(error)
+                failed_at = timezone.now()
+                max_retries = max(0, int(getattr(settings, "SETTLEMENT_MAX_RETRIES", 3)))
+                base_delay = max(
+                    0,
+                    int(getattr(settings, "SETTLEMENT_RETRY_BASE_DELAY_SECONDS", 300)),
+                )
+                next_retry_at = None
+                if transfer.retry_count < max_retries:
+                    next_retry_at = failed_at + timedelta(
+                        seconds=base_delay * (2 ** max(transfer.retry_count - 1, 0))
+                    )
                 transfer.status = SettlementTransfer.Status.FAILED
                 transfer.failure_message = execution_error
+                transfer.last_failure_at = failed_at
+                transfer.next_retry_at = next_retry_at
                 transfer.save(
-                    update_fields=["status", "failure_message", "updated_at"]
+                    update_fields=[
+                        "status",
+                        "failure_message",
+                        "last_failure_at",
+                        "next_retry_at",
+                        "updated_at",
+                    ]
                 )
             else:
                 transfer.status = SettlementTransfer.Status.SETTLED

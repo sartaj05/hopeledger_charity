@@ -1,5 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.fraud.models import SettlementHold
 
@@ -31,20 +32,24 @@ class Command(BaseCommand):
                     Donation.DonationType.CAMPAIGN,
                 ],
             )
-            .filter(
-                Q(settlement_transfer__isnull=True)
-                | Q(
-                    settlement_transfer__status__in=[
-                        SettlementTransfer.Status.PENDING,
-                        SettlementTransfer.Status.FAILED,
-                    ]
-                )
-            )
             .exclude(
                 settlement_hold__status__in=[
                     SettlementHold.Status.ACTIVE,
                     SettlementHold.Status.CONFIRMED,
                 ]
+            )
+            .filter(
+                Q(settlement_transfer__isnull=True)
+                | (
+                    Q(settlement_transfer__status__in=[
+                        SettlementTransfer.Status.PENDING,
+                        SettlementTransfer.Status.FAILED,
+                    ])
+                    & (
+                        Q(settlement_transfer__next_retry_at__isnull=True)
+                        | Q(settlement_transfer__next_retry_at__lte=timezone.now())
+                    )
+                )
             )
             .select_related("transaction", "charity", "campaign__charity")
             .order_by("donated_at", "created_at")[:limit]

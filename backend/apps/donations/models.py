@@ -538,6 +538,9 @@ class SettlementTransfer(TimeStampedModel):
     gateway_transfer_id = models.CharField(max_length=255, blank=True, default="")
     provider_response = models.JSONField(default=dict, blank=True)
     failure_message = models.TextField(blank=True, default="")
+    retry_count = models.PositiveSmallIntegerField(default=0)
+    next_retry_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_failure_at = models.DateTimeField(null=True, blank=True)
     requested_at = models.DateTimeField(null=True, blank=True)
     settled_at = models.DateTimeField(null=True, blank=True)
 
@@ -546,6 +549,7 @@ class SettlementTransfer(TimeStampedModel):
         indexes = [
             models.Index(fields=["status", "created_at"]),
             models.Index(fields=["merchant_account_id", "status"]),
+            models.Index(fields=["status", "next_retry_at"]),
         ]
 
     def __str__(self):
