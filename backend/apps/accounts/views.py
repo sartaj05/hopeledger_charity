@@ -40,6 +40,7 @@ from .models import (
     UserTwoFactorSettings,
     User,
     WebAuthnCredential,
+    UserBackupCode,
 )
 from .retention import build_retention_report, run_retention_cleanup
 from .serializers import (
@@ -54,6 +55,7 @@ from .serializers import (
     AdminMFAVerifySerializer,
     UserTwoFactorRequestSerializer,
     UserTwoFactorVerifySerializer,
+    UserBackupCodeRotateSerializer,
     WebAuthnAuthenticationOptionsSerializer,
     WebAuthnAuthenticationVerifySerializer,
     WebAuthnRegistrationOptionsSerializer,
@@ -132,6 +134,22 @@ def issue_user_mfa_challenge(user, purpose):
         expires_at=now + timedelta(minutes=10),
     )
     return challenge, raw_token, code
+
+
+def generate_user_backup_codes(user, count=10):
+    UserBackupCode.objects.filter(
+        user=user,
+        revoked_at__isnull=True,
+        used_at__isnull=True,
+    ).update(revoked_at=timezone.now())
+    raw_codes = [secrets.token_hex(5).upper() for _ in range(count)]
+    UserBackupCode.objects.bulk_create(
+        [
+            UserBackupCode(user=user, code_hash=make_password(code))
+            for code in raw_codes
+        ]
+    )
+    return raw_codes
 
 
 class RegisterAPIView(generics.CreateAPIView):
@@ -447,10 +465,29 @@ class UserTwoFactorVerifyAPIView(generics.GenericAPIView):
             ):
                 raise serializers.ValidationError({"current_password": "Your current password is incorrect."})
 
-        if not check_password(serializer.validated_data["code"], challenge.code_hash):
+        backup_code = serializer.validated_data.get("backup_code", "").strip().upper()
+        code_valid = False
+        if backup_code:
+            with transaction.atomic():
+                backup = UserBackupCode.objects.select_for_update().filter(
+                    user=challenge.user,
+                    used_at__isnull=True,
+                    revoked_at__isnull=True,
+                ).first()
+                if backup and check_password(backup_code, backup.code_hash):
+                    backup.used_at = timezone.now()
+                    backup.save(update_fields=["used_at"])
+                    code_valid = True
+        else:
+            code_valid = check_password(
+                serializer.validated_data.get("code", ""),
+                challenge.code_hash,
+            )
+
+        if not code_valid:
             challenge.attempts += 1
             challenge.save(update_fields=["attempts"])
-            raise serializers.ValidationError({"code": "The two-factor code is incorrect."})
+            raise serializers.ValidationError({"code": "The two-factor code or backup code is incorrect."})
 
         now = timezone.now()
         challenge.verified_at = now
@@ -505,6 +542,62 @@ class UserTwoFactorVerifyAPIView(generics.GenericAPIView):
                 "method": settings_record.method,
             },
             status=status.HTTP_200_OK,
+        )
+
+
+class UserBackupCodeStatusAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        available = UserBackupCode.objects.filter(
+            user=request.user,
+            used_at__isnull=True,
+            revoked_at__isnull=True,
+        ).count()
+        return Response(
+            {"available": available, "total": 10},
+            status=status.HTTP_200_OK,
+        )
+
+
+class UserBackupCodeRotateAPIView(generics.GenericAPIView):
+    serializer_class = UserBackupCodeRotateSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "otp"
+
+    def post(self, request):
+        if request.user.role != User.UserRole.NORMAL_USER:
+            raise serializers.ValidationError(
+                {"detail": "Backup codes are only available to donor accounts."}
+            )
+        settings_record = UserTwoFactorSettings.objects.filter(
+            user=request.user,
+            enabled=True,
+        ).first()
+        if not settings_record:
+            raise serializers.ValidationError(
+                {"detail": "Enable donor two-factor authentication before generating backup codes."}
+            )
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if not request.user.check_password(serializer.validated_data["current_password"]):
+            raise serializers.ValidationError({"current_password": "Your current password is incorrect."})
+        codes = generate_user_backup_codes(request.user)
+        create_audit_log(
+            request=request,
+            actor=request.user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"User {request.user.email} rotated two-factor backup codes.",
+            metadata={"event": "BACKUP_CODES_ROTATED", "count": len(codes)},
+        )
+        return Response(
+            {
+                "message": "Backup codes generated. Store them securely; they will not be shown again.",
+                "codes": codes,
+                "count": len(codes),
+            },
+            status=status.HTTP_201_CREATED,
         )
 
 

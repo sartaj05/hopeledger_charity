@@ -384,12 +384,33 @@ class UserTwoFactorRequestSerializer(serializers.Serializer):
 
 class UserTwoFactorVerifySerializer(serializers.Serializer):
     challenge_token = serializers.CharField(min_length=20, max_length=128)
-    code = serializers.RegexField(regex=r"^\d{6}$")
+    code = serializers.RegexField(regex=r"^\d{6}$", required=False, allow_blank=True)
+    backup_code = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=32,
+        write_only=True,
+    )
     current_password = serializers.CharField(
         required=False,
         allow_blank=True,
         write_only=True,
     )
+
+    def validate(self, attrs):
+        if not attrs.get("code") and not attrs.get("backup_code"):
+            raise serializers.ValidationError(
+                {"code": "Provide the six-digit code or a backup code."}
+            )
+        if attrs.get("code") and attrs.get("backup_code"):
+            raise serializers.ValidationError(
+                {"code": "Use either the six-digit code or a backup code, not both."}
+            )
+        return attrs
+
+
+class UserBackupCodeRotateSerializer(serializers.Serializer):
+    current_password = serializers.CharField(write_only=True)
 
 
 class WebAuthnRegistrationOptionsSerializer(serializers.Serializer):

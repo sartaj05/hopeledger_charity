@@ -399,3 +399,26 @@ class WebAuthnCredential(models.Model):
     @property
     def is_active(self):
         return self.revoked_at is None
+
+
+class UserBackupCode(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="two_factor_backup_codes",
+    )
+    code_hash = models.CharField(max_length=128)
+    used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at"]
+        indexes = [
+            models.Index(fields=["user", "used_at", "revoked_at"]),
+            models.Index(fields=["user", "created_at"]),
+        ]
+
+    @property
+    def is_available(self):
+        return self.used_at is None and self.revoked_at is None
