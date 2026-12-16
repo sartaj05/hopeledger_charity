@@ -1,6 +1,46 @@
 from rest_framework import serializers
 
-from .models import Incident, IncidentEscalation
+from .models import Incident, IncidentEscalation, LaunchReadinessEvidence
+
+
+class LaunchReadinessEvidenceSerializer(serializers.ModelSerializer):
+    signature_valid = serializers.SerializerMethodField()
+    recorded_by_email = serializers.EmailField(source="recorded_by.email", read_only=True)
+
+    class Meta:
+        model = LaunchReadinessEvidence
+        fields = (
+            "id",
+            "environment",
+            "status",
+            "report",
+            "git_revision",
+            "report_digest",
+            "signature",
+            "signature_valid",
+            "captured_at",
+            "recorded_by",
+            "recorded_by_email",
+            "created_at",
+        )
+        read_only_fields = (
+            "id",
+            "report_digest",
+            "signature",
+            "signature_valid",
+            "captured_at",
+            "recorded_by",
+            "recorded_by_email",
+            "created_at",
+        )
+
+    def get_signature_valid(self, obj):
+        return obj.has_valid_signature()
+
+    def validate_report(self, value):
+        if not isinstance(value, dict):
+            raise serializers.ValidationError("Readiness report must be a JSON object.")
+        return value
 
 
 class IncidentSerializer(serializers.ModelSerializer):

@@ -9,6 +9,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 SECRET_KEY = config("SECRET_KEY", default="django-insecure-dev-only-secret-key")
+READINESS_SIGNING_KEY = config("READINESS_SIGNING_KEY", default=SECRET_KEY)
 
 
 def env_bool(name, default=False):

@@ -1,8 +1,89 @@
+import hashlib
+import hmac
+import json
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
 from apps.common.models import TimeStampedModel
+
+
+class LaunchReadinessEvidence(TimeStampedModel):
+    class Environment(models.TextChoices):
+        STAGING = "STAGING", "Staging"
+        PRODUCTION = "PRODUCTION", "Production"
+
+    class Status(models.TextChoices):
+        READY = "READY", "Ready"
+        NOT_READY = "NOT_READY", "Not ready"
+
+    environment = models.CharField(max_length=20, choices=Environment.choices, db_index=True)
+    status = models.CharField(max_length=20, choices=Status.choices, db_index=True)
+    report = models.JSONField(default=dict)
+    git_revision = models.CharField(max_length=80, blank=True, default="")
+    report_digest = models.CharField(max_length=64, editable=False)
+    signature = models.CharField(max_length=64, editable=False)
+    captured_at = models.DateTimeField(default=timezone.now, db_index=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="launch_readiness_evidence",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["-captured_at", "-created_at"]
+        indexes = [
+            models.Index(fields=["environment", "captured_at"]),
+            models.Index(fields=["status", "captured_at"]),
+        ]
+
+    def signed_payload(self):
+        return json.dumps(
+            {
+                "captured_at": self.captured_at.isoformat(),
+                "environment": self.environment,
+                "git_revision": self.git_revision,
+                "report": self.report,
+                "status": self.status,
+            },
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode("utf-8")
+
+    @classmethod
+    def issue(cls, *, environment, status, report, git_revision="", recorded_by=None):
+        evidence = cls(
+            environment=environment,
+            status=status,
+            report=report,
+            git_revision=git_revision,
+            recorded_by=recorded_by,
+        )
+        payload = evidence.signed_payload()
+        evidence.report_digest = hashlib.sha256(payload).hexdigest()
+        evidence.signature = hmac.new(
+            str(settings.READINESS_SIGNING_KEY).encode("utf-8"),
+            payload,
+            hashlib.sha256,
+        ).hexdigest()
+        evidence.save(force_insert=True)
+        return evidence
+
+    def has_valid_signature(self):
+        payload = self.signed_payload()
+        expected_digest = hashlib.sha256(payload).hexdigest()
+        expected_signature = hmac.new(
+            str(settings.READINESS_SIGNING_KEY).encode("utf-8"),
+            payload,
+            hashlib.sha256,
+        ).hexdigest()
+        return (
+            hmac.compare_digest(self.report_digest, expected_digest)
+            and hmac.compare_digest(self.signature, expected_signature)
+        )
 
 
 class Incident(TimeStampedModel):

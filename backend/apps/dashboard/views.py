@@ -19,15 +19,23 @@ from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
 from apps.charities.models import CharityCampaign, CharityOrganization
-from apps.common.permissions import IsSuperAdmin, IsVerificationOfficerOrSuperAdmin
+from apps.common.permissions import (
+    IsAdminStepUp,
+    IsSuperAdmin,
+    IsVerificationOfficerOrSuperAdmin,
+)
 from apps.common.backup_verification import BackupMarkerValidationError, verify_backup_marker
 from apps.donations.payment_modes import payment_capabilities
 from apps.donations.models import Donation
 from apps.help_requests.models import HelpRequest
 from apps.notifications.models import PushDelivery
 from apps.notifications.push import get_push_configuration_errors
-from .models import Incident, IncidentEscalation
-from .serializers import IncidentEscalationSerializer, IncidentSerializer
+from .models import Incident, IncidentEscalation, LaunchReadinessEvidence
+from .serializers import (
+    IncidentEscalationSerializer,
+    IncidentSerializer,
+    LaunchReadinessEvidenceSerializer,
+)
 from .reporting import (
     REPORT_TYPES,
     build_advanced_report,
@@ -1063,6 +1071,29 @@ class ProductionReadinessAPIView(APIView):
                 "failure_summary": failure_summary,
             },
             status=status.HTTP_200_OK,
+        )
+
+
+class LaunchReadinessEvidenceListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = LaunchReadinessEvidenceSerializer
+    queryset = LaunchReadinessEvidence.objects.select_related("recorded_by")
+
+    def get_permissions(self):
+        if self.request.method == "POST":
+            return [
+                permissions.IsAuthenticated(),
+                IsSuperAdmin(),
+                IsAdminStepUp(),
+            ]
+        return [permissions.IsAuthenticated(), IsSuperAdmin()]
+
+    def perform_create(self, serializer):
+        serializer.instance = LaunchReadinessEvidence.issue(
+            environment=serializer.validated_data["environment"],
+            status=serializer.validated_data["status"],
+            report=serializer.validated_data["report"],
+            git_revision=serializer.validated_data.get("git_revision", ""),
+            recorded_by=self.request.user,
         )
 
 
