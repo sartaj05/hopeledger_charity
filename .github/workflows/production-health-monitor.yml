@@ -27,9 +27,12 @@ jobs:
           web_url="${PRODUCTION_WEB_URL%/}/"
           failed=0
           details=""
-          if ! curl --fail --silent --show-error --max-time 15 "$api_url" >/dev/null; then
+          if ! api_response=$(curl --fail --silent --show-error --max-time 15 "$api_url"); then
             failed=1
             details="${details} API health probe failed."
+          elif ! printf '%s' "$api_response" | python -c 'import json, sys; payload=json.load(sys.stdin); expected={"status":"ok","database":"ok","storage":"ok"}; sys.exit(0 if payload == expected else 1)'; then
+            failed=1
+            details="${details} API health payload was not fully healthy."
           fi
           if ! curl --fail --silent --show-error --max-time 15 "$web_url" >/dev/null; then
             failed=1
