@@ -22,7 +22,76 @@ from .models import (
     TaxComplianceRecord,
     DonationReminderPreference,
     FCRADonorVerification,
+    PaymentDispute,
 )
+
+
+class PaymentDisputeSerializer(serializers.ModelSerializer):
+    donor_email = serializers.EmailField(source="donation.donor.email", read_only=True)
+    transaction_id = serializers.CharField(source="donation.transaction_id", read_only=True)
+    assigned_to_email = serializers.EmailField(source="assigned_to.email", read_only=True)
+
+    class Meta:
+        model = PaymentDispute
+        fields = (
+            "id",
+            "donation",
+            "donation_transaction",
+            "transaction_id",
+            "donor_email",
+            "gateway_dispute_id",
+            "amount",
+            "currency",
+            "reason",
+            "status",
+            "response_deadline",
+            "raw_payload",
+            "assigned_to",
+            "assigned_to_email",
+            "resolution_note",
+            "opened_at",
+            "resolved_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "donation",
+            "donation_transaction",
+            "transaction_id",
+            "donor_email",
+            "gateway_dispute_id",
+            "amount",
+            "currency",
+            "reason",
+            "response_deadline",
+            "raw_payload",
+            "opened_at",
+            "created_at",
+            "updated_at",
+        )
+
+
+class PaymentDisputeUpdateSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=(
+            PaymentDispute.Status.UNDER_REVIEW,
+            PaymentDispute.Status.WON,
+            PaymentDispute.Status.LOST,
+            PaymentDispute.Status.CLOSED,
+        )
+    )
+    resolution_note = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+
+    def validate(self, attrs):
+        if attrs["status"] in {
+            PaymentDispute.Status.WON,
+            PaymentDispute.Status.LOST,
+            PaymentDispute.Status.CLOSED,
+        } and not attrs.get("resolution_note", "").strip():
+            raise serializers.ValidationError({"resolution_note": "A resolution note is required."})
+        attrs["resolution_note"] = attrs.get("resolution_note", "").strip()
+        return attrs
 
 
 class DonationCreateSerializer(serializers.Serializer):

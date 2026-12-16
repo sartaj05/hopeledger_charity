@@ -656,6 +656,60 @@ class RazorpayWebhookEvent(TimeStampedModel):
         return f"{self.event_name} - {self.event_id}"
 
 
+class PaymentDispute(TimeStampedModel):
+    class Status(models.TextChoices):
+        OPEN = "OPEN", "Open"
+        UNDER_REVIEW = "UNDER_REVIEW", "Under review"
+        WON = "WON", "Won"
+        LOST = "LOST", "Lost"
+        CLOSED = "CLOSED", "Closed"
+
+    donation = models.ForeignKey(
+        Donation,
+        on_delete=models.PROTECT,
+        related_name="payment_disputes",
+    )
+    donation_transaction = models.ForeignKey(
+        DonationTransaction,
+        on_delete=models.PROTECT,
+        related_name="payment_disputes",
+        null=True,
+        blank=True,
+    )
+    gateway_dispute_id = models.CharField(max_length=255, unique=True)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=10, default="INR")
+    reason = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.OPEN,
+        db_index=True,
+    )
+    response_deadline = models.DateTimeField(null=True, blank=True)
+    raw_payload = models.JSONField(default=dict, blank=True)
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="assigned_payment_disputes",
+        null=True,
+        blank=True,
+    )
+    resolution_note = models.TextField(blank=True, default="")
+    opened_at = models.DateTimeField(default=timezone.now)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-opened_at", "-created_at"]
+        indexes = [
+            models.Index(fields=["status", "opened_at"]),
+            models.Index(fields=["donation", "status"]),
+        ]
+
+    def __str__(self):
+        return f"Dispute {self.gateway_dispute_id} - {self.status}"
+
+
 class PaymentReconciliationAlert(TimeStampedModel):
     class Status(models.TextChoices):
         OPEN = "OPEN", "Open"

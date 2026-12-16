@@ -2,7 +2,7 @@ import json
 import csv
 import hashlib
 import hmac
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
 from io import BytesIO
 
@@ -41,6 +41,7 @@ from .models import (
     TaxComplianceRecord,
     FCRADonorVerification,
     PaymentReconciliationAlert,
+    PaymentDispute,
 )
 from .serializers import (
     DonationCreateSerializer,
@@ -142,6 +143,8 @@ from .serializers import (
     RazorpayPaymentVerifySerializer,
     FCRADonorVerificationSerializer,
     FCRADonorVerificationReviewSerializer,
+    PaymentDisputeSerializer,
+    PaymentDisputeUpdateSerializer,
 )
 
 from .services import (
@@ -3278,9 +3281,10 @@ class RazorpayWebhookAPIView(APIView):
 
         event_name = event.get("event", "")
         payment = event.get("payload", {}).get("payment", {}).get("entity", {})
+        dispute = event.get("payload", {}).get("dispute", {}).get("entity", {})
         subscription = event.get("payload", {}).get("subscription", {}).get("entity", {})
-        payment_id = payment.get("id")
-        order_id = payment.get("order_id")
+        payment_id = payment.get("id") or dispute.get("payment_id")
+        order_id = payment.get("order_id") or dispute.get("order_id")
         subscription_id = subscription.get("id") or payment.get("subscription_id")
         webhook_event, created = RazorpayWebhookEvent.objects.get_or_create(
             event_id=event_id,
@@ -3452,6 +3456,141 @@ class RazorpayWebhookAPIView(APIView):
         webhook_event.donation_transaction = transaction_obj
         webhook_event.save(update_fields=["donation_transaction", "updated_at"])
 
+        dispute_statuses = {
+            "payment.dispute.created": PaymentDispute.Status.OPEN,
+            "payment.dispute.under_review": PaymentDispute.Status.UNDER_REVIEW,
+            "payment.dispute.won": PaymentDispute.Status.WON,
+            "payment.dispute.lost": PaymentDispute.Status.LOST,
+            "payment.dispute.closed": PaymentDispute.Status.CLOSED,
+        }
+        if event_name in dispute_statuses:
+            dispute_id = str(dispute.get("id") or "").strip()
+            if not dispute_id:
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.REJECTED
+                webhook_event.error_message = "Razorpay dispute ID was missing."
+                webhook_event.processed_at = timezone.now()
+                webhook_event.save(
+                    update_fields=[
+                        "processing_status",
+                        "error_message",
+                        "processed_at",
+                        "updated_at",
+                    ]
+                )
+                return Response(
+                    {"message": "Razorpay dispute ID is required."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            try:
+                raw_amount = dispute.get("amount")
+                dispute_amount = (
+                    Decimal(str(raw_amount)) / Decimal("100")
+                    if raw_amount is not None
+                    else donation.amount
+                )
+                response_deadline = None
+                if dispute.get("respond_by"):
+                    response_deadline = datetime.fromtimestamp(
+                        float(dispute["respond_by"]), tz=dt_timezone.utc
+                    )
+                dispute_obj, _ = PaymentDispute.objects.update_or_create(
+                    gateway_dispute_id=dispute_id,
+                    defaults={
+                        "donation": donation,
+                        "donation_transaction": transaction_obj,
+                        "amount": dispute_amount,
+                        "currency": str(dispute.get("currency") or "INR"),
+                        "reason": str(dispute.get("reason") or "").strip(),
+                        "status": dispute_statuses[event_name],
+                        "response_deadline": response_deadline,
+                        "raw_payload": event,
+                        "resolved_at": (
+                            timezone.now()
+                            if dispute_statuses[event_name]
+                            in {
+                                PaymentDispute.Status.WON,
+                                PaymentDispute.Status.LOST,
+                                PaymentDispute.Status.CLOSED,
+                            }
+                            else None
+                        ),
+                    },
+                )
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.PROCESSED
+                webhook_event.processed_at = timezone.now()
+                webhook_event.save(
+                    update_fields=["processing_status", "processed_at", "updated_at"]
+                )
+                create_audit_log(
+                    request=request,
+                    target=dispute_obj,
+                    action_type=AuditLog.ActionType.PAYMENT_FAILED,
+                    severity=AuditLog.Severity.HIGH,
+                    message=f"Razorpay payment dispute {dispute_id} is {dispute_obj.status}.",
+                    metadata={
+                        "event_id": event_id,
+                        "dispute_id": dispute_id,
+                        "donation_id": donation.id,
+                        "status": dispute_obj.status,
+                    },
+                )
+                create_notification(
+                    recipient=donation.donor,
+                    notification_type=Notification.NotificationType.SYSTEM_ALERT,
+                    title="Payment dispute update",
+                    message=(
+                        f"Your donation {donation.transaction_id} has a payment dispute "
+                        f"update: {dispute_obj.get_status_display()}."
+                    ),
+                    target=dispute_obj,
+                    target_url="/user/donations",
+                    metadata={
+                        "dispute_id": dispute_id,
+                        "donation_id": donation.id,
+                        "status": dispute_obj.status,
+                    },
+                )
+                notify_superadmins(
+                    notification_type=Notification.NotificationType.SYSTEM_ALERT,
+                    title="Razorpay payment dispute update",
+                    message=(
+                        f"Dispute {dispute_id} for donation {donation.transaction_id} "
+                        f"is {dispute_obj.get_status_display()}."
+                    ),
+                    target=dispute_obj,
+                    target_url="/superadmin/donations/disputes",
+                    metadata={
+                        "dispute_id": dispute_id,
+                        "donation_id": donation.id,
+                        "status": dispute_obj.status,
+                    },
+                )
+                return Response({"message": "Payment dispute webhook processed."}, status=200)
+            except (TypeError, ValueError, ArithmeticError) as exc:
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.REJECTED
+                webhook_event.error_message = str(exc)
+                webhook_event.processed_at = timezone.now()
+                webhook_event.save(
+                    update_fields=[
+                        "processing_status",
+                        "error_message",
+                        "processed_at",
+                        "updated_at",
+                    ]
+                )
+                return Response({"message": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            except Exception as exc:
+                webhook_event.processing_status = RazorpayWebhookEvent.ProcessingStatus.FAILED
+                webhook_event.error_message = str(exc)
+                webhook_event.save(
+                    update_fields=["processing_status", "error_message", "updated_at"]
+                )
+                return Response(
+                    {"message": "Payment dispute processing failed."},
+                    status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                )
+
         if event_name == "payment.captured":
             try:
                 payment_amount = int(payment.get("amount", 0))
@@ -3551,6 +3690,96 @@ class RazorpayWebhookAPIView(APIView):
             )
 
         return Response({"message": "Webhook processed."}, status=200)
+
+
+class AdminPaymentDisputeListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
+
+    def get(self, request):
+        disputes = PaymentDispute.objects.select_related(
+            "donation",
+            "donation__donor",
+            "donation_transaction",
+            "assigned_to",
+        )
+        status_filter = str(request.query_params.get("status", "")).strip().upper()
+        if status_filter:
+            disputes = disputes.filter(status=status_filter)
+        return Response(
+            {"results": PaymentDisputeSerializer(disputes[:200], many=True).data},
+            status=status.HTTP_200_OK,
+        )
+
+
+class AdminPaymentDisputeDetailAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsSuperAdmin, IsAdminStepUp]
+
+    def get(self, request, pk):
+        dispute = generics.get_object_or_404(
+            PaymentDispute.objects.select_related(
+                "donation",
+                "donation__donor",
+                "donation_transaction",
+                "assigned_to",
+            ),
+            pk=pk,
+        )
+        return Response(PaymentDisputeSerializer(dispute).data, status=status.HTTP_200_OK)
+
+    def patch(self, request, pk):
+        dispute = generics.get_object_or_404(
+            PaymentDispute.objects.select_related("donation", "donation__donor"),
+            pk=pk,
+        )
+        serializer = PaymentDisputeUpdateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        new_status = serializer.validated_data["status"]
+        dispute.status = new_status
+        dispute.assigned_to = request.user
+        dispute.resolution_note = serializer.validated_data.get("resolution_note", "")
+        if new_status in {
+            PaymentDispute.Status.WON,
+            PaymentDispute.Status.LOST,
+            PaymentDispute.Status.CLOSED,
+        }:
+            dispute.resolved_at = timezone.now()
+        else:
+            dispute.resolved_at = None
+        dispute.save(
+            update_fields=[
+                "status",
+                "assigned_to",
+                "resolution_note",
+                "resolved_at",
+                "updated_at",
+            ]
+        )
+        create_audit_log(
+            request=request,
+            target=dispute,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Payment dispute {dispute.gateway_dispute_id} was updated by an administrator.",
+            metadata={
+                "dispute_id": dispute.id,
+                "gateway_dispute_id": dispute.gateway_dispute_id,
+                "status": dispute.status,
+                "reviewer_id": request.user.id,
+            },
+        )
+        create_notification(
+            recipient=dispute.donation.donor,
+            notification_type=Notification.NotificationType.SYSTEM_ALERT,
+            title="Payment dispute reviewed",
+            message=(
+                f"Your donation {dispute.donation.transaction_id} payment dispute "
+                f"is now {dispute.get_status_display()}."
+            ),
+            target=dispute,
+            target_url="/user/donations",
+            metadata={"dispute_id": dispute.id, "status": dispute.status},
+        )
+        return Response(PaymentDisputeSerializer(dispute).data, status=status.HTTP_200_OK)
 
 
 def webhook_event_data(webhook_event):

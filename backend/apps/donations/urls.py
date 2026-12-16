@@ -55,6 +55,8 @@ from .views import (
     AdminReceiptDeliveryRetryAPIView,
     FCRADonorVerificationListAPIView,
     FCRADonorVerificationReviewAPIView,
+    AdminPaymentDisputeListAPIView,
+    AdminPaymentDisputeDetailAPIView,
 )
 
 
@@ -209,6 +211,8 @@ urlpatterns = [
     path("admin/refund-requests/<int:pk>/decision/", AdminRefundRequestDecisionAPIView.as_view(), name="admin_refund_request_decision"),
     path("admin/webhook-replays/", AdminWebhookReplayListAPIView.as_view(), name="admin_webhook_replays"),
     path("admin/webhook-replays/<int:pk>/replay/", AdminWebhookReplayAPIView.as_view(), name="admin_webhook_replay"),
+    path("admin/payment-disputes/", AdminPaymentDisputeListAPIView.as_view(), name="admin_payment_disputes"),
+    path("admin/payment-disputes/<int:pk>/", AdminPaymentDisputeDetailAPIView.as_view(), name="admin_payment_dispute_detail"),
     path("admin/receipt-delivery/", AdminReceiptDeliveryListAPIView.as_view(), name="admin_receipt_delivery"),
     path("admin/receipt-delivery/<int:pk>/retry/", AdminReceiptDeliveryRetryAPIView.as_view(), name="admin_receipt_delivery_retry"),
     path(
