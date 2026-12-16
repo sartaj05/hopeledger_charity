@@ -42,6 +42,7 @@ from .models import (
     WebAuthnCredential,
     UserBackupCode,
     UserSession,
+    AccountRecoveryRequest,
 )
 from .retention import build_retention_report, run_retention_cleanup
 from .serializers import (
@@ -58,6 +59,8 @@ from .serializers import (
     UserTwoFactorVerifySerializer,
     UserBackupCodeRotateSerializer,
     UserSessionRevokeAllSerializer,
+    AccountRecoveryConfirmSerializer,
+    AccountRecoveryRequestSerializer,
     WebAuthnAuthenticationOptionsSerializer,
     WebAuthnAuthenticationVerifySerializer,
     WebAuthnRegistrationOptionsSerializer,
@@ -187,6 +190,23 @@ def generate_user_backup_codes(user, count=10):
         ]
     )
     return raw_codes
+
+
+def issue_account_recovery_request(user, requester_email, request):
+    now = timezone.now()
+    AccountRecoveryRequest.objects.filter(
+        requester_email__iexact=requester_email,
+        used_at__isnull=True,
+    ).update(expires_at=now)
+    raw_token = secrets.token_urlsafe(48)
+    recovery = AccountRecoveryRequest.objects.create(
+        user=user,
+        requester_email=requester_email,
+        token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+        expires_at=now + timedelta(minutes=30),
+        requested_ip=request.META.get("REMOTE_ADDR") or None,
+    )
+    return recovery, raw_token
 
 
 class RegisterAPIView(generics.CreateAPIView):
@@ -805,6 +825,98 @@ class WebAuthnAuthenticationVerifyAPIView(generics.GenericAPIView):
                 "user": UserProfileSerializer(user).data,
                 "tokens": get_tokens_for_user(user, request=request),
             },
+            status=status.HTTP_200_OK,
+        )
+
+
+class AccountRecoveryRequestAPIView(generics.GenericAPIView):
+    serializer_class = AccountRecoveryRequestSerializer
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data["email"]
+        response = {
+            "message": "If the account exists, a recovery link has been sent.",
+        }
+        user = User.objects.filter(
+            email__iexact=email,
+            is_active=True,
+            is_blocked=False,
+        ).first()
+        if user:
+            recovery, raw_token = issue_account_recovery_request(user, email, request)
+            recovery_url = (
+                f"{settings.FRONTEND_BASE_URL.rstrip('/')}/account-recovery/confirm/"
+                f"?token={raw_token}"
+            )
+            try:
+                send_mail(
+                    subject="Recover your HopeLedger account",
+                    message=(
+                        "Use this one-time HopeLedger account recovery link:\n\n"
+                        f"{recovery_url}\n\n"
+                        "The link expires in 30 minutes and can only be used once."
+                    ),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                recovery.expires_at = timezone.now()
+                recovery.save(update_fields=["expires_at"])
+            if settings.DEBUG:
+                response["debug_recovery_token"] = raw_token
+        return Response(response, status=status.HTTP_200_OK)
+
+
+class AccountRecoveryConfirmAPIView(generics.GenericAPIView):
+    serializer_class = AccountRecoveryConfirmSerializer
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        token_hash = hashlib.sha256(
+            serializer.validated_data["token"].encode("utf-8")
+        ).hexdigest()
+        now = timezone.now()
+        with transaction.atomic():
+            recovery = AccountRecoveryRequest.objects.select_for_update().select_related("user").filter(
+                token_hash=token_hash,
+                used_at__isnull=True,
+                expires_at__gt=now,
+                user__isnull=False,
+                user__is_active=True,
+                user__is_blocked=False,
+            ).first()
+            if not recovery:
+                raise serializers.ValidationError(
+                    {"token": "This account recovery link is invalid or expired."}
+                )
+            try:
+                validate_password(serializer.validated_data["new_password"], user=recovery.user)
+            except Exception as error:
+                raise serializers.ValidationError({"new_password": list(error.messages)}) from error
+
+            recovery.user.set_password(serializer.validated_data["new_password"])
+            recovery.user.save(update_fields=["password", "updated_at"])
+            recovery.used_at = now
+            recovery.save(update_fields=["used_at"])
+            revoke_user_refresh_tokens(recovery.user)
+            create_audit_log(
+                request=request,
+                actor=recovery.user,
+                action_type=AuditLog.ActionType.OTHER,
+                severity=AuditLog.Severity.HIGH,
+                message=f"User {recovery.user.email} completed account recovery.",
+                metadata={"event": "ACCOUNT_RECOVERY_COMPLETED", "user_id": recovery.user.id},
+            )
+        return Response(
+            {"message": "Account recovery completed. Please sign in with your new password."},
             status=status.HTTP_200_OK,
         )
 

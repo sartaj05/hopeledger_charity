@@ -417,6 +417,23 @@ class UserSessionRevokeAllSerializer(serializers.Serializer):
     include_current = serializers.BooleanField(required=False, default=False)
 
 
+class AccountRecoveryRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class AccountRecoveryConfirmSerializer(serializers.Serializer):
+    token = serializers.CharField(min_length=40, max_length=128)
+    new_password = serializers.CharField(write_only=True, min_length=8)
+    confirm_password = serializers.CharField(write_only=True, min_length=8)
+
+    def validate(self, attrs):
+        if attrs["new_password"] != attrs["confirm_password"]:
+            raise serializers.ValidationError(
+                {"confirm_password": "Passwords do not match."}
+            )
+        return attrs
+
+
 class WebAuthnRegistrationOptionsSerializer(serializers.Serializer):
     device_name = serializers.CharField(
         required=False,
