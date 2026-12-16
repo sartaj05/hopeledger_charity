@@ -167,6 +167,53 @@ class CharityOrganization(TimeStampedModel):
         )
 
 
+class CharityPayoutAccountChangeRequest(TimeStampedModel):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending review"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+
+    charity = models.ForeignKey(
+        CharityOrganization,
+        on_delete=models.CASCADE,
+        related_name="payout_account_change_requests",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="payout_account_change_requests",
+        null=True,
+    )
+    proposed_merchant_account_id = models.CharField(max_length=255)
+    proposed_account_last4 = models.CharField(max_length=4, blank=True, default="")
+    reason = models.TextField(max_length=1000)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_payout_account_changes",
+        null=True,
+        blank=True,
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["charity", "status", "created_at"]),
+            models.Index(fields=["status", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"Payout account change for {self.charity.organization_name} ({self.status})"
+
+
 class SavedCharity(TimeStampedModel):
     """A donor's durable saved charity, optionally marked as a favorite."""
 

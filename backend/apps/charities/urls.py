@@ -21,6 +21,8 @@ from .views import (
     CharityOrganizationListAPIView,
     CharityFCRAControlAPIView,
     CharityPaymentOnboardingAPIView,
+    CharityPayoutAccountChangeListCreateAPIView,
+    CharityPayoutAccountChangeReviewAPIView,
     CampaignImpactAttachmentCreateAPIView,
     CampaignImpactAttachmentDownloadAPIView,
     PublicMediaTakedownRequestAPIView,
@@ -107,6 +109,8 @@ urlpatterns = [
     path("register/", CharityOrganizationCreateAPIView.as_view(), name="charity_register"),
     path("me/", MyCharityProfileAPIView.as_view(), name="my_charity_profile"),
     path("dashboard/", CharityDashboardAPIView.as_view(), name="charity_dashboard"),
+    path("payout-account-changes/", CharityPayoutAccountChangeListCreateAPIView.as_view(), name="payout_account_change_list"),
+    path("admin/payout-account-changes/<int:pk>/review/", CharityPayoutAccountChangeReviewAPIView.as_view(), name="payout_account_change_review"),
     path(
         "financial-statements/",
         CharityFinancialStatementListCreateAPIView.as_view(),

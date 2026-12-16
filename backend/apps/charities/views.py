@@ -8,13 +8,14 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.html import escape
 
-from rest_framework import generics, permissions, status
+from rest_framework import generics, permissions, serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.audit.models import AuditLog
 from apps.audit.services import create_audit_log
+from apps.accounts.models import User
 from apps.common.permissions import (
     IsCharityUser,
     IsAdminStepUp,
@@ -33,6 +34,7 @@ from .models import (
     CampaignImpactUpdate,
     CampaignUpdateSubscription,
     CharityOrganization,
+    CharityPayoutAccountChangeRequest,
     CharityFinancialStatement,
     CharityVerificationDocument,
     MediaTakedownRequest,
@@ -57,6 +59,8 @@ from .serializers import (
     CharityFinancialStatementSerializer,
     CharityFCRAControlSerializer,
     CharityPaymentOnboardingSerializer,
+    CharityPayoutAccountChangeReviewSerializer,
+    CharityPayoutAccountChangeSerializer,
     SavedCharitySerializer,
     CharityVerificationDocumentReviewSerializer,
     CharityVerificationDocumentSerializer,
@@ -71,6 +75,95 @@ def get_user_charity_profile(user):
         return user.charity_profile
     except CharityOrganization.DoesNotExist:
         return None
+
+
+class CharityPayoutAccountChangeListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = CharityPayoutAccountChangeSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = CharityPayoutAccountChangeRequest.objects.select_related(
+            "charity", "requested_by", "reviewed_by"
+        )
+        if self.request.user.role == User.UserRole.CHARITY:
+            return queryset.filter(charity__user=self.request.user)
+        if self.request.user.role in {
+            User.UserRole.SUPERADMIN,
+            User.UserRole.VERIFICATION_OFFICER,
+        }:
+            return queryset
+        return queryset.none()
+
+    def perform_create(self, serializer):
+        if self.request.user.role != User.UserRole.CHARITY:
+            raise serializers.ValidationError("Only charity users can request a payout account change.")
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            raise serializers.ValidationError("A charity profile is required.")
+        if CharityPayoutAccountChangeRequest.objects.filter(
+            charity=charity,
+            status=CharityPayoutAccountChangeRequest.Status.PENDING,
+        ).exists():
+            raise serializers.ValidationError("A payout account change is already pending review.")
+        serializer.save(charity=charity, requested_by=self.request.user)
+
+
+class CharityPayoutAccountChangeReviewAPIView(APIView):
+    def get_permissions(self):
+        return [
+            permissions.IsAuthenticated(),
+            IsVerificationOfficerOrSuperAdmin(),
+            IsAdminStepUp(),
+        ]
+
+    def post(self, request, pk):
+        change_request = generics.get_object_or_404(
+            CharityPayoutAccountChangeRequest.objects.select_related("charity", "requested_by"),
+            pk=pk,
+        )
+        if change_request.status != CharityPayoutAccountChangeRequest.Status.PENDING:
+            return Response(
+                {"detail": "This payout account change has already been reviewed."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        if change_request.requested_by_id == request.user.id:
+            return Response(
+                {"detail": "The requester cannot approve their own payout account change."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        serializer = CharityPayoutAccountChangeReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        decision = serializer.validated_data["status"]
+        now = timezone.now()
+        change_request.status = decision
+        change_request.reviewed_by = request.user
+        change_request.reviewed_at = now
+        change_request.review_note = serializer.validated_data["review_note"]
+        change_request.save(
+            update_fields=["status", "reviewed_by", "reviewed_at", "review_note", "updated_at"]
+        )
+        if decision == CharityPayoutAccountChangeRequest.Status.APPROVED:
+            charity = change_request.charity
+            charity.payment_merchant_account_id = change_request.proposed_merchant_account_id
+            charity.payment_onboarding_status = CharityOrganization.PaymentOnboardingStatus.PENDING
+            charity.save(update_fields=["payment_merchant_account_id", "payment_onboarding_status", "updated_at"])
+        create_audit_log(
+            request=request,
+            target=change_request,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_UPDATED,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Payout account change {decision.lower()} for {change_request.charity.organization_name}.",
+            metadata={
+                "change_request_id": change_request.id,
+                "charity_id": change_request.charity_id,
+                "status": decision,
+                "dual_control": True,
+            },
+        )
+        return Response(
+            CharityPayoutAccountChangeSerializer(change_request).data,
+            status=status.HTTP_200_OK,
+        )
 
 
 def build_charity_impact_dashboard(charity):

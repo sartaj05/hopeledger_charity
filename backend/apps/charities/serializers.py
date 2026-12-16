@@ -19,7 +19,76 @@ from .models import (
     CampaignContentReport,
     CampaignUpdateSubscription,
     SavedCharity,
+    CharityPayoutAccountChangeRequest,
 )
+
+
+class CharityPayoutAccountChangeSerializer(serializers.ModelSerializer):
+    charity_name = serializers.CharField(source="charity.organization_name", read_only=True)
+    requested_by_email = serializers.EmailField(source="requested_by.email", read_only=True)
+    reviewed_by_email = serializers.EmailField(source="reviewed_by.email", read_only=True)
+
+    class Meta:
+        model = CharityPayoutAccountChangeRequest
+        fields = (
+            "id",
+            "charity",
+            "charity_name",
+            "requested_by",
+            "requested_by_email",
+            "proposed_merchant_account_id",
+            "proposed_account_last4",
+            "reason",
+            "status",
+            "reviewed_by",
+            "reviewed_by_email",
+            "reviewed_at",
+            "review_note",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "charity",
+            "charity_name",
+            "requested_by",
+            "requested_by_email",
+            "status",
+            "reviewed_by",
+            "reviewed_by_email",
+            "reviewed_at",
+            "review_note",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_proposed_account_last4(self, value):
+        value = value.strip()
+        if value and (len(value) != 4 or not value.isdigit()):
+            raise serializers.ValidationError("Account last four must contain exactly four digits.")
+        return value
+
+    def validate_reason(self, value):
+        value = value.strip()
+        if len(value) < 10:
+            raise serializers.ValidationError("Explain the payout account change in at least 10 characters.")
+        return value
+
+
+class CharityPayoutAccountChangeReviewSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=(
+            CharityPayoutAccountChangeRequest.Status.APPROVED,
+            CharityPayoutAccountChangeRequest.Status.REJECTED,
+        )
+    )
+    review_note = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+
+    def validate(self, attrs):
+        if attrs["status"] == CharityPayoutAccountChangeRequest.Status.REJECTED and not attrs.get("review_note", "").strip():
+            raise serializers.ValidationError({"review_note": "A rejection note is required."})
+        attrs["review_note"] = attrs.get("review_note", "").strip()
+        return attrs
 
 
 class CharityOrganizationCreateSerializer(serializers.ModelSerializer):
