@@ -72,3 +72,50 @@ jobs:
           --dart-define=E2E_LOGIN=$E2E_LOGIN
           --dart-define=E2E_PASSWORD=$E2E_PASSWORD
           --dart-define=E2E_EXPECTED_ROLE=$EXPECTED_ROLE
+
+  frontend_authenticated_smoke:
+    runs-on: ubuntu-latest
+    environment: staging
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Require staging web smoke credentials
+        env:
+          STAGING_WEB_URL: ${{ secrets.HOPELEDGER_STAGING_WEB_URL }}
+          E2E_LOGIN: ${{ secrets.HOPELEDGER_STAGING_E2E_LOGIN }}
+          E2E_PASSWORD: ${{ secrets.HOPELEDGER_STAGING_E2E_PASSWORD }}
+        shell: bash
+        run: |
+          test -n "$STAGING_WEB_URL"
+          test -n "$E2E_LOGIN"
+          test -n "$E2E_PASSWORD"
+          case "$STAGING_WEB_URL" in
+            https://*) ;;
+            *) echo "Staging web URL must use HTTPS"; exit 1 ;;
+          esac
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run authenticated web staging smoke
+        env:
+          E2E_BASE_URL: ${{ secrets.HOPELEDGER_STAGING_WEB_URL }}
+          E2E_LOGIN: ${{ secrets.HOPELEDGER_STAGING_E2E_LOGIN }}
+          E2E_PASSWORD: ${{ secrets.HOPELEDGER_STAGING_E2E_PASSWORD }}
+          E2E_EXPECTED_ROLE: ${{ vars.HOPELEDGER_STAGING_E2E_ROLE || 'NORMAL_USER' }}
+        run: npx playwright test tests/e2e/authenticated-staging.spec.js
