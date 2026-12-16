@@ -20,6 +20,8 @@ from .models import (
     CampaignUpdateSubscription,
     SavedCharity,
     CharityPayoutAccountChangeRequest,
+    CampaignFAQ,
+    CampaignQuestion,
 )
 
 
@@ -581,6 +583,136 @@ class CampaignImpactAttachmentSerializer(serializers.ModelSerializer):
         return request.build_absolute_uri(path) if request else path
 
 
+class CampaignFAQSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CampaignFAQ
+        fields = (
+            "id",
+            "campaign",
+            "question",
+            "answer",
+            "display_order",
+            "is_published",
+            "created_by",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "campaign",
+            "created_by",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_question(self, value):
+        value = value.strip()
+        if len(value) < 5:
+            raise serializers.ValidationError("FAQ questions must contain at least 5 characters.")
+        return value
+
+    def validate_answer(self, value):
+        value = value.strip()
+        if len(value) < 5:
+            raise serializers.ValidationError("FAQ answers must contain at least 5 characters.")
+        return value
+
+
+class PublicCampaignFAQSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CampaignFAQ
+        fields = ("id", "question", "answer", "display_order")
+
+
+class CampaignQuestionSerializer(serializers.ModelSerializer):
+    campaign_title = serializers.CharField(source="campaign.title", read_only=True)
+    asked_by_display = serializers.SerializerMethodField()
+    moderated_by_email = serializers.EmailField(source="moderated_by.email", read_only=True, allow_null=True)
+
+    class Meta:
+        model = CampaignQuestion
+        fields = (
+            "id",
+            "campaign",
+            "campaign_title",
+            "asked_by",
+            "asked_by_display",
+            "question",
+            "status",
+            "answer",
+            "moderated_by",
+            "moderated_by_email",
+            "moderation_note",
+            "moderated_at",
+            "published_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "campaign",
+            "campaign_title",
+            "asked_by",
+            "asked_by_display",
+            "status",
+            "moderated_by",
+            "moderated_by_email",
+            "moderation_note",
+            "moderated_at",
+            "published_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def get_asked_by_display(self, obj):
+        if not obj.asked_by:
+            return "Donor"
+        return obj.asked_by.get_full_name() or "Donor"
+
+
+class PublicCampaignQuestionSerializer(serializers.ModelSerializer):
+    asked_by_display = serializers.SerializerMethodField()
+
+    class Meta:
+        model = CampaignQuestion
+        fields = ("id", "question", "answer", "asked_by_display", "published_at")
+
+    def get_asked_by_display(self, obj):
+        if not obj.asked_by:
+            return "Donor"
+        return obj.asked_by.get_full_name() or "Donor"
+
+
+class CampaignQuestionCreateSerializer(serializers.Serializer):
+    question = serializers.CharField(max_length=1000)
+
+    def validate_question(self, value):
+        value = value.strip()
+        if len(value) < 10:
+            raise serializers.ValidationError("Questions must contain at least 10 characters.")
+        return value
+
+
+class CampaignQuestionModerationSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=(CampaignQuestion.Status.APPROVED, CampaignQuestion.Status.REJECTED)
+    )
+    answer = serializers.CharField(required=False, allow_blank=True, max_length=3000)
+    moderation_note = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+
+    def validate(self, attrs):
+        status_value = attrs["status"]
+        answer = attrs.get("answer", "").strip()
+        note = attrs.get("moderation_note", "").strip()
+        if status_value == CampaignQuestion.Status.APPROVED and len(answer) < 5:
+            raise serializers.ValidationError({"answer": "An approved question requires a useful answer."})
+        if status_value == CampaignQuestion.Status.REJECTED and len(note) < 5:
+            raise serializers.ValidationError({"moderation_note": "A rejection note is required."})
+        attrs["answer"] = answer
+        attrs["moderation_note"] = note
+        return attrs
+
+
 class CampaignImpactUpdateSerializer(serializers.ModelSerializer):
     attachments = serializers.SerializerMethodField()
     attachment_file = serializers.FileField(write_only=True, required=False)
@@ -984,6 +1116,8 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
     is_subscribed = serializers.SerializerMethodField()
     share_url = serializers.SerializerMethodField()
     share_image_url = serializers.SerializerMethodField()
+    faqs = serializers.SerializerMethodField()
+    donor_questions = serializers.SerializerMethodField()
 
     class Meta:
         model = CharityCampaign
@@ -1007,6 +1141,8 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "is_subscribed",
             "share_url",
             "share_image_url",
+            "faqs",
+            "donor_questions",
             "created_at",
             "updated_at",
         )
@@ -1024,6 +1160,8 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             "is_subscribed",
             "share_url",
             "share_image_url",
+            "faqs",
+            "donor_questions",
             "created_at",
             "updated_at",
         )
@@ -1060,6 +1198,20 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             return None
         request = self.context.get("request")
         return request.build_absolute_uri(obj.image.url) if request else obj.image.url
+
+    def get_faqs(self, obj):
+        return PublicCampaignFAQSerializer(
+            obj.faqs.filter(is_published=True),
+            many=True,
+            context=self.context,
+        ).data
+
+    def get_donor_questions(self, obj):
+        return PublicCampaignQuestionSerializer(
+            obj.donor_questions.filter(status=CampaignQuestion.Status.APPROVED),
+            many=True,
+            context=self.context,
+        ).data
 
     def validate(self, attrs):
         instance = self.instance

@@ -29,6 +29,8 @@ from apps.donations.models import Donation
 
 from .models import (
     CampaignContentReport,
+    CampaignFAQ,
+    CampaignQuestion,
     CharityCampaign,
     CampaignImpactAttachment,
     CampaignImpactUpdate,
@@ -45,6 +47,12 @@ from .serializers import (
     CharityCampaignSerializer,
     CampaignContentReportCreateSerializer,
     CampaignContentReportSerializer,
+    CampaignFAQSerializer,
+    CampaignQuestionCreateSerializer,
+    CampaignQuestionModerationSerializer,
+    CampaignQuestionSerializer,
+    PublicCampaignFAQSerializer,
+    PublicCampaignQuestionSerializer,
     CampaignImpactAttachmentSerializer,
     CampaignImpactAttachmentUploadSerializer,
     CampaignImpactUpdateSerializer,
@@ -1345,6 +1353,244 @@ class CharityCampaignDetailAPIView(generics.RetrieveUpdateAPIView):
             target_url="/superadmin/campaigns",
             metadata={"campaign_id": updated_campaign.id},
         )
+
+
+class CampaignFAQListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = CampaignFAQSerializer
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get_campaign(self):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            raise NotFound("No charity organization profile found.")
+        return generics.get_object_or_404(
+            CharityCampaign.objects.select_related("charity"),
+            pk=self.kwargs["campaign_id"],
+            charity=charity,
+        )
+
+    def get_queryset(self):
+        return CampaignFAQ.objects.filter(campaign=self.get_campaign()).select_related(
+            "created_by"
+        )
+
+    def perform_create(self, serializer):
+        campaign = self.get_campaign()
+        faq = serializer.save(campaign=campaign, created_by=self.request.user)
+        create_audit_log(
+            request=self.request,
+            target=faq,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Campaign FAQ {faq.id} was created.",
+            metadata={"campaign_id": campaign.id, "faq_id": faq.id},
+        )
+
+
+class CampaignFAQDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
+    serializer_class = CampaignFAQSerializer
+    permission_classes = [permissions.IsAuthenticated, IsCharityUser]
+
+    def get_queryset(self):
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            return CampaignFAQ.objects.none()
+        return CampaignFAQ.objects.filter(campaign__charity=charity).select_related(
+            "campaign", "created_by"
+        )
+
+    def perform_update(self, serializer):
+        faq = serializer.save()
+        create_audit_log(
+            request=self.request,
+            target=faq,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Campaign FAQ {faq.id} was updated.",
+            metadata={"campaign_id": faq.campaign_id, "faq_id": faq.id},
+        )
+
+
+class PublicCampaignQAAAPIView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get_campaign(self, pk):
+        return generics.get_object_or_404(
+            CharityCampaign.objects.select_related("charity"),
+            pk=pk,
+            status=CharityCampaign.CampaignStatus.ACTIVE,
+            is_public=True,
+            charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            charity__is_verified=True,
+            charity__is_blocked=False,
+        )
+
+    def get(self, request, pk):
+        campaign = self.get_campaign(pk)
+        faqs = CampaignFAQ.objects.filter(
+            campaign=campaign,
+            is_published=True,
+        )
+        questions = CampaignQuestion.objects.filter(
+            campaign=campaign,
+            status=CampaignQuestion.Status.APPROVED,
+        ).select_related("asked_by")
+        return Response(
+            {
+                "campaign_id": campaign.id,
+                "faqs": PublicCampaignFAQSerializer(faqs, many=True).data,
+                "questions": PublicCampaignQuestionSerializer(questions, many=True).data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class CampaignQuestionCreateAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsNormalUser]
+    throttle_scope = "submission"
+
+    def post(self, request, pk):
+        campaign = generics.get_object_or_404(
+            CharityCampaign.objects.select_related("charity", "charity__user"),
+            pk=pk,
+            status=CharityCampaign.CampaignStatus.ACTIVE,
+            is_public=True,
+            charity__verification_status=CharityOrganization.VerificationStatus.APPROVED,
+            charity__is_verified=True,
+            charity__is_blocked=False,
+        )
+        serializer = CampaignQuestionCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        question = CampaignQuestion.objects.create(
+            campaign=campaign,
+            asked_by=request.user,
+            question=serializer.validated_data["question"],
+        )
+        create_notification(
+            recipient=campaign.charity.user,
+            notification_type=Notification.NotificationType.SYSTEM_ALERT,
+            title="New donor campaign question",
+            message=f"A donor asked a question about your campaign '{campaign.title}'.",
+            target=question,
+            target_url="/charity/campaigns",
+            metadata={"campaign_id": campaign.id, "question_id": question.id},
+        )
+        notify_superadmins(
+            notification_type=Notification.NotificationType.SYSTEM_ALERT,
+            title="New donor campaign question",
+            message=f"A donor question is awaiting moderation for '{campaign.title}'.",
+            target=question,
+            target_url="/superadmin/campaign-questions",
+            metadata={"campaign_id": campaign.id, "question_id": question.id},
+        )
+        create_audit_log(
+            request=request,
+            target=question,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"A donor submitted a question for campaign '{campaign.title}'.",
+            metadata={"campaign_id": campaign.id, "question_id": question.id},
+        )
+        return Response(
+            CampaignQuestionSerializer(question).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+
+def can_moderate_campaign_question(user, question):
+    return (
+        user.role in {
+            User.UserRole.SUPERADMIN,
+            User.UserRole.VERIFICATION_OFFICER,
+        }
+        or (
+            user.role == User.UserRole.CHARITY
+            and question.campaign.charity.user_id == user.id
+        )
+    )
+
+
+class CampaignQuestionModerationListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role not in {
+            User.UserRole.SUPERADMIN,
+            User.UserRole.VERIFICATION_OFFICER,
+            User.UserRole.CHARITY,
+        }:
+            return Response({"detail": "Moderation access is required."}, status=status.HTTP_403_FORBIDDEN)
+        questions = CampaignQuestion.objects.select_related(
+            "campaign", "campaign__charity", "asked_by", "moderated_by"
+        )
+        if request.user.role == User.UserRole.CHARITY:
+            questions = questions.filter(campaign__charity__user=request.user)
+        status_filter = request.query_params.get("status", "").strip().upper()
+        if status_filter:
+            valid_statuses = {value for value, _label in CampaignQuestion.Status.choices}
+            if status_filter not in valid_statuses:
+                raise ValidationError({"status": "Invalid campaign question status."})
+            questions = questions.filter(status=status_filter)
+        return Response(
+            {"results": CampaignQuestionSerializer(questions[:500], many=True).data},
+            status=status.HTTP_200_OK,
+        )
+
+
+class CampaignQuestionModerationDetailAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def patch(self, request, pk):
+        question = generics.get_object_or_404(
+            CampaignQuestion.objects.select_related(
+                "campaign", "campaign__charity", "asked_by"
+            ),
+            pk=pk,
+        )
+        if not can_moderate_campaign_question(request.user, question):
+            return Response({"detail": "Moderation access is required."}, status=status.HTTP_403_FORBIDDEN)
+        serializer = CampaignQuestionModerationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        next_status = serializer.validated_data["status"]
+        question.status = next_status
+        question.answer = serializer.validated_data["answer"]
+        question.moderation_note = serializer.validated_data["moderation_note"]
+        question.moderated_by = request.user
+        question.moderated_at = timezone.now()
+        question.published_at = timezone.now() if next_status == CampaignQuestion.Status.APPROVED else None
+        question.save(
+            update_fields=[
+                "status",
+                "answer",
+                "moderation_note",
+                "moderated_by",
+                "moderated_at",
+                "published_at",
+                "updated_at",
+            ]
+        )
+        if question.asked_by:
+            create_notification(
+                recipient=question.asked_by,
+                notification_type=Notification.NotificationType.SYSTEM_ALERT,
+                title="Campaign question moderated",
+                message=(
+                    f"Your question about '{question.campaign.title}' was "
+                    f"{question.get_status_display().lower()}."
+                ),
+                target=question,
+                target_url="/user/campaigns",
+                metadata={"campaign_id": question.campaign_id, "question_id": question.id, "status": question.status},
+            )
+        create_audit_log(
+            request=request,
+            target=question,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Campaign question {question.id} was moderated as {question.status}.",
+            metadata={"campaign_id": question.campaign_id, "question_id": question.id, "status": question.status},
+        )
+        return Response(CampaignQuestionSerializer(question).data, status=status.HTTP_200_OK)
 
 
 class CampaignImpactUpdateListCreateAPIView(generics.ListCreateAPIView):

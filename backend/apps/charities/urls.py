@@ -13,6 +13,12 @@ from .views import (
     CharityVerificationDocumentListCreateAPIView,
     CharityVerificationDocumentReviewAPIView,
     CampaignSharePreviewAPIView,
+    CampaignFAQListCreateAPIView,
+    CampaignFAQDetailAPIView,
+    PublicCampaignQAAAPIView,
+    CampaignQuestionCreateAPIView,
+    CampaignQuestionModerationListAPIView,
+    CampaignQuestionModerationDetailAPIView,
     PublicCampaignContentReportAPIView,
     CampaignContentReportListAPIView,
     CampaignContentReportReviewAPIView,
@@ -85,6 +91,11 @@ urlpatterns = [
         name="public_campaign_detail",
     ),
     path(
+        "campaigns/public/<int:pk>/qa/",
+        PublicCampaignQAAAPIView.as_view(),
+        name="public_campaign_qa",
+    ),
+    path(
         "campaigns/<int:pk>/share/",
         CampaignSharePreviewAPIView.as_view(),
         name="campaign_share_preview",
@@ -132,6 +143,21 @@ urlpatterns = [
         "campaigns/<int:campaign_id>/impact-updates/",
         CampaignImpactUpdateListCreateAPIView.as_view(),
         name="campaign_impact_updates",
+    ),
+    path(
+        "campaigns/<int:campaign_id>/faqs/",
+        CampaignFAQListCreateAPIView.as_view(),
+        name="campaign_faqs",
+    ),
+    path(
+        "campaign-faqs/<int:pk>/",
+        CampaignFAQDetailAPIView.as_view(),
+        name="campaign_faq_detail",
+    ),
+    path(
+        "campaigns/<int:pk>/questions/",
+        CampaignQuestionCreateAPIView.as_view(),
+        name="campaign_question_create",
     ),
     path(
         "campaigns/<int:campaign_id>/subscription/",
@@ -189,6 +215,16 @@ urlpatterns = [
         "admin/campaign-reports/<int:pk>/",
         CampaignContentReportReviewAPIView.as_view(),
         name="admin_campaign_content_report_review",
+    ),
+    path(
+        "admin/campaign-questions/",
+        CampaignQuestionModerationListAPIView.as_view(),
+        name="admin_campaign_question_list",
+    ),
+    path(
+        "admin/campaign-questions/<int:pk>/",
+        CampaignQuestionModerationDetailAPIView.as_view(),
+        name="admin_campaign_question_moderate",
     ),
     path(
         "admin/media-takedowns/",

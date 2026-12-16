@@ -372,6 +372,81 @@ class CharityCampaign(TimeStampedModel):
         return f"{self.title} - {self.charity.organization_name}"
 
 
+class CampaignFAQ(TimeStampedModel):
+    campaign = models.ForeignKey(
+        CharityCampaign,
+        on_delete=models.CASCADE,
+        related_name="faqs",
+    )
+    question = models.CharField(max_length=255)
+    answer = models.TextField(max_length=3000)
+    display_order = models.PositiveIntegerField(default=0)
+    is_published = models.BooleanField(default=True, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="created_campaign_faqs",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ["display_order", "created_at"]
+        indexes = [
+            models.Index(fields=["campaign", "is_published", "display_order"]),
+        ]
+
+    def __str__(self):
+        return f"FAQ for {self.campaign.title}: {self.question}"
+
+
+class CampaignQuestion(TimeStampedModel):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending moderation"
+        APPROVED = "APPROVED", "Approved"
+        REJECTED = "REJECTED", "Rejected"
+
+    campaign = models.ForeignKey(
+        CharityCampaign,
+        on_delete=models.CASCADE,
+        related_name="donor_questions",
+    )
+    asked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="campaign_questions",
+        null=True,
+        blank=True,
+    )
+    question = models.TextField(max_length=1000)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    answer = models.TextField(max_length=3000, blank=True, default="")
+    moderated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="moderated_campaign_questions",
+        null=True,
+        blank=True,
+    )
+    moderation_note = models.TextField(max_length=1000, blank=True, default="")
+    moderated_at = models.DateTimeField(null=True, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-published_at", "-created_at"]
+        indexes = [
+            models.Index(fields=["campaign", "status", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"Question #{self.id} for {self.campaign.title}"
+
+
 class CampaignContentReport(TimeStampedModel):
     class Reason(models.TextChoices):
         FRAUD = "FRAUD", "Fraud or scam"
