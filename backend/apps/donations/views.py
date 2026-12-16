@@ -4,7 +4,8 @@ import hashlib
 import hmac
 from datetime import date, datetime, timedelta, timezone as dt_timezone
 from decimal import Decimal
-from io import BytesIO
+from io import BytesIO, StringIO
+from zipfile import ZIP_DEFLATED, ZipFile
 
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, Sum
@@ -166,6 +167,7 @@ from .services import (
     update_razorpay_subscription,
 )
 from .tax_compliance import ensure_tax_compliance_record
+from .receipt_pdf import build_tax_receipt_pdf
 from .reconciliation import build_settlement_reconciliation
 from .payouts import build_charity_payout_ledger
 from .settlement import SettlementExecutionError, execute_charity_settlement
@@ -1053,6 +1055,105 @@ class DonationReceiptPdfAPIView(APIView):
         response = HttpResponse(buffer.getvalue(), content_type="application/pdf")
         response["Content-Disposition"] = (
             f'attachment; filename="receipt-{donation.transaction_id}.pdf"'
+        )
+        return response
+
+
+class MyTaxReceiptBundleAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, financial_year):
+        parts = financial_year.split("-")
+        try:
+            valid_year = (
+                len(parts) == 2
+                and len(parts[0]) == 4
+                and len(parts[1]) == 2
+                and int(parts[1]) == (int(parts[0]) + 1) % 100
+            )
+        except ValueError:
+            valid_year = False
+        if not valid_year:
+            return Response(
+                {"detail": "financial_year must use the YYYY-YY format."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        donations = (
+            Donation.objects.filter(
+                donor=request.user,
+                status=Donation.DonationStatus.SUCCESS,
+                tax_receipt_number__isnull=False,
+                tax_compliance__financial_year=financial_year,
+            )
+            .select_related(
+                "donor",
+                "charity",
+                "campaign",
+                "campaign__charity",
+                "help_request",
+            )
+            .order_by("donated_at", "id")
+        )
+        if not donations.exists():
+            return Response(
+                {"detail": "No issued tax receipts were found for this financial year."},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        bundle = BytesIO()
+        manifest = StringIO()
+        writer = csv.writer(manifest)
+        writer.writerow(
+            [
+                "Financial Year",
+                "Tax Receipt Number",
+                "Transaction ID",
+                "Donation Date",
+                "Amount",
+                "Receiving Charity",
+            ]
+        )
+        with ZipFile(bundle, "w", compression=ZIP_DEFLATED) as archive:
+            for donation in donations:
+                receipt_number = donation.tax_receipt_number or donation.transaction_id
+                safe_receipt_number = "".join(
+                    character
+                    for character in receipt_number
+                    if character.isalnum() or character in {"-", "_"}
+                )
+                archive.writestr(
+                    f"receipts/{safe_receipt_number}.pdf",
+                    build_tax_receipt_pdf(donation),
+                )
+                writer.writerow(
+                    [
+                        financial_year,
+                        receipt_number,
+                        donation.transaction_id,
+                        (donation.donated_at or donation.created_at).isoformat(),
+                        donation.amount,
+                        donation.receiver_name,
+                    ]
+                )
+            archive.writestr("manifest.csv", manifest.getvalue().encode("utf-8-sig"))
+
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.DONATION_LIST_VIEWED,
+            severity=AuditLog.Severity.MEDIUM,
+            target_model="TaxComplianceRecord",
+            target_display="Donor tax receipt bundle",
+            message="A donor downloaded a financial-year tax receipt bundle.",
+            metadata={
+                "financial_year": financial_year,
+                "receipt_count": donations.count(),
+                "export": "tax_receipt_bundle",
+            },
+        )
+        response = HttpResponse(bundle.getvalue(), content_type="application/zip")
+        response["Content-Disposition"] = (
+            f'attachment; filename="hopeledger-tax-receipts-{financial_year}.zip"'
         )
         return response
 

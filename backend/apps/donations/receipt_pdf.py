@@ -7,6 +7,8 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from .tax_compliance import receiving_charity_for_donation
+
 
 def build_tax_receipt_pdf(donation):
     """Render the tax receipt attachment for an eligible completed donation."""
@@ -20,7 +22,7 @@ def build_tax_receipt_pdf(donation):
         bottomMargin=20 * mm,
     )
     styles = getSampleStyleSheet()
-    charity = getattr(donation, "charity", None)
+    charity = receiving_charity_for_donation(donation)
     charity_name = charity.organization_name if charity else donation.receiver_name
     approval_number = charity.tax_approval_number if charity else ""
     eligibility = "Eligible - 80G approval recorded" if charity and charity.is_80g_eligible else "Not confirmed"
