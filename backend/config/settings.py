@@ -361,6 +361,7 @@ EMAIL_VERIFICATION_REQUIRED = env_bool(
     "EMAIL_VERIFICATION_REQUIRED",
     default=not DEBUG,
 )
+DONOR_2FA_ENABLED = env_bool("DONOR_2FA_ENABLED", default=True)
 DEFAULT_FROM_EMAIL = config("DEFAULT_FROM_EMAIL", default="no-reply@hopeledger.local")
 EMAIL_BACKEND = config(
     "EMAIL_BACKEND",

@@ -20,7 +20,7 @@ from django.db import transaction
 from django.db.models import Q
 from rest_framework import serializers
 
-from .models import User, generate_charity_registration_number
+from .models import User, UserMFAChallenge, generate_charity_registration_number
 
 
 class RegisterSerializer(serializers.ModelSerializer):
@@ -371,6 +371,25 @@ class AdminMFARequestSerializer(serializers.Serializer):
 
 class AdminMFAVerifySerializer(serializers.Serializer):
     code = serializers.RegexField(regex=r"^\d{6}$")
+
+
+class UserTwoFactorRequestSerializer(serializers.Serializer):
+    purpose = serializers.ChoiceField(
+        choices=(
+            UserMFAChallenge.Purpose.ENABLE,
+            UserMFAChallenge.Purpose.DISABLE,
+        )
+    )
+
+
+class UserTwoFactorVerifySerializer(serializers.Serializer):
+    challenge_token = serializers.CharField(min_length=20, max_length=128)
+    code = serializers.RegexField(regex=r"^\d{6}$")
+    current_password = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        write_only=True,
+    )
 
 
 class UserProfileSerializer(serializers.ModelSerializer):

@@ -36,6 +36,8 @@ from .models import (
     DataRightsRequest,
     LegalDocument,
     PhoneVerificationCode,
+    UserMFAChallenge,
+    UserTwoFactorSettings,
     User,
 )
 from .retention import build_retention_report, run_retention_cleanup
@@ -49,6 +51,8 @@ from .serializers import (
     RegisterSerializer,
     AdminMFARequestSerializer,
     AdminMFAVerifySerializer,
+    UserTwoFactorRequestSerializer,
+    UserTwoFactorVerifySerializer,
     EmailVerificationConfirmSerializer,
     EmailVerificationRequestSerializer,
     SuperAdminUserDetailSerializer,
@@ -98,6 +102,25 @@ def send_email_verification(user):
 def revoke_user_refresh_tokens(user):
     for outstanding_token in OutstandingToken.objects.filter(user=user):
         BlacklistedToken.objects.get_or_create(token=outstanding_token)
+
+
+def issue_user_mfa_challenge(user, purpose):
+    now = timezone.now()
+    UserMFAChallenge.objects.filter(
+        user=user,
+        purpose=purpose,
+        verified_at__isnull=True,
+    ).update(expires_at=now)
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    raw_token = secrets.token_urlsafe(32)
+    challenge = UserMFAChallenge.objects.create(
+        user=user,
+        purpose=purpose,
+        challenge_token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+        code_hash=make_password(code),
+        expires_at=now + timedelta(minutes=10),
+    )
+    return challenge, raw_token, code
 
 
 class RegisterAPIView(generics.CreateAPIView):
@@ -238,6 +261,49 @@ class LoginAPIView(generics.GenericAPIView):
             raise
 
         user = serializer.validated_data["user"]
+
+        two_factor = UserTwoFactorSettings.objects.filter(
+            user=user,
+            enabled=True,
+        ).first()
+        if settings.DONOR_2FA_ENABLED and user.role == User.UserRole.NORMAL_USER and two_factor:
+            try:
+                _challenge, raw_token, code = issue_user_mfa_challenge(
+                    user,
+                    UserMFAChallenge.Purpose.LOGIN,
+                )
+                send_mail(
+                    subject="HopeLedger sign-in verification code",
+                    message=(
+                        "Your HopeLedger sign-in verification code is "
+                        f"{code}. It expires in 10 minutes."
+                    ),
+                    from_email=settings.DEFAULT_FROM_EMAIL,
+                    recipient_list=[user.email],
+                    fail_silently=False,
+                )
+            except Exception:
+                UserMFAChallenge.objects.filter(
+                    user=user,
+                    purpose=UserMFAChallenge.Purpose.LOGIN,
+                    verified_at__isnull=True,
+                ).update(expires_at=timezone.now())
+                return Response(
+                    {"detail": "The two-factor verification code could not be delivered."},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+            response = {
+                "message": "Two-factor verification is required.",
+                "requires_two_factor": True,
+                "challenge_token": raw_token,
+                "expires_in": 600,
+                "user": UserProfileSerializer(user).data,
+            }
+            if settings.DEBUG:
+                response["debug_code"] = code
+            return Response(response, status=status.HTTP_200_OK)
+
         tokens = get_tokens_for_user(user)
 
         create_audit_log(
@@ -254,6 +320,178 @@ class LoginAPIView(generics.GenericAPIView):
                 "message": "Login successful.",
                 "user": UserProfileSerializer(user).data,
                 "tokens": tokens,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class UserTwoFactorStatusAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        settings_record = UserTwoFactorSettings.objects.filter(user=request.user).first()
+        return Response(
+            {
+                "enabled": bool(settings_record and settings_record.enabled),
+                "method": settings_record.method if settings_record else None,
+                "enabled_at": settings_record.enabled_at if settings_record else None,
+                "supported_methods": [UserTwoFactorSettings.Method.EMAIL_OTP],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class UserTwoFactorRequestAPIView(generics.GenericAPIView):
+    serializer_class = UserTwoFactorRequestSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "otp"
+
+    def post(self, request):
+        if request.user.role != User.UserRole.NORMAL_USER:
+            raise serializers.ValidationError(
+                {"detail": "Donor two-factor authentication is only available to normal users."}
+            )
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        purpose = serializer.validated_data["purpose"]
+        settings_record = UserTwoFactorSettings.objects.filter(user=request.user).first()
+        enabled = bool(settings_record and settings_record.enabled)
+        if purpose == UserMFAChallenge.Purpose.ENABLE and enabled:
+            raise serializers.ValidationError({"purpose": "Two-factor authentication is already enabled."})
+        if purpose == UserMFAChallenge.Purpose.DISABLE and not enabled:
+            raise serializers.ValidationError({"purpose": "Two-factor authentication is already disabled."})
+
+        recent = UserMFAChallenge.objects.filter(
+            user=request.user,
+            purpose=purpose,
+            created_at__gt=timezone.now() - timedelta(seconds=60),
+        ).first()
+        if recent:
+            retry_after = max(
+                1,
+                60 - int((timezone.now() - recent.created_at).total_seconds()),
+            )
+            return Response(
+                {"message": "Please wait before requesting another code.", "retry_after": retry_after},
+                status=status.HTTP_429_TOO_MANY_REQUESTS,
+            )
+
+        challenge, raw_token, code = issue_user_mfa_challenge(request.user, purpose)
+        try:
+            send_mail(
+                subject="HopeLedger two-factor authentication code",
+                message=(
+                    "Your HopeLedger two-factor authentication code is "
+                    f"{code}. It expires in 10 minutes."
+                ),
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[request.user.email],
+                fail_silently=False,
+            )
+        except Exception:
+            challenge.delete()
+            return Response(
+                {"detail": "The two-factor verification code could not be delivered."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        response = {
+            "message": "A two-factor verification code has been sent.",
+            "challenge_token": raw_token,
+            "expires_in": 600,
+            "purpose": purpose,
+        }
+        if settings.DEBUG:
+            response["debug_code"] = code
+        return Response(response, status=status.HTTP_200_OK)
+
+
+class UserTwoFactorVerifyAPIView(generics.GenericAPIView):
+    serializer_class = UserTwoFactorVerifySerializer
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "otp"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        token_hash = hashlib.sha256(
+            serializer.validated_data["challenge_token"].encode("utf-8")
+        ).hexdigest()
+        challenge = UserMFAChallenge.objects.select_related("user").filter(
+            challenge_token_hash=token_hash,
+            verified_at__isnull=True,
+        ).first()
+        if not challenge or challenge.expires_at <= timezone.now() or challenge.attempts >= 5:
+            raise serializers.ValidationError({"code": "This two-factor code is expired or invalid."})
+
+        if challenge.purpose != UserMFAChallenge.Purpose.LOGIN:
+            if not request.user.is_authenticated or request.user != challenge.user:
+                return Response(
+                    {"detail": "You must be signed in to change two-factor settings."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
+            if (
+                challenge.purpose == UserMFAChallenge.Purpose.DISABLE
+                and not request.user.check_password(serializer.validated_data.get("current_password", ""))
+            ):
+                raise serializers.ValidationError({"current_password": "Your current password is incorrect."})
+
+        if not check_password(serializer.validated_data["code"], challenge.code_hash):
+            challenge.attempts += 1
+            challenge.save(update_fields=["attempts"])
+            raise serializers.ValidationError({"code": "The two-factor code is incorrect."})
+
+        now = timezone.now()
+        challenge.verified_at = now
+        challenge.save(update_fields=["verified_at"])
+        settings_record, _created = UserTwoFactorSettings.objects.get_or_create(
+            user=challenge.user,
+            defaults={"method": UserTwoFactorSettings.Method.EMAIL_OTP},
+        )
+
+        if challenge.purpose == UserMFAChallenge.Purpose.LOGIN:
+            if not settings_record.enabled:
+                raise serializers.ValidationError({"code": "Two-factor authentication is not enabled."})
+            settings_record.last_used_at = now
+            settings_record.save(update_fields=["last_used_at"])
+            tokens = get_tokens_for_user(challenge.user)
+            create_audit_log(
+                request=request,
+                actor=challenge.user,
+                action_type=AuditLog.ActionType.LOGIN,
+                severity=AuditLog.Severity.LOW,
+                message=f"User {challenge.user.email} completed two-factor login.",
+                metadata={"user_id": challenge.user.id, "login_method": "email_or_username_plus_2fa"},
+            )
+            return Response(
+                {
+                    "message": "Login successful.",
+                    "user": UserProfileSerializer(challenge.user).data,
+                    "tokens": tokens,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        settings_record.enabled = challenge.purpose == UserMFAChallenge.Purpose.ENABLE
+        settings_record.enabled_at = now if settings_record.enabled else None
+        settings_record.save(update_fields=["enabled", "enabled_at"])
+        create_audit_log(
+            request=request,
+            actor=challenge.user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=(
+                "Donor two-factor authentication was enabled."
+                if settings_record.enabled
+                else "Donor two-factor authentication was disabled."
+            ),
+            metadata={"event": "DONOR_2FA_UPDATED", "enabled": settings_record.enabled},
+        )
+        return Response(
+            {
+                "message": "Two-factor authentication settings updated.",
+                "enabled": settings_record.enabled,
+                "method": settings_record.method,
             },
             status=status.HTTP_200_OK,
         )

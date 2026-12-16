@@ -295,3 +295,52 @@ class AdminStepUpToken(models.Model):
     class Meta:
         ordering = ["-created_at"]
         indexes = [models.Index(fields=["user", "expires_at"])]
+
+
+class UserTwoFactorSettings(models.Model):
+    class Method(models.TextChoices):
+        EMAIL_OTP = "EMAIL_OTP", "Email one-time code"
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="two_factor_settings",
+    )
+    method = models.CharField(
+        max_length=20,
+        choices=Method.choices,
+        default=Method.EMAIL_OTP,
+    )
+    enabled = models.BooleanField(default=False, db_index=True)
+    enabled_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"2FA for {self.user.email}: {'enabled' if self.enabled else 'disabled'}"
+
+
+class UserMFAChallenge(models.Model):
+    class Purpose(models.TextChoices):
+        LOGIN = "LOGIN", "Login"
+        ENABLE = "ENABLE", "Enable two-factor authentication"
+        DISABLE = "DISABLE", "Disable two-factor authentication"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="user_mfa_challenges",
+    )
+    purpose = models.CharField(max_length=20, choices=Purpose.choices, db_index=True)
+    challenge_token_hash = models.CharField(max_length=64, unique=True)
+    code_hash = models.CharField(max_length=128)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "purpose", "created_at"]),
+            models.Index(fields=["user", "expires_at"]),
+        ]
