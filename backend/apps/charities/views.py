@@ -1736,6 +1736,172 @@ class CampaignImpactAttachmentDownloadAPIView(APIView):
         return response
 
 
+class BeneficiaryConsentTimelineExportAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, campaign_id):
+        campaign = generics.get_object_or_404(
+            CharityCampaign.objects.select_related("charity", "charity__user"),
+            pk=campaign_id,
+        )
+        is_owner = campaign.charity.user_id == request.user.id
+        is_reviewer = request.user.role in {
+            User.UserRole.SUPERADMIN,
+            User.UserRole.VERIFICATION_OFFICER,
+        }
+        if not is_owner and not is_reviewer:
+            return Response(
+                {"detail": "Only the charity owner or an authorized reviewer can export consent history."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        attachments = list(
+            CampaignImpactAttachment.objects.filter(
+                impact_update__campaign=campaign,
+            )
+            .select_related("impact_update", "uploaded_by")
+            .prefetch_related("takedown_requests__requested_by", "takedown_requests__reviewed_by")
+        )
+        attachment_ids = [str(attachment.id) for attachment in attachments]
+        takedown_ids = [
+            str(takedown.id)
+            for attachment in attachments
+            for takedown in attachment.takedown_requests.all()
+        ]
+        audit_logs = AuditLog.objects.filter(
+            target_model__in=["CampaignImpactAttachment", "MediaTakedownRequest"],
+            target_id__in=[*attachment_ids, *takedown_ids],
+        ).select_related("actor")
+
+        events = []
+        for attachment in attachments:
+            base = {
+                "campaign_id": campaign.id,
+                "campaign_title": campaign.title,
+                "impact_update_id": attachment.impact_update_id,
+                "impact_update_title": attachment.impact_update.title,
+                "attachment_id": attachment.id,
+                "attachment_type": attachment.attachment_type,
+                "consent_status": attachment.consent_status,
+                "consent_reference": attachment.consent_reference,
+                "is_public": attachment.is_public,
+                "takedown_status": "",
+                "review_note": "",
+            }
+            events.append(
+                {
+                    **base,
+                    "occurred_at": attachment.created_at,
+                    "event_type": "CONSENT_RECORDED",
+                    "actor_email": attachment.uploaded_by.email if attachment.uploaded_by else "",
+                    "audit_message": "Beneficiary media consent state was recorded with the attachment.",
+                }
+            )
+            for takedown in attachment.takedown_requests.all():
+                request_actor = takedown.requested_by.email if takedown.requested_by else takedown.requester_email
+                events.append(
+                    {
+                        **base,
+                        "occurred_at": takedown.created_at,
+                        "event_type": "TAKEDOWN_REQUESTED",
+                        "actor_email": request_actor,
+                        "takedown_status": takedown.status,
+                        "review_note": takedown.reviewer_note,
+                        "audit_message": takedown.reason,
+                    }
+                )
+                if takedown.reviewed_at:
+                    events.append(
+                        {
+                            **base,
+                            "occurred_at": takedown.reviewed_at,
+                            "event_type": "TAKEDOWN_REVIEWED",
+                            "actor_email": takedown.reviewed_by.email if takedown.reviewed_by else "",
+                            "consent_status": attachment.consent_status,
+                            "is_public": attachment.is_public,
+                            "takedown_status": takedown.status,
+                            "review_note": takedown.reviewer_note,
+                            "audit_message": "Media takedown request was reviewed.",
+                        }
+                    )
+
+        for audit in audit_logs:
+            events.append(
+                {
+                    "campaign_id": campaign.id,
+                    "campaign_title": campaign.title,
+                    "impact_update_id": "",
+                    "impact_update_title": "",
+                    "attachment_id": audit.metadata.get("attachment_id", ""),
+                    "attachment_type": "",
+                    "consent_status": "",
+                    "consent_reference": "",
+                    "is_public": "",
+                    "occurred_at": audit.created_at,
+                    "event_type": "AUDIT_LOG",
+                    "actor_email": audit.actor.email if audit.actor else "",
+                    "takedown_status": audit.metadata.get("status", ""),
+                    "review_note": "",
+                    "audit_message": audit.message,
+                }
+            )
+
+        events.sort(key=lambda event: event["occurred_at"])
+        response = HttpResponse(content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = (
+            f'attachment; filename="beneficiary-consent-timeline-campaign-{campaign.id}.csv"'
+        )
+        writer = csv.writer(response)
+        writer.writerow(
+            [
+                "Occurred At",
+                "Event Type",
+                "Campaign ID",
+                "Campaign Title",
+                "Impact Update ID",
+                "Impact Update Title",
+                "Attachment ID",
+                "Attachment Type",
+                "Consent Status",
+                "Consent Reference",
+                "Is Public",
+                "Takedown Status",
+                "Actor Email",
+                "Review Note",
+                "Audit Message",
+            ]
+        )
+        for event in events:
+            writer.writerow(
+                [
+                    event["occurred_at"].isoformat(),
+                    event["event_type"],
+                    event["campaign_id"],
+                    event["campaign_title"],
+                    event["impact_update_id"],
+                    event["impact_update_title"],
+                    event["attachment_id"],
+                    event["attachment_type"],
+                    event["consent_status"],
+                    event["consent_reference"],
+                    event["is_public"],
+                    event["takedown_status"],
+                    event["actor_email"],
+                    event["review_note"],
+                    event["audit_message"],
+                ]
+            )
+        create_audit_log(
+            request=request,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            target=campaign,
+            message=f"Beneficiary consent timeline exported for campaign '{campaign.title}'.",
+            metadata={"campaign_id": campaign.id, "event_count": len(events), "export": "consent_timeline"},
+        )
+        return response
+
+
 class PublicMediaTakedownRequestAPIView(APIView):
     permission_classes = [permissions.AllowAny]
     throttle_scope = "support"

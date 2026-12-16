@@ -31,6 +31,7 @@ from .views import (
     CharityPayoutAccountChangeReviewAPIView,
     CampaignImpactAttachmentCreateAPIView,
     CampaignImpactAttachmentDownloadAPIView,
+    BeneficiaryConsentTimelineExportAPIView,
     PublicMediaTakedownRequestAPIView,
     CampaignImpactUpdateDetailAPIView,
     CampaignImpactUpdateListCreateAPIView,
@@ -109,6 +110,11 @@ urlpatterns = [
         "impact-attachments/<int:pk>/download/",
         CampaignImpactAttachmentDownloadAPIView.as_view(),
         name="campaign_impact_attachment_download",
+    ),
+    path(
+        "campaigns/<int:campaign_id>/consent-timeline.csv",
+        BeneficiaryConsentTimelineExportAPIView.as_view(),
+        name="beneficiary_consent_timeline_export",
     ),
     path(
         "impact-attachments/<int:pk>/takedown/",
