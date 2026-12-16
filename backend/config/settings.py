@@ -1,5 +1,6 @@
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import urlparse
 
 from decouple import Csv, config
 from django.core.exceptions import ImproperlyConfigured
@@ -356,6 +357,26 @@ CORS_ALLOW_CREDENTIALS = False
 FRONTEND_BASE_URL = config(
     "FRONTEND_BASE_URL",
     default="http://localhost:5173" if DEBUG else "",
+)
+_webauthn_frontend_url = urlparse(FRONTEND_BASE_URL)
+WEBAUTHN_ENABLED = env_bool("WEBAUTHN_ENABLED", default=True)
+WEBAUTHN_RP_ID = config(
+    "WEBAUTHN_RP_ID",
+    default=_webauthn_frontend_url.hostname or "localhost",
+)
+WEBAUTHN_RP_NAME = config("WEBAUTHN_RP_NAME", default="HopeLedger")
+WEBAUTHN_ORIGIN = config(
+    "WEBAUTHN_ORIGIN",
+    default=(
+        f"{_webauthn_frontend_url.scheme}://{_webauthn_frontend_url.netloc}"
+        if _webauthn_frontend_url.scheme and _webauthn_frontend_url.netloc
+        else "http://localhost:5173"
+    ),
+)
+WEBAUTHN_TIMEOUT_MS = config("WEBAUTHN_TIMEOUT_MS", default=60000, cast=int)
+WEBAUTHN_USER_VERIFICATION_REQUIRED = env_bool(
+    "WEBAUTHN_USER_VERIFICATION_REQUIRED",
+    default=True,
 )
 EMAIL_VERIFICATION_REQUIRED = env_bool(
     "EMAIL_VERIFICATION_REQUIRED",

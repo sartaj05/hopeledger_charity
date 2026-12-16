@@ -392,6 +392,33 @@ class UserTwoFactorVerifySerializer(serializers.Serializer):
     )
 
 
+class WebAuthnRegistrationOptionsSerializer(serializers.Serializer):
+    device_name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=120,
+    )
+
+
+class WebAuthnRegistrationVerifySerializer(serializers.Serializer):
+    ceremony_token = serializers.CharField(min_length=20, max_length=128)
+    credential = serializers.JSONField()
+    device_name = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=120,
+    )
+
+
+class WebAuthnAuthenticationOptionsSerializer(serializers.Serializer):
+    login = serializers.CharField(max_length=254)
+
+
+class WebAuthnAuthenticationVerifySerializer(serializers.Serializer):
+    ceremony_token = serializers.CharField(min_length=20, max_length=128)
+    credential = serializers.JSONField()
+
+
 class UserProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User

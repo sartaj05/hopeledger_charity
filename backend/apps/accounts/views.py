@@ -39,6 +39,7 @@ from .models import (
     UserMFAChallenge,
     UserTwoFactorSettings,
     User,
+    WebAuthnCredential,
 )
 from .retention import build_retention_report, run_retention_cleanup
 from .serializers import (
@@ -53,6 +54,10 @@ from .serializers import (
     AdminMFAVerifySerializer,
     UserTwoFactorRequestSerializer,
     UserTwoFactorVerifySerializer,
+    WebAuthnAuthenticationOptionsSerializer,
+    WebAuthnAuthenticationVerifySerializer,
+    WebAuthnRegistrationOptionsSerializer,
+    WebAuthnRegistrationVerifySerializer,
     EmailVerificationConfirmSerializer,
     EmailVerificationRequestSerializer,
     SuperAdminUserDetailSerializer,
@@ -62,6 +67,12 @@ from .serializers import (
     DataRightsRequestSerializer,
     LegalDocumentSerializer,
     UserProfileSerializer,
+)
+from .webauthn import (
+    authentication_options,
+    registration_options,
+    verify_authentication,
+    verify_registration,
 )
 
 
@@ -492,6 +503,177 @@ class UserTwoFactorVerifyAPIView(generics.GenericAPIView):
                 "message": "Two-factor authentication settings updated.",
                 "enabled": settings_record.enabled,
                 "method": settings_record.method,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class WebAuthnCredentialListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        credentials = WebAuthnCredential.objects.filter(
+            user=request.user,
+            revoked_at__isnull=True,
+        )
+        return Response(
+            {
+                "enabled": credentials.exists(),
+                "credentials": [
+                    {
+                        "id": credential.credential_id,
+                        "device_name": credential.device_name,
+                        "created_at": credential.created_at,
+                        "last_used_at": credential.last_used_at,
+                    }
+                    for credential in credentials
+                ],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class WebAuthnRegistrationOptionsAPIView(generics.GenericAPIView):
+    serializer_class = WebAuthnRegistrationOptionsSerializer
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            payload = registration_options(request.user)
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        payload["device_name"] = serializer.validated_data.get("device_name", "").strip()
+        return Response(payload, status=status.HTTP_200_OK)
+
+
+class WebAuthnRegistrationVerifyAPIView(generics.GenericAPIView):
+    serializer_class = WebAuthnRegistrationVerifySerializer
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            credential = verify_registration(
+                ceremony_token=serializer.validated_data["ceremony_token"],
+                credential_data=serializer.validated_data["credential"],
+                user=request.user,
+                device_name=serializer.validated_data.get("device_name", ""),
+            )
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except ValueError as exc:
+            raise serializers.ValidationError({"credential": str(exc)}) from exc
+
+        create_audit_log(
+            request=request,
+            actor=request.user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"User {request.user.email} registered a passkey.",
+            metadata={"event": "PASSKEY_REGISTERED", "credential_id": credential.credential_id},
+        )
+        return Response(
+            {
+                "message": "Passkey registered successfully.",
+                "credential": {
+                    "id": credential.credential_id,
+                    "device_name": credential.device_name,
+                    "created_at": credential.created_at,
+                },
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class WebAuthnCredentialRevokeAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def delete(self, request, credential_id):
+        credential = WebAuthnCredential.objects.filter(
+            user=request.user,
+            credential_id=credential_id,
+            revoked_at__isnull=True,
+        ).first()
+        if not credential:
+            raise serializers.ValidationError({"credential_id": "Passkey not found."})
+        credential.revoked_at = timezone.now()
+        credential.save(update_fields=["revoked_at", "updated_at"])
+        create_audit_log(
+            request=request,
+            actor=request.user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"User {request.user.email} revoked a passkey.",
+            metadata={"event": "PASSKEY_REVOKED", "credential_id": credential.credential_id},
+        )
+        return Response({"message": "Passkey revoked."}, status=status.HTTP_200_OK)
+
+
+class WebAuthnAuthenticationOptionsAPIView(generics.GenericAPIView):
+    serializer_class = WebAuthnAuthenticationOptionsSerializer
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        identifier = serializer.validated_data["login"].strip()
+        user = User.objects.filter(
+            Q(email__iexact=identifier) | Q(username__iexact=identifier),
+            is_active=True,
+            is_blocked=False,
+        ).first()
+        if not user or not WebAuthnCredential.objects.filter(
+            user=user,
+            revoked_at__isnull=True,
+        ).exists():
+            raise serializers.ValidationError({"login": "No active passkey is enrolled for this account."})
+        try:
+            return Response(authentication_options(user), status=status.HTTP_200_OK)
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+class WebAuthnAuthenticationVerifyAPIView(generics.GenericAPIView):
+    serializer_class = WebAuthnAuthenticationVerifySerializer
+    permission_classes = [permissions.AllowAny]
+    throttle_scope = "auth"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            user, credential = verify_authentication(
+                ceremony_token=serializer.validated_data["ceremony_token"],
+                credential_data=serializer.validated_data["credential"],
+            )
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except ValueError as exc:
+            raise serializers.ValidationError({"credential": str(exc)}) from exc
+
+        create_audit_log(
+            request=request,
+            actor=user,
+            action_type=AuditLog.ActionType.LOGIN,
+            severity=AuditLog.Severity.LOW,
+            message=f"User {user.email} logged in with a passkey.",
+            metadata={
+                "user_id": user.id,
+                "login_method": "passkey",
+                "credential_id": credential.credential_id,
+            },
+        )
+        return Response(
+            {
+                "message": "Passkey login successful.",
+                "user": UserProfileSerializer(user).data,
+                "tokens": get_tokens_for_user(user),
             },
             status=status.HTTP_200_OK,
         )

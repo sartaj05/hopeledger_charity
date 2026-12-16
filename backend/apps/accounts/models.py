@@ -344,3 +344,58 @@ class UserMFAChallenge(models.Model):
             models.Index(fields=["user", "purpose", "created_at"]),
             models.Index(fields=["user", "expires_at"]),
         ]
+
+
+class WebAuthnChallenge(models.Model):
+    class Purpose(models.TextChoices):
+        REGISTRATION = "REGISTRATION", "Passkey registration"
+        AUTHENTICATION = "AUTHENTICATION", "Passkey authentication"
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="webauthn_challenges",
+        null=True,
+        blank=True,
+    )
+    purpose = models.CharField(max_length=20, choices=Purpose.choices, db_index=True)
+    challenge = models.CharField(max_length=128, unique=True)
+    ceremony_token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "purpose", "created_at"]),
+            models.Index(fields=["user", "expires_at"]),
+        ]
+
+
+class WebAuthnCredential(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="webauthn_credentials",
+    )
+    credential_id = models.CharField(max_length=512, unique=True)
+    public_key = models.TextField()
+    sign_count = models.PositiveBigIntegerField(default=0)
+    device_name = models.CharField(max_length=120, blank=True, default="")
+    transports = models.JSONField(default=list, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["user", "revoked_at", "created_at"]),
+            models.Index(fields=["credential_id", "revoked_at"]),
+        ]
+
+    @property
+    def is_active(self):
+        return self.revoked_at is None
