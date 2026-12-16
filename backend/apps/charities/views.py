@@ -78,7 +78,7 @@ from .serializers import (
     CharityRejectionSerializer,
 )
 from .kyc import KYC_DOCUMENTS, build_charity_kyc_status, build_kyc_alert_report
-from datetime import date
+from datetime import date, timedelta
 
 
 def get_user_charity_profile(user):
@@ -111,6 +111,13 @@ class CharityPayoutAccountChangeListCreateAPIView(generics.ListCreateAPIView):
         charity = get_user_charity_profile(self.request.user)
         if not charity:
             raise serializers.ValidationError("A charity profile is required.")
+        if (
+            charity.payout_change_cooldown_until
+            and charity.payout_change_cooldown_until > timezone.now()
+        ):
+            raise serializers.ValidationError(
+                "A payout-account change cooldown is active; try again after it expires."
+            )
         if CharityPayoutAccountChangeRequest.objects.filter(
             charity=charity,
             status=CharityPayoutAccountChangeRequest.Status.PENDING,
@@ -157,7 +164,16 @@ class CharityPayoutAccountChangeReviewAPIView(APIView):
             charity = change_request.charity
             charity.payment_merchant_account_id = change_request.proposed_merchant_account_id
             charity.payment_onboarding_status = CharityOrganization.PaymentOnboardingStatus.PENDING
-            charity.save(update_fields=["payment_merchant_account_id", "payment_onboarding_status", "updated_at"])
+            cooldown_hours = max(0, int(getattr(settings, "PAYOUT_CHANGE_COOLDOWN_HOURS", 24)))
+            charity.payout_change_cooldown_until = now + timedelta(hours=cooldown_hours)
+            charity.save(
+                update_fields=[
+                    "payment_merchant_account_id",
+                    "payment_onboarding_status",
+                    "payout_change_cooldown_until",
+                    "updated_at",
+                ]
+            )
         create_audit_log(
             request=request,
             target=change_request,

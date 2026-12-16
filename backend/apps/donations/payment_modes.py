@@ -1,4 +1,5 @@
 from django.conf import settings
+from django.utils import timezone
 
 
 class PaymentModeError(ValueError):
@@ -163,6 +164,12 @@ def validate_live_payment(payment, *, recurring=False):
                 raise PaymentModeError(
                     "This charity payout bank account has not been verified."
                 )
+
+        cooldown_until = getattr(charity, "payout_change_cooldown_until", None)
+        if cooldown_until and cooldown_until > timezone.now():
+            raise PaymentModeError(
+                "Charity payout settlement is paused during the payout-account change cooldown."
+            )
 
         return charity
 

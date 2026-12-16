@@ -74,6 +74,7 @@ class CharityOrganization(TimeStampedModel):
         db_index=True,
     )
     bank_account_verified_at = models.DateTimeField(blank=True, null=True)
+    payout_change_cooldown_until = models.DateTimeField(blank=True, null=True)
     fcra_status = models.CharField(
         max_length=20,
         choices=FCRAStatus.choices,
