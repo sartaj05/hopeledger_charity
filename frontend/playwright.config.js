@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/global-setup.js",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
@@ -12,16 +13,6 @@ export default defineConfig({
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
-  ...(process.env.E2E_BASE_URL
-    ? {}
-    : {
-        webServer: {
-          command: "npm run preview -- --host 0.0.0.0",
-          url: "http://127.0.0.1:4173",
-          reuseExistingServer: !process.env.CI,
-          timeout: 120000,
-        },
-      }),
   projects: [
     {
       name: "chromium",
