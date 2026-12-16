@@ -20,6 +20,7 @@ from .models import (
     CampaignUpdateSubscription,
     SavedCharity,
     CharityPayoutAccountChangeRequest,
+    CharityBankAccountVerification,
     CampaignFAQ,
     CampaignQuestion,
 )
@@ -90,6 +91,80 @@ class CharityPayoutAccountChangeReviewSerializer(serializers.Serializer):
         if attrs["status"] == CharityPayoutAccountChangeRequest.Status.REJECTED and not attrs.get("review_note", "").strip():
             raise serializers.ValidationError({"review_note": "A rejection note is required."})
         attrs["review_note"] = attrs.get("review_note", "").strip()
+        return attrs
+
+
+class CharityBankAccountVerificationSerializer(serializers.ModelSerializer):
+    charity_name = serializers.CharField(source="charity.organization_name", read_only=True)
+    requested_by_email = serializers.EmailField(source="requested_by.email", read_only=True)
+    reviewed_by_email = serializers.EmailField(source="reviewed_by.email", read_only=True)
+
+    class Meta:
+        model = CharityBankAccountVerification
+        fields = (
+            "id",
+            "charity",
+            "charity_name",
+            "requested_by",
+            "requested_by_email",
+            "account_holder_name",
+            "account_last4",
+            "ifsc_code",
+            "provider_reference",
+            "status",
+            "failure_reason",
+            "reviewed_by",
+            "reviewed_by_email",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+        read_only_fields = (
+            "id",
+            "charity",
+            "charity_name",
+            "requested_by",
+            "requested_by_email",
+            "status",
+            "failure_reason",
+            "reviewed_by",
+            "reviewed_by_email",
+            "reviewed_at",
+            "created_at",
+            "updated_at",
+        )
+
+    def validate_account_last4(self, value):
+        value = value.strip()
+        if len(value) != 4 or not value.isdigit():
+            raise serializers.ValidationError("Account last four must contain exactly four digits.")
+        return value
+
+    def validate_ifsc_code(self, value):
+        value = value.strip().upper()
+        if not re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", value):
+            raise serializers.ValidationError("Enter a valid Indian IFSC code.")
+        return value
+
+
+class CharityBankAccountVerificationReviewSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(
+        choices=(
+            CharityBankAccountVerification.Status.VERIFIED,
+            CharityBankAccountVerification.Status.FAILED,
+        )
+    )
+    failure_reason = serializers.CharField(required=False, allow_blank=True, max_length=1000)
+
+    def validate(self, attrs):
+        attrs["failure_reason"] = attrs.get("failure_reason", "").strip()
+        if (
+            attrs["status"] == CharityBankAccountVerification.Status.FAILED
+            and not attrs["failure_reason"]
+        ):
+            raise serializers.ValidationError(
+                {"failure_reason": "A failure reason is required."}
+            )
         return attrs
 
 
@@ -358,6 +433,8 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "is_blocked",
             "payment_merchant_account_id",
             "payment_onboarding_status",
+            "bank_account_verification_status",
+            "bank_account_verified_at",
             "fcra_status",
             "fcra_registration_number",
             "fcra_prior_permission_reference",
@@ -381,6 +458,8 @@ class CharityOrganizationDetailSerializer(serializers.ModelSerializer):
             "is_blocked",
             "payment_merchant_account_id",
             "payment_onboarding_status",
+            "bank_account_verification_status",
+            "bank_account_verified_at",
             "fcra_status",
             "fcra_registration_number",
             "fcra_prior_permission_reference",

@@ -37,6 +37,7 @@ from .models import (
     CampaignUpdateSubscription,
     CharityOrganization,
     CharityPayoutAccountChangeRequest,
+    CharityBankAccountVerification,
     CharityFinancialStatement,
     CharityVerificationDocument,
     MediaTakedownRequest,
@@ -69,6 +70,8 @@ from .serializers import (
     CharityPaymentOnboardingSerializer,
     CharityPayoutAccountChangeReviewSerializer,
     CharityPayoutAccountChangeSerializer,
+    CharityBankAccountVerificationReviewSerializer,
+    CharityBankAccountVerificationSerializer,
     SavedCharitySerializer,
     CharityVerificationDocumentReviewSerializer,
     CharityVerificationDocumentSerializer,
@@ -170,6 +173,138 @@ class CharityPayoutAccountChangeReviewAPIView(APIView):
         )
         return Response(
             CharityPayoutAccountChangeSerializer(change_request).data,
+            status=status.HTTP_200_OK,
+        )
+
+
+class CharityBankAccountVerificationListCreateAPIView(generics.ListCreateAPIView):
+    serializer_class = CharityBankAccountVerificationSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = CharityBankAccountVerification.objects.select_related(
+            "charity", "requested_by", "reviewed_by"
+        )
+        if self.request.user.role == User.UserRole.CHARITY:
+            return queryset.filter(charity__user=self.request.user)
+        if self.request.user.role in {
+            User.UserRole.SUPERADMIN,
+            User.UserRole.VERIFICATION_OFFICER,
+        }:
+            return queryset
+        return queryset.none()
+
+    def perform_create(self, serializer):
+        if self.request.user.role != User.UserRole.CHARITY:
+            raise serializers.ValidationError(
+                "Only charity users can submit a bank-account verification."
+            )
+        charity = get_user_charity_profile(self.request.user)
+        if not charity:
+            raise serializers.ValidationError("A charity profile is required.")
+        if CharityBankAccountVerification.objects.filter(
+            charity=charity,
+            status=CharityBankAccountVerification.Status.PENDING,
+        ).exists():
+            raise serializers.ValidationError(
+                "A bank-account verification is already pending review."
+            )
+        verification = serializer.save(
+            charity=charity,
+            requested_by=self.request.user,
+            status=CharityBankAccountVerification.Status.PENDING,
+        )
+        charity.bank_account_verification_status = (
+            CharityOrganization.BankAccountVerificationStatus.PENDING
+        )
+        charity.bank_account_verified_at = None
+        charity.save(
+            update_fields=[
+                "bank_account_verification_status",
+                "bank_account_verified_at",
+                "updated_at",
+            ]
+        )
+        create_audit_log(
+            request=self.request,
+            actor=self.request.user,
+            target=verification,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_UPDATED,
+            severity=AuditLog.Severity.MEDIUM,
+            message=f"Charity {charity.organization_name} submitted bank-account verification.",
+            metadata={"event": "BANK_ACCOUNT_VERIFICATION_SUBMITTED", "charity_id": charity.id},
+        )
+
+
+class CharityBankAccountVerificationReviewAPIView(APIView):
+    def get_permissions(self):
+        return [
+            permissions.IsAuthenticated(),
+            IsVerificationOfficerOrSuperAdmin(),
+            IsAdminStepUp(),
+        ]
+
+    def post(self, request, pk):
+        verification = generics.get_object_or_404(
+            CharityBankAccountVerification.objects.select_related("charity"),
+            pk=pk,
+        )
+        if verification.status != CharityBankAccountVerification.Status.PENDING:
+            return Response(
+                {"detail": "This bank-account verification has already been reviewed."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        serializer = CharityBankAccountVerificationReviewSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        decision = serializer.validated_data["status"]
+        now = timezone.now()
+        verification.status = decision
+        verification.reviewed_by = request.user
+        verification.reviewed_at = now
+        verification.failure_reason = serializer.validated_data["failure_reason"]
+        verification.save(
+            update_fields=[
+                "status",
+                "reviewed_by",
+                "reviewed_at",
+                "failure_reason",
+                "updated_at",
+            ]
+        )
+        charity = verification.charity
+        if decision == CharityBankAccountVerification.Status.VERIFIED:
+            charity.bank_account_verification_status = (
+                CharityOrganization.BankAccountVerificationStatus.VERIFIED
+            )
+            charity.bank_account_verified_at = now
+        else:
+            charity.bank_account_verification_status = (
+                CharityOrganization.BankAccountVerificationStatus.FAILED
+            )
+            charity.bank_account_verified_at = None
+        charity.save(
+            update_fields=[
+                "bank_account_verification_status",
+                "bank_account_verified_at",
+                "updated_at",
+            ]
+        )
+        create_audit_log(
+            request=request,
+            actor=request.user,
+            target=verification,
+            action_type=AuditLog.ActionType.CHARITY_PROFILE_UPDATED,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Bank-account verification {decision.lower()} for {charity.organization_name}.",
+            metadata={
+                "event": "BANK_ACCOUNT_VERIFICATION_REVIEWED",
+                "charity_id": charity.id,
+                "verification_id": verification.id,
+                "status": decision,
+            },
+        )
+        return Response(
+            CharityBankAccountVerificationSerializer(verification).data,
             status=status.HTTP_200_OK,
         )
 

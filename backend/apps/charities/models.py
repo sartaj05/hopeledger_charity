@@ -24,6 +24,13 @@ class CharityOrganization(TimeStampedModel):
         PRIOR_PERMISSION = "PRIOR_PERMISSION", "Prior permission"
         SUSPENDED = "SUSPENDED", "Suspended"
 
+    class BankAccountVerificationStatus(models.TextChoices):
+        NOT_SUBMITTED = "NOT_SUBMITTED", "Not submitted"
+        PENDING = "PENDING", "Pending verification"
+        VERIFIED = "VERIFIED", "Verified"
+        FAILED = "FAILED", "Verification failed"
+        SUSPENDED = "SUSPENDED", "Suspended"
+
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -60,6 +67,13 @@ class CharityOrganization(TimeStampedModel):
         default=PaymentOnboardingStatus.NOT_STARTED,
         db_index=True,
     )
+    bank_account_verification_status = models.CharField(
+        max_length=20,
+        choices=BankAccountVerificationStatus.choices,
+        default=BankAccountVerificationStatus.NOT_SUBMITTED,
+        db_index=True,
+    )
+    bank_account_verified_at = models.DateTimeField(blank=True, null=True)
     fcra_status = models.CharField(
         max_length=20,
         choices=FCRAStatus.choices,
@@ -212,6 +226,51 @@ class CharityPayoutAccountChangeRequest(TimeStampedModel):
 
     def __str__(self):
         return f"Payout account change for {self.charity.organization_name} ({self.status})"
+
+
+class CharityBankAccountVerification(TimeStampedModel):
+    class Status(models.TextChoices):
+        PENDING = "PENDING", "Pending verification"
+        VERIFIED = "VERIFIED", "Verified"
+        FAILED = "FAILED", "Verification failed"
+
+    charity = models.ForeignKey(
+        CharityOrganization,
+        on_delete=models.CASCADE,
+        related_name="bank_account_verifications",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="requested_bank_account_verifications",
+        null=True,
+    )
+    account_holder_name = models.CharField(max_length=255)
+    account_last4 = models.CharField(max_length=4)
+    ifsc_code = models.CharField(max_length=11)
+    provider_reference = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    failure_reason = models.TextField(blank=True, default="")
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        related_name="reviewed_bank_account_verifications",
+        null=True,
+        blank=True,
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["charity", "status", "created_at"]),
+            models.Index(fields=["status", "created_at"]),
+        ]
 
 
 class SavedCharity(TimeStampedModel):

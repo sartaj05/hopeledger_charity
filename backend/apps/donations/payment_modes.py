@@ -153,6 +153,17 @@ def validate_live_payment(payment, *, recurring=False):
                     "This charity is not onboarded for merchant settlement yet."
                 )
 
+        if getattr(settings, "PAYMENT_BANK_VERIFICATION_REQUIRED", True):
+            verified_status = getattr(
+                charity.BankAccountVerificationStatus,
+                "VERIFIED",
+                "VERIFIED",
+            )
+            if getattr(charity, "bank_account_verification_status", "") != verified_status:
+                raise PaymentModeError(
+                    "This charity payout bank account has not been verified."
+                )
+
         return charity
 
     if mode == getattr(
