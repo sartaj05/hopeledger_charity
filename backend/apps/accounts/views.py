@@ -40,6 +40,7 @@ from .models import (
     UserTwoFactorSettings,
     User,
     WebAuthnCredential,
+    WebAuthnChallenge,
     UserBackupCode,
     UserSession,
     AccountRecoveryRequest,
@@ -1309,6 +1310,167 @@ class AdminMFAVerifyAPIView(generics.GenericAPIView):
         return Response(
             {
                 "message": "Admin verification succeeded.",
+                "step_up_token": raw_token,
+                "expires_in": 900,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class AdminHardwareKeyListAPIView(APIView):
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+
+    def get(self, request):
+        credentials = WebAuthnCredential.objects.filter(
+            user=request.user,
+            is_hardware_key=True,
+            revoked_at__isnull=True,
+        )
+        return Response(
+            {
+                "enabled": credentials.exists(),
+                "credentials": [
+                    {
+                        "id": credential.credential_id,
+                        "device_name": credential.device_name,
+                        "created_at": credential.created_at,
+                        "last_used_at": credential.last_used_at,
+                    }
+                    for credential in credentials
+                ],
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class AdminHardwareKeyRegistrationOptionsAPIView(generics.GenericAPIView):
+    serializer_class = WebAuthnRegistrationOptionsSerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    throttle_scope = "admin_mfa"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            payload = registration_options(
+                request.user,
+                purpose=WebAuthnChallenge.Purpose.ADMIN_REGISTRATION,
+                hardware_key=True,
+            )
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        payload["device_name"] = serializer.validated_data.get("device_name", "").strip()
+        return Response(payload, status=status.HTTP_200_OK)
+
+
+class AdminHardwareKeyRegistrationVerifyAPIView(generics.GenericAPIView):
+    serializer_class = WebAuthnRegistrationVerifySerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    throttle_scope = "admin_mfa"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            credential = verify_registration(
+                ceremony_token=serializer.validated_data["ceremony_token"],
+                credential_data=serializer.validated_data["credential"],
+                user=request.user,
+                device_name=serializer.validated_data.get("device_name", ""),
+                purpose=WebAuthnChallenge.Purpose.ADMIN_REGISTRATION,
+                hardware_key=True,
+            )
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except ValueError as exc:
+            raise serializers.ValidationError({"credential": str(exc)}) from exc
+        create_audit_log(
+            request=request,
+            actor=request.user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message=f"Admin {request.user.email} registered a hardware security key.",
+            metadata={"event": "ADMIN_HARDWARE_KEY_REGISTERED", "credential_id": credential.credential_id},
+        )
+        return Response(
+            {
+                "message": "Hardware security key registered successfully.",
+                "credential": {
+                    "id": credential.credential_id,
+                    "device_name": credential.device_name,
+                    "created_at": credential.created_at,
+                },
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AdminHardwareKeyStepUpOptionsAPIView(generics.GenericAPIView):
+    serializer_class = WebAuthnAuthenticationOptionsSerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    throttle_scope = "admin_mfa"
+
+    def post(self, request):
+        if not WebAuthnCredential.objects.filter(
+            user=request.user,
+            is_hardware_key=True,
+            revoked_at__isnull=True,
+        ).exists():
+            raise serializers.ValidationError(
+                {"detail": "Register a hardware security key before requesting step-up authentication."}
+            )
+        try:
+            return Response(
+                authentication_options(
+                    request.user,
+                    purpose=WebAuthnChallenge.Purpose.ADMIN_AUTHENTICATION,
+                    hardware_key=True,
+                ),
+                status=status.HTTP_200_OK,
+            )
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+class AdminHardwareKeyStepUpVerifyAPIView(generics.GenericAPIView):
+    serializer_class = WebAuthnAuthenticationVerifySerializer
+    permission_classes = [permissions.IsAuthenticated, IsVerificationOfficerOrSuperAdmin]
+    throttle_scope = "admin_mfa"
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            user, credential = verify_authentication(
+                ceremony_token=serializer.validated_data["ceremony_token"],
+                credential_data=serializer.validated_data["credential"],
+                purpose=WebAuthnChallenge.Purpose.ADMIN_AUTHENTICATION,
+                hardware_key=True,
+            )
+        except RuntimeError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except ValueError as exc:
+            raise serializers.ValidationError({"credential": str(exc)}) from exc
+
+        now = timezone.now()
+        raw_token = secrets.token_urlsafe(32)
+        AdminStepUpToken.objects.create(
+            user=user,
+            method=AdminStepUpToken.Method.HARDWARE_KEY,
+            token_hash=hashlib.sha256(raw_token.encode("utf-8")).hexdigest(),
+            expires_at=now + timedelta(minutes=15),
+        )
+        create_audit_log(
+            request=request,
+            actor=user,
+            action_type=AuditLog.ActionType.OTHER,
+            severity=AuditLog.Severity.HIGH,
+            message="Admin hardware-key step-up verification succeeded.",
+            metadata={"event": "ADMIN_HARDWARE_KEY_STEP_UP", "credential_id": credential.credential_id},
+        )
+        return Response(
+            {
+                "message": "Hardware-key admin verification succeeded.",
                 "step_up_token": raw_token,
                 "expires_in": 900,
             },

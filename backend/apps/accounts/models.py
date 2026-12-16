@@ -283,10 +283,19 @@ class AdminMFAChallenge(models.Model):
 
 
 class AdminStepUpToken(models.Model):
+    class Method(models.TextChoices):
+        EMAIL_OTP = "EMAIL_OTP", "Email one-time code"
+        HARDWARE_KEY = "HARDWARE_KEY", "Hardware security key"
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="admin_step_up_tokens",
+    )
+    method = models.CharField(
+        max_length=20,
+        choices=Method.choices,
+        default=Method.EMAIL_OTP,
     )
     token_hash = models.CharField(max_length=64, unique=True)
     expires_at = models.DateTimeField()
@@ -351,6 +360,8 @@ class WebAuthnChallenge(models.Model):
     class Purpose(models.TextChoices):
         REGISTRATION = "REGISTRATION", "Passkey registration"
         AUTHENTICATION = "AUTHENTICATION", "Passkey authentication"
+        ADMIN_REGISTRATION = "ADMIN_REGISTRATION", "Admin hardware-key registration"
+        ADMIN_AUTHENTICATION = "ADMIN_AUTHENTICATION", "Admin hardware-key authentication"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -385,6 +396,7 @@ class WebAuthnCredential(models.Model):
     sign_count = models.PositiveBigIntegerField(default=0)
     device_name = models.CharField(max_length=120, blank=True, default="")
     transports = models.JSONField(default=list, blank=True)
+    is_hardware_key = models.BooleanField(default=False, db_index=True)
     last_used_at = models.DateTimeField(null=True, blank=True)
     revoked_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

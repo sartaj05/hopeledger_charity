@@ -68,6 +68,10 @@ class IsAdminStepUp(BasePermission):
             if not step_up:
                 self.message = "The admin MFA step-up token is invalid, expired, or already used."
                 return False
+            required_method = getattr(view, "required_step_up_method", None)
+            if required_method and step_up.method != required_method:
+                self.message = "A hardware-key step-up token is required for this action."
+                return False
             step_up.used_at = now
             step_up.save(update_fields=["used_at"])
 

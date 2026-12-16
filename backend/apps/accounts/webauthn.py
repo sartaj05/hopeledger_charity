@@ -19,6 +19,7 @@ from webauthn.helpers import (
     parse_registration_credential_json,
 )
 from webauthn.helpers.structs import (
+    AuthenticatorAttachment,
     AuthenticatorSelectionCriteria,
     PublicKeyCredentialDescriptor,
     ResidentKeyRequirement,
@@ -79,11 +80,15 @@ def _options_payload(options):
     return json.loads(options_to_json(options))
 
 
-def registration_options(user):
+def registration_options(
+    user,
+    purpose=WebAuthnChallenge.Purpose.REGISTRATION,
+    hardware_key=False,
+):
     _ensure_enabled()
     challenge, challenge_bytes, ceremony_token = _create_challenge(
         user,
-        WebAuthnChallenge.Purpose.REGISTRATION,
+        purpose,
     )
     exclude_credentials = [
         PublicKeyCredentialDescriptor(id=_decode(credential.credential_id))
@@ -92,6 +97,12 @@ def registration_options(user):
             revoked_at__isnull=True,
         )
     ]
+    selection = {
+        "resident_key": ResidentKeyRequirement.PREFERRED,
+        "user_verification": _user_verification_requirement(),
+    }
+    if hardware_key:
+        selection["authenticator_attachment"] = AuthenticatorAttachment.CROSS_PLATFORM
     options = generate_registration_options(
         rp_id=settings.WEBAUTHN_RP_ID,
         rp_name=settings.WEBAUTHN_RP_NAME,
@@ -101,10 +112,7 @@ def registration_options(user):
         challenge=challenge_bytes,
         timeout=settings.WEBAUTHN_TIMEOUT_MS,
         exclude_credentials=exclude_credentials,
-        authenticator_selection=AuthenticatorSelectionCriteria(
-            resident_key=ResidentKeyRequirement.PREFERRED,
-            user_verification=_user_verification_requirement(),
-        ),
+        authenticator_selection=AuthenticatorSelectionCriteria(**selection),
     )
     return {
         "publicKey": _options_payload(options),
@@ -114,17 +122,22 @@ def registration_options(user):
     }
 
 
-def authentication_options(user):
+def authentication_options(
+    user,
+    purpose=WebAuthnChallenge.Purpose.AUTHENTICATION,
+    hardware_key=False,
+):
     _ensure_enabled()
     challenge, challenge_bytes, ceremony_token = _create_challenge(
         user,
-        WebAuthnChallenge.Purpose.AUTHENTICATION,
+        purpose,
     )
     allow_credentials = [
         PublicKeyCredentialDescriptor(id=_decode(credential.credential_id))
         for credential in WebAuthnCredential.objects.filter(
             user=user,
             revoked_at__isnull=True,
+            **({"is_hardware_key": True} if hardware_key else {}),
         )
     ]
     options = generate_authentication_options(
@@ -158,12 +171,19 @@ def _get_valid_challenge(ceremony_token, purpose, user=None):
     return challenge
 
 
-def verify_registration(ceremony_token, credential_data, user, device_name=""):
+def verify_registration(
+    ceremony_token,
+    credential_data,
+    user,
+    device_name="",
+    purpose=WebAuthnChallenge.Purpose.REGISTRATION,
+    hardware_key=False,
+):
     _ensure_enabled()
     with transaction.atomic():
         challenge = _get_valid_challenge(
             ceremony_token,
-            WebAuthnChallenge.Purpose.REGISTRATION,
+            purpose,
             user=user,
         )
         try:
@@ -188,18 +208,24 @@ def verify_registration(ceremony_token, credential_data, user, device_name=""):
             public_key=_encode(verification.credential_public_key),
             sign_count=verification.sign_count,
             device_name=device_name.strip(),
+            is_hardware_key=hardware_key,
         )
         challenge.used_at = timezone.now()
         challenge.save(update_fields=["used_at"])
         return stored
 
 
-def verify_authentication(ceremony_token, credential_data):
+def verify_authentication(
+    ceremony_token,
+    credential_data,
+    purpose=WebAuthnChallenge.Purpose.AUTHENTICATION,
+    hardware_key=False,
+):
     _ensure_enabled()
     with transaction.atomic():
         challenge = _get_valid_challenge(
             ceremony_token,
-            WebAuthnChallenge.Purpose.AUTHENTICATION,
+            purpose,
         )
         try:
             credential = parse_authentication_credential_json(credential_data)
@@ -211,6 +237,7 @@ def verify_authentication(ceremony_token, credential_data):
             user=challenge.user,
             credential_id=credential_id,
             revoked_at__isnull=True,
+            **({"is_hardware_key": True} if hardware_key else {}),
         ).first()
         if not stored:
             raise ValueError("Passkey authentication failed.")
