@@ -10,6 +10,14 @@ must be completed before accepting real public donations.
 - Production environment: pending configuration and evidence.
 - Core code checks: backend 262/262 tests pass, frontend lint/build pass, and
   Dart analysis pass.
+- API enum schema collisions: fixed with explicit enum names.
+- API operation-ID collisions: still reported for backward-compatible `/api`
+  and `/api/v1` aliases and duplicate list/detail paths; they are documentation
+  naming warnings, not runtime failures. Keep the aliases stable unless the API
+  contract is versioned deliberately.
+- Live Razorpay payment/refund/webhook evidence: pending. Automated payment
+  certification tests pass, but a real provider transaction still requires
+  protected live credentials, an approved merchant, and an operator sign-off.
 - Go-live rule: do not accept real donor traffic until
   `check_production_readiness --format json` returns `ready: true` without
   `--allow-demo`.
