@@ -4,13 +4,13 @@ import CharityLayout from "../components/layout/CharityLayout";
 import SuperAdminLayout from "../components/layout/SuperAdminLayout";
 import UserLayout from "../components/layout/UserLayout";
 
-import LoginPage from "../features/auth/LoginPage";
-import RegisterPage from "../features/auth/RegisterPage";
-import RequestPasswordResetPage from "../features/auth/RequestPasswordResetPage";
-import ResetPasswordPage from "../features/auth/ResetPasswordPage";
-import PublicLedgerPage from "../features/public/PublicLedgerPage";
-import PublicCampaignDetailPage from "../features/public/PublicCampaignDetailPage";
-import LegalPage from "../features/public/LegalPage";
+const LoginPage = lazy(() => import("../features/auth/LoginPage"));
+const RegisterPage = lazy(() => import("../features/auth/RegisterPage"));
+const RequestPasswordResetPage = lazy(() => import("../features/auth/RequestPasswordResetPage"));
+const ResetPasswordPage = lazy(() => import("../features/auth/ResetPasswordPage"));
+const PublicLedgerPage = lazy(() => import("../features/public/PublicLedgerPage"));
+const PublicCampaignDetailPage = lazy(() => import("../features/public/PublicCampaignDetailPage"));
+const LegalPage = lazy(() => import("../features/public/LegalPage"));
 
 const CreateCharityCampaignPage = lazy(() => import("../features/charity/campaigns/CreateCharityCampaignPage"));
 const CharityCampaignsPage = lazy(() => import("../features/charity/campaigns/CharityCampaignsPage"));
@@ -56,7 +56,7 @@ const DPDPRetentionPage = lazy(() => import("../features/superadmin/privacy/DPDP
 const LegalDocumentsPage = lazy(() => import("../features/superadmin/privacy/LegalDocumentsPage"));
 const ChatbotKnowledgePage = lazy(() => import("../features/superadmin/chatbot/ChatbotKnowledgePage"));
 
-import LandingPage from "../features/public/LandingPage";
+const LandingPage = lazy(() => import("../features/public/LandingPage"));
 const NotificationsPage = lazy(() => import("../features/notifications/NotificationsPage"));
 const UserSupportPage = lazy(() => import("../features/support/UserSupportPage"));
 const AdminSupportPage = lazy(() => import("../features/superadmin/support/AdminSupportPage"));
