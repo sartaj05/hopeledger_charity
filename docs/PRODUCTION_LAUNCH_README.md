@@ -11,10 +11,9 @@ must be completed before accepting real public donations.
 - Core code checks: backend 262/262 tests pass, frontend lint/build pass, and
   Dart analysis pass.
 - API enum schema collisions: fixed with explicit enum names.
-- API operation-ID collisions: still reported for backward-compatible `/api`
-  and `/api/v1` aliases and duplicate list/detail paths; they are documentation
-  naming warnings, not runtime failures. Keep the aliases stable unless the API
-  contract is versioned deliberately.
+- API operation-ID collisions: fixed for the canonical OpenAPI surface. The
+  schema documents `/api/v1/`; legacy `/api/` aliases remain operational but are
+  excluded from the generated schema to keep the contract unambiguous.
 - Live Razorpay payment/refund/webhook evidence: pending. Automated payment
   certification tests pass, but a real provider transaction still requires
   protected live credentials, an approved merchant, and an operator sign-off.
