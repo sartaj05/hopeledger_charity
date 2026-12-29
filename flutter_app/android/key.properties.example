@@ -1,0 +1,6 @@
+# Copy this file to key.properties locally and replace every placeholder.
+# Never commit the copied key.properties file or the keystore itself.
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=YOUR_KEY_ALIAS
+storeFile=path/to/hopeledger-release.jks
