@@ -19,6 +19,7 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle, Paragraph
 
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory, force_authenticate
@@ -3796,6 +3797,7 @@ class RazorpayWebhookAPIView(APIView):
         return Response({"message": "Webhook processed."}, status=200)
 
 
+@extend_schema_view(get=extend_schema(operation_id="admin_payment_disputes_list"))
 class AdminPaymentDisputeListAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin]
 
@@ -3815,6 +3817,10 @@ class AdminPaymentDisputeListAPIView(APIView):
         )
 
 
+@extend_schema_view(
+    get=extend_schema(operation_id="admin_payment_dispute_detail"),
+    patch=extend_schema(operation_id="admin_payment_dispute_update"),
+)
 class AdminPaymentDisputeDetailAPIView(APIView):
     permission_classes = [permissions.IsAuthenticated, IsSuperAdmin, IsAdminStepUp]
 

@@ -8,6 +8,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.html import escape
 
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, permissions, serializers, status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
@@ -660,6 +661,9 @@ class SavedCharityDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
         )
 
 
+@extend_schema_view(
+    get=extend_schema(operation_id="public_charity_financial_statements_list")
+)
 class PublicCharityFinancialStatementListAPIView(generics.ListAPIView):
     serializer_class = CharityFinancialStatementSerializer
     permission_classes = [permissions.AllowAny]
@@ -674,6 +678,9 @@ class PublicCharityFinancialStatementListAPIView(generics.ListAPIView):
         ).select_related("charity")
 
 
+@extend_schema_view(
+    get=extend_schema(operation_id="charity_financial_statements_list")
+)
 class CharityFinancialStatementListCreateAPIView(generics.ListCreateAPIView):
     serializer_class = CharityFinancialStatementSerializer
     permission_classes = [permissions.IsAuthenticated, IsCharityUser]

@@ -442,6 +442,7 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Backend APIs for donation, charity, help requests, transparency ledger, and admin dashboard.",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "PREPROCESSING_HOOKS": ["config.schema_hooks.include_canonical_api_paths"],
     "ENUM_NAME_OVERRIDES": {
         "SupportTicketCategory": "apps.business_support.models.SupportTicket.Category",
         "SupportTicketStatus": "apps.business_support.models.SupportTicket.Status",
