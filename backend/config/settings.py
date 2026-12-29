@@ -455,6 +455,9 @@ SPECTACULAR_SETTINGS = {
         "FraudStatus": "apps.fraud.models.FraudAlert.Status",
         "CharityVerificationDocumentType": "apps.charities.models.CharityVerificationDocument.DocumentType",
         "HelpRequestDocumentType": "apps.help_requests.models.HelpRequestDocument.DocumentType",
+        "AttachmentConsentStatus": "apps.charities.models.CampaignImpactAttachment.ConsentStatus",
+        "PublishedDocumentStatus": "apps.accounts.models.LegalDocument.Status",
+        "FraudAppealStatus": "apps.fraud.models.FraudAppeal.Status",
     },
 }
 
