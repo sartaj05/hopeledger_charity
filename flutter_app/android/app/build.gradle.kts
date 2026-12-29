@@ -24,7 +24,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // This is the registered HopeLedger Android application ID. Change it only
+        // before the first store release because app-store IDs cannot be migrated.
         applicationId = "com.hopeledger.hopeledger_app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
