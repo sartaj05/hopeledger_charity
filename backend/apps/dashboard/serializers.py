@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Incident, IncidentEscalation, LaunchReadinessEvidence
@@ -34,7 +35,8 @@ class LaunchReadinessEvidenceSerializer(serializers.ModelSerializer):
             "created_at",
         )
 
-    def get_signature_valid(self, obj):
+    @extend_schema_field(bool)
+    def get_signature_valid(self, obj) -> bool:
         return obj.has_valid_signature()
 
     def validate_report(self, value):
@@ -86,7 +88,8 @@ class IncidentSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
-    def get_escalation_count(self, obj):
+    @extend_schema_field(int)
+    def get_escalation_count(self, obj) -> int:
         return obj.escalations.count()
 
     def validate_runbook_steps(self, value):

@@ -294,11 +294,13 @@ class CharityOrganizationListSerializer(serializers.ModelSerializer):
             "is_favorite",
         )
 
-    def get_is_saved(self, obj):
+    @extend_schema_field(bool)
+    def get_is_saved(self, obj) -> bool:
         saved = self._saved_record(obj)
         return saved is not None
 
-    def get_is_favorite(self, obj):
+    @extend_schema_field(bool)
+    def get_is_favorite(self, obj) -> bool:
         saved = self._saved_record(obj)
         return bool(saved and saved.is_favorite)
 
@@ -335,11 +337,13 @@ class CharityOrganizationPublicSerializer(serializers.ModelSerializer):
             "is_favorite",
         )
 
-    def get_is_saved(self, obj):
+    @extend_schema_field(bool)
+    def get_is_saved(self, obj) -> bool:
         saved = self._saved_record(obj)
         return saved is not None
 
-    def get_is_favorite(self, obj):
+    @extend_schema_field(bool)
+    def get_is_favorite(self, obj) -> bool:
         saved = self._saved_record(obj)
         return bool(saved and saved.is_favorite)
 
@@ -902,7 +906,8 @@ class CampaignImpactUpdateSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"attachment_file": str(error)}) from error
         return attrs
 
-    def get_attachments(self, obj):
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_attachments(self, obj) -> list[dict]:
         request = self.context.get("request")
         user = getattr(request, "user", None)
         queryset = obj.attachments.all()
@@ -1250,7 +1255,8 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
     def get_is_active(self, obj) -> bool:
         return obj.status == CharityCampaign.CampaignStatus.ACTIVE
 
-    def get_impact_updates(self, obj):
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_impact_updates(self, obj) -> list[dict]:
         updates = obj.impact_updates.filter(is_published=True).prefetch_related(
             "attachments"
         )
@@ -1260,7 +1266,8 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             context=self.context,
         ).data
 
-    def get_is_subscribed(self, obj):
+    @extend_schema_field(bool)
+    def get_is_subscribed(self, obj) -> bool:
         request = self.context.get("request")
         user = getattr(request, "user", None)
         if not user or not user.is_authenticated:
@@ -1270,7 +1277,8 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
             campaign=obj,
         ).exists()
 
-    def get_share_url(self, obj):
+    @extend_schema_field(str)
+    def get_share_url(self, obj) -> str:
         return f"{settings.FRONTEND_BASE_URL.rstrip('/')}/campaigns/{obj.id}"
 
     @extend_schema_field(str)
@@ -1280,14 +1288,16 @@ class CharityCampaignSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         return request.build_absolute_uri(obj.image.url) if request else obj.image.url
 
-    def get_faqs(self, obj):
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_faqs(self, obj) -> list[dict]:
         return PublicCampaignFAQSerializer(
             obj.faqs.filter(is_published=True),
             many=True,
             context=self.context,
         ).data
 
-    def get_donor_questions(self, obj):
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_donor_questions(self, obj) -> list[dict]:
         return PublicCampaignQuestionSerializer(
             obj.donor_questions.filter(status=CampaignQuestion.Status.APPROVED),
             many=True,
@@ -1454,7 +1464,8 @@ class CampaignUpdateSubscriptionSerializer(serializers.ModelSerializer):
             "updated_at",
         )
 
-    def get_subscribed(self, obj):
+    @extend_schema_field(bool)
+    def get_subscribed(self, obj) -> bool:
         return True
 
     def validate_campaign_id(self, value):

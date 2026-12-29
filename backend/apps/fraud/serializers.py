@@ -1,3 +1,4 @@
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.fraud.models import (
@@ -253,7 +254,8 @@ class FraudRiskProfileSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
-    def get_active_holds(self, obj):
+    @extend_schema_field(serializers.ListField(child=serializers.DictField()))
+    def get_active_holds(self, obj) -> list[dict]:
         holds = obj.settlement_holds.filter(
             status__in=[SettlementHold.Status.ACTIVE, SettlementHold.Status.CONFIRMED]
         )

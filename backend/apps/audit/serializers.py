@@ -1,4 +1,5 @@
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.models import User
@@ -169,7 +170,8 @@ class ReviewAssignmentSerializer(serializers.ModelSerializer):
             instance.assigned_at = timezone.now() if validated_data["assigned_to"] else None
         return super().update(instance, validated_data)
 
-    def get_target_display(self, obj):
+    @extend_schema_field(str)
+    def get_target_display(self, obj) -> str:
         target = _get_target(obj.target_type, obj.target_id)
         if target is None:
             return f"{obj.target_type_label} #{obj.target_id}"

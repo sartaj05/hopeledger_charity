@@ -57,7 +57,8 @@ class SupportTicketSerializer(serializers.ModelSerializer):
             obj.messages.all(), many=True, context=self.context
         ).data
 
-    def get_is_overdue(self, obj):
+    @extend_schema_field(bool)
+    def get_is_overdue(self, obj) -> bool:
         return obj.sla_status in {"BREACHED", "ESCALATED"}
 
 
