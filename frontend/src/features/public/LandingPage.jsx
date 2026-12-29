@@ -1501,10 +1501,10 @@ function LandingPage() {
           getPublicLedger(),
         ]);
 
-      setHelpRequests(Array.isArray(requestsData) ? requestsData : []);
-      setCharities(Array.isArray(charitiesData) ? charitiesData : []);
-      setCampaigns(Array.isArray(campaignsData) ? campaignsData : []);
-      setLedger(Array.isArray(ledgerData) ? ledgerData : []);
+      setHelpRequests(normalizeListResponse(requestsData, "help_requests"));
+      setCharities(normalizeListResponse(charitiesData, "charities"));
+      setCampaigns(normalizeListResponse(campaignsData, "campaigns"));
+      setLedger(normalizeListResponse(ledgerData, "ledger"));
     } catch {
       setError(
         "Public data could not be loaded. Check backend server and public APIs."
